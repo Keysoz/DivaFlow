@@ -76,7 +76,7 @@ function New-RandomSecret {
     for ($i = 0; $i -lt $Length; $i++) {
         $chars[$i] = $alphabet[$bytes[$i] % $alphabet.Length]
     }
-    return -new string($chars)
+    return [string]::new($chars)
 }
 
 function Get-WslDistros {

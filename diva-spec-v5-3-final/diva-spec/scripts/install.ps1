@@ -87,12 +87,22 @@ function Get-WslDistros {
 
 function Invoke-Wsl {
     param([string]$Command, [switch]$Quiet)
-    if ($Quiet) {
-        & wsl.exe -d $script:Distro -u root -- bash -lc $Command *> $null
-    } else {
-        & wsl.exe -d $script:Distro -u root -- bash -lc $Command | Out-Host
+    # Native stderr must not become a terminating error under
+    # $ErrorActionPreference = "Stop": probes such as `docker image inspect`
+    # legitimately exit non-zero and print "No such image". The caller decides
+    # from the exit code whether that is a failure.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        if ($Quiet) {
+            & wsl.exe -d $script:Distro -u root -- bash -lc $Command *> $null
+        } else {
+            & wsl.exe -d $script:Distro -u root -- bash -lc $Command | Out-Host
+        }
+        return $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
     }
-    return $LASTEXITCODE
 }
 
 function Invoke-WslChecked {
@@ -205,7 +215,7 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
@@ -272,12 +282,113 @@ function Protect-Secrets {
     # Restrict them to the installing user, Administrators and SYSTEM so
     # another local account cannot read the Administrator password.
     $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    & icacls.exe $script:EnvFile $script:AdminFile /inheritance:r /grant:r "*$sid:F" "*S-1-5-32-544:F" "*S-1-5-18:F" *> $null
-    if ($LASTEXITCODE -ne 0) {
+    # icacls accepts only one file per invocation when ACL options are present;
+    # passing both paths at once fails with "Invalid parameter" (exit 87) and
+    # leaves the secrets readable by every local user.
+    $aclOk = $true
+    foreach ($secretFile in @($script:EnvFile, $script:AdminFile)) {
+        & icacls.exe $secretFile /inheritance:r /grant:r "*${sid}:F" "*S-1-5-32-544:F" "*S-1-5-18:F" *> $null
+        if ($LASTEXITCODE -ne 0) {
+            $aclOk = $false
+        }
+    }
+    if (-not $aclOk) {
         Write-Step "Warning: could not restrict permissions on the secret files."
     } else {
         Write-Ok "Secret files restricted to this user and administrators."
     }
+}
+
+function Set-IniValue {
+    # Merge one key into an INI file without discarding the user's other
+    # settings (for example an existing .wslconfig with memory limits).
+    param(
+        [string]$Path,
+        [string]$Section,
+        [string]$Key,
+        [string]$Value
+    )
+    $lines = [System.Collections.Generic.List[string]]::new()
+    if (Test-Path $Path) {
+        foreach ($line in Get-Content -Path $Path) { $lines.Add($line) }
+    }
+
+    $sectionStart = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i].Trim() -match "^\[$([regex]::Escape($Section))\]$") {
+            $sectionStart = $i
+            break
+        }
+    }
+
+    $entry = "$Key=$Value"
+    if ($sectionStart -lt 0) {
+        if ($lines.Count -gt 0 -and $lines[$lines.Count - 1].Trim()) { $lines.Add("") }
+        $lines.Add("[$Section]")
+        $lines.Add($entry)
+    } else {
+        $sectionEnd = $lines.Count
+        for ($i = $sectionStart + 1; $i -lt $lines.Count; $i++) {
+            if ($lines[$i].Trim() -match '^\[.+\]$') {
+                $sectionEnd = $i
+                break
+            }
+        }
+        $replaced = $false
+        for ($i = $sectionStart + 1; $i -lt $sectionEnd; $i++) {
+            if ($lines[$i] -match "^\s*$([regex]::Escape($Key))\s*=") {
+                $lines[$i] = $entry
+                $replaced = $true
+                break
+            }
+        }
+        if (-not $replaced) {
+            $lines.Insert($sectionEnd, $entry)
+        }
+    }
+
+    [System.IO.File]::WriteAllText($Path, (($lines -join "`r`n") + "`r`n"), [System.Text.Encoding]::ASCII)
+}
+
+function Enable-PersistentStartup {
+    # WSL2 shuts an idle distro down after ~15 seconds, which stops Docker and
+    # takes the store offline. `instanceIdleTimeout=-1` disables that, and a
+    # large `vmIdleTimeout` keeps the VM alive. Values are merged into any
+    # existing .wslconfig instead of replacing it.
+    $wslConfig = Join-Path $env:USERPROFILE ".wslconfig"
+    Write-Step "Configuring WSL2 to keep the store running..."
+    try {
+        Set-IniValue -Path $wslConfig -Section "wsl2" -Key "vmIdleTimeout" -Value "2147483647"
+        Set-IniValue -Path $wslConfig -Section "general" -Key "instanceIdleTimeout" -Value "-1"
+        Write-Ok "WSL2 idle shutdown disabled."
+    } catch {
+        Write-Step "Warning: could not update $wslConfig. The store may stop when WSL idles."
+    }
+
+    # Start the distro at logon so the systemd service brings the containers
+    # back after a reboot without the owner opening a terminal.
+    try {
+        $startup = [Environment]::GetFolderPath("Startup")
+        $shortcutPath = Join-Path $startup "Diva Store.lnk"
+        $shell = New-Object -ComObject WScript.Shell
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\wsl.exe"
+        $shortcut.Arguments = "-d $script:Distro -u root -- true"
+        $shortcut.WorkingDirectory = Join-Path $env:SystemRoot "System32"
+        $shortcut.WindowStyle = 7
+        $shortcut.Description = "Start the Diva Store WSL distro and containers"
+        $shortcut.IconLocation = (Join-Path $env:SystemRoot "System32\wsl.exe") + ",0"
+        $shortcut.Save()
+        Write-Ok "Startup shortcut created."
+    } catch {
+        Write-Step "Warning: could not create the startup shortcut: $($_.Exception.Message)"
+    }
+}
+
+function Remove-PersistentStartup {
+    $shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Diva Store.lnk"
+    Remove-Item -Path $shortcutPath -Force -ErrorAction SilentlyContinue
+    # Leave .wslconfig in place: it may hold unrelated WSL settings the user set.
 }
 
 function Copy-ComposeIntoDistro {
@@ -302,6 +413,47 @@ function Load-Images {
     Write-Step "Loading offline container images (this can take several minutes)..."
     Invoke-WslChecked "docker load -i '$wslImages'"
     Write-Ok "Images loaded."
+}
+
+function Build-Assets {
+    # The bundled image contains prebuilt hashed files but an empty assets.json
+    # and no RTL bundles, so Frappe emits root-relative URLs like
+    # /rtl_login.bundle.css and the desk/login pages load without CSS. Build the
+    # assets once and commit the result, so every container from the image has
+    # the same assets.json and dist/css-rtl files.
+    #
+    # The setup wizard template is patched in the same step: it must request a
+    # fresh setup token on submit, otherwise a page left open past the one-hour
+    # token TTL fails with "invalid or expired setup token".
+    $assetsBuilt = Invoke-Wsl "docker run --rm --entrypoint sh diva-store:latest -c 'test -s /home/frappe/frappe-bench/assets/assets-rtl.json'" -Quiet
+    $templatePatched = Invoke-Wsl "docker run --rm --entrypoint sh diva-store:latest -c 'grep -q get_setup_token /home/frappe/frappe-bench/apps/diva_guard/diva_guard/www/diva-setup.html'" -Quiet
+    if (($assetsBuilt -eq 0) -and ($templatePatched -eq 0)) {
+        Write-Step "Frontend assets and setup template are already up to date."
+        return
+    }
+    Invoke-Wsl "docker rm -f diva-build-assets >/dev/null 2>&1" | Out-Null
+    $changed = $false
+    if ($assetsBuilt -ne 0) {
+        Write-Step "Building frontend assets (first run only, this can take a few minutes)..."
+        $wslScript = ConvertTo-WslPath (Join-Path $script:Payload "build-assets.sh")
+        Invoke-WslChecked "cp '$wslScript' /tmp/diva-build-assets.sh && sed -i 's/\r$//' /tmp/diva-build-assets.sh"
+        Invoke-WslChecked "docker volume create diva-store_sites >/dev/null"
+        Invoke-WslChecked "docker run --name diva-build-assets -v /tmp/diva-build-assets.sh:/tmp/build-assets.sh:ro -v diva-store_sites:/home/frappe/frappe-bench/sites diva-store:latest bash /tmp/build-assets.sh"
+        $changed = $true
+    } else {
+        Invoke-WslChecked "docker create --name diva-build-assets diva-store:latest >/dev/null"
+    }
+    if ($templatePatched -ne 0) {
+        Write-Step "Applying the setup page token fix..."
+        $wslTemplate = ConvertTo-WslPath (Join-Path $script:Payload "diva-setup.html")
+        Invoke-WslChecked "docker cp '$wslTemplate' diva-build-assets:/home/frappe/frappe-bench/apps/diva_guard/diva_guard/www/diva-setup.html"
+        $changed = $true
+    }
+    if ($changed) {
+        Invoke-WslChecked "docker commit diva-build-assets diva-store:latest"
+    }
+    Invoke-Wsl "docker rm -f diva-build-assets" | Out-Null
+    Write-Ok "Image updated with frontend assets and setup fixes."
 }
 
 function Start-Stack {
@@ -369,11 +521,13 @@ function Install-Diva {
     Verify-Payload
     Ensure-Wsl
     Import-Distro
+    Enable-PersistentStartup
     Start-Distro
     New-EnvFile
     Protect-Secrets
     Copy-ComposeIntoDistro
     Load-Images
+    Build-Assets
     Start-Stack
     Wait-ForSite
     Show-Credentials
@@ -439,6 +593,7 @@ function Uninstall-Diva {
         & wsl.exe --terminate $script:Distro | Out-Null
         & wsl.exe --unregister $script:Distro | Out-Null
     }
+    Remove-PersistentStartup
     Write-Step "Removing installation files..."
     Remove-Item -Recurse -Force $InstallDir -ErrorAction SilentlyContinue
     Write-Ok "Diva Store uninstalled."

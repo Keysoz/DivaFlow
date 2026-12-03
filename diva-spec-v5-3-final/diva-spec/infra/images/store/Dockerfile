@@ -55,7 +55,7 @@ RUN /home/frappe/frappe-bench/env/bin/python -m pip install --no-cache-dir \
 # runtime symlink would hide the POS Next build.
 RUN printf 'frappe\nerpnext\ndiva_guard\ndiva_desk\ncustom_reports\npos_next\n' > sites/apps.txt \
     && printf '{"socketio_port": 9000}\n' > sites/common_site_config.json \
-    && bench build --app frappe --app erpnext --app pos_next \
+    && bench build --production --force \
     && rm -rf assets \
     && mv sites/assets assets
 

@@ -64,15 +64,18 @@ def test_apps_install_into_the_bench_virtualenv() -> None:
     assert "\nRUN pip install" not in text
 
 
-def test_pos_next_build_has_the_config_it_imports_and_keeps_assets() -> None:
+def test_store_image_builds_all_assets_and_keeps_them() -> None:
     """`src/socket.js` imports socketio_port; the entrypoint replaces sites/assets.
 
     Without seeding common_site_config.json the Vite build fails; without moving
-    the build to frappe-bench/assets the runtime symlink hides it.
+    the build to frappe-bench/assets the runtime symlink hides it. The build must
+    cover every app in sites/apps.txt, not only frappe/erpnext/pos_next: the
+    per-app form leaves assets.json empty and emits no assets-rtl.json, so the
+    login and desk pages request root-relative RTL bundles that 404.
     """
     text = STORE_DOCKERFILE.read_text(encoding="utf-8")
     assert '{"socketio_port": 9000}' in text
-    assert "bench build --app frappe --app erpnext --app pos_next" in text
+    assert "bench build --production --force" in text
     assert "rm -rf assets" in text
     assert "mv sites/assets assets" in text
 
@@ -144,9 +147,11 @@ def test_setup_cmd_runs_the_powershell_installer() -> None:
     assert "install.ps1" in text
     assert "ExecutionPolicy Bypass" in text
     # WSL2 needs Administrator; the elevated copy must finish before the SFX
-    # deletes the temporary payload directory.
+    # deletes the temporary payload directory, and its exit code must reach the
+    # parent so a failed install is not reported as success.
     assert "net session" in text
-    assert "-Verb RunAs -Wait" in text
+    assert "-Verb RunAs -PassThru -Wait" in text
+    assert "exit $p.ExitCode" in text
     # %~dp0 ends with a backslash. Passing it as "...\%~dp0" makes cmd.exe turn
     # the closing \" into an escaped quote, so the script receives a value with
     # a literal quote and GetFullPath throws "Illegal characters in path".

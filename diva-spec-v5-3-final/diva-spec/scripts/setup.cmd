@@ -13,7 +13,7 @@ rem elevated copy is still reading it.
 net session >nul 2>&1
 if not "%ERRORLEVEL%"=="0" (
     echo Requesting Administrator permission...
-    powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -Verb RunAs -Wait"
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$p = Start-Process -FilePath '%~f0' -Verb RunAs -PassThru -Wait; exit $p.ExitCode"
     exit /b %ERRORLEVEL%
 )
 

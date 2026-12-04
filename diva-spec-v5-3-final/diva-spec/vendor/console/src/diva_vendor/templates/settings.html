@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ t('settings.title') }}{% endblock %}
+{% block content %}
+<h1>{{ t('settings.title') }}</h1>
+
+{% if key_error %}
+  <div class="errorbox">{{ t('settings.key_missing') }} {{ key_error }}</div>
+{% elif key_match %}
+  <div class="okbox">{{ t('settings.match') }}</div>
+{% else %}
+  <div class="errorbox">{{ t('settings.mismatch') }}</div>
+{% endif %}
+
+<div class="panel">
+  <div class="grid2">
+    <div>
+      <strong>{{ t('settings.expected_public_key') }}</strong>
+      <div class="mono">{{ settings.expected_public_key_hex }}</div>
+    </div>
+    <div>
+      <strong>{{ t('settings.derived_public_key') }}</strong>
+      <div class="mono">{{ derived_key or '—' }}</div>
+    </div>
+  </div>
+</div>
+
+<form method="post" action="/settings" class="stack panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label>{{ t('settings.private_key') }}
+    <input name="private_key_path" value="{{ settings.private_key_path }}" required>
+    <span class="hint">{{ t('settings.private_key_hint') }}</span>
+  </label>
+  <label>{{ t('settings.export_dir') }}<input name="export_dir" value="{{ settings.export_dir }}" required></label>
+  <div class="grid2">
+    <label>{{ t('settings.default_edition') }}
+      <select name="default_edition">
+        {% for edition in editions %}
+          <option value="{{ edition }}" {% if edition == settings.default_edition %}selected{% endif %}>{{ t('edition.' ~ edition) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ t('settings.license_prefix') }}<input name="license_prefix" value="{{ settings.license_prefix }}" required></label>
+  </div>
+  <label>{{ t('settings.grace_days') }}<input type="number" name="grace_days" min="0" max="90" value="{{ settings.grace_days }}"></label>
+  <div><button type="submit">{{ t('action.save') }}</button></div>
+</form>
+
+<div class="panel">
+  <h3 style="margin-top:0">{{ t('settings.db') }}</h3>
+  <div class="mono small">{{ settings.db_path }}</div>
+  <div class="actions" style="margin-top:0.75rem">
+    <form method="post" action="/settings/backup" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">{{ t('settings.backup') }}</button>
+    </form>
+  </div>
+  <p class="muted small">{{ t('settings.danger_hint') }}</p>
+</div>
+{% endblock %}

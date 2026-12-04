@@ -69,11 +69,18 @@ cp "$ROOT/scripts/setup.cmd" "$PAYLOAD/setup.cmd"
 cp "$ROOT/scripts/README-installer.txt" "$PAYLOAD/README.txt"
 cp "$ROOT/infra/compose/store.prod.yml" "$PAYLOAD/store.prod.yml"
 cp "$ROOT/infra/compose/.env.prod.example" "$PAYLOAD/env.prod.example"
+# One-shot asset build: the bundled image can carry an empty assets.json, which
+# makes Frappe emit root-relative bundle URLs that 404. The installer builds the
+# assets once and commits them into the image.
+cp "$ROOT/scripts/build-assets.sh" "$PAYLOAD/build-assets.sh"
+# The setup wizard template is patched at install time so an open page requests
+# a fresh setup token instead of failing after the one-hour token TTL.
+cp "$ROOT/apps/diva_guard/diva_guard/www/diva-setup.html" "$PAYLOAD/diva-setup.html"
 
 (
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
-        rootfs.tar images.tar > SHA256SUMS
+        build-assets.sh diva-setup.html rootfs.tar images.tar > SHA256SUMS
 )
 
 echo "==> Compressing the payload (this is the long step)"

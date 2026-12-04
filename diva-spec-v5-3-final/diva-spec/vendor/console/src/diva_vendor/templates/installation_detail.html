@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}{{ installation.display_name }}{% endblock %}
+{% block content %}
+<p class="muted small"><a href="/customers/{{ installation.customer.id }}">{{ installation.customer.display_name }}</a></p>
+<h1>{{ installation.display_name }}</h1>
+<div class="panel">
+  <div class="grid2">
+    <div><strong>{{ t('customers.installation_id') }}</strong><div class="mono">{{ installation.installation_id }}</div></div>
+    <div><strong>{{ t('installations.site') }}</strong><div>{{ installation.site_url or '—' }}</div></div>
+    <div><strong>{{ t('installations.customer') }}</strong><div><a href="/customers/{{ installation.customer.id }}">{{ installation.customer.display_name }}</a></div></div>
+    <div><strong>{{ t('customers.created') }}</strong><div>{{ installation.created_at.date() }}</div></div>
+  </div>
+  {% if installation.notes %}<p><strong>{{ t('customers.notes') }}</strong><br>{{ installation.notes }}</p>{% endif %}
+</div>
+
+<h2>{{ t('installations.current') }}</h2>
+{% if current %}
+<div class="panel">
+  <div class="actions" style="justify-content:space-between">
+    <div>
+      <a href="/licenses/{{ current.id }}" class="mono">{{ current.license_id }}</a>
+      <span class="badge {{ current.state(today) }}">{{ state_label(current.state(today)) }}</span>
+    </div>
+    <div class="muted">{{ current.issued }} → {{ term_label(current) }}</div>
+  </div>
+  <div class="mono small" style="margin-top:0.5rem">{{ mask_key(current.key_text) }}</div>
+</div>
+{% else %}
+<p class="muted">{{ t('installations.no_license') }}</p>
+{% endif %}
+
+<h2>{{ t('installations.issue_title') }}</h2>
+<form method="post" action="/installations/{{ installation.id }}/issue" class="stack panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="grid2">
+    <label>{{ t('installations.edition') }}
+      <select name="edition">
+        {% for edition in editions %}
+          <option value="{{ edition }}" {% if edition == default_edition %}selected{% endif %}>{{ t('edition.' ~ edition) }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>{{ t('installations.until') }}<input type="date" name="until" value="{{ suggested_until }}"></label>
+    <label class="check"><input type="checkbox" name="lifetime" value="1"> {{ t('installations.lifetime') }}</label>
+  </div>
+  <div class="grid2">
+    <label>{{ t('installations.grace_days') }}<input type="number" name="grace_days" min="0" max="90" value="{{ default_grace }}"></label>
+    <label>{{ t('installations.license_id_override') }}<input name="license_id" placeholder="DIVA-EG-{{ today.year }}-0001"></label>
+  </div>
+  <div class="grid2">
+    <label>{{ t('installations.users') }}<input type="number" name="users" min="0" placeholder="—"></label>
+    <label>{{ t('installations.branches') }}<input type="number" name="branches" min="0" placeholder="—"></label>
+  </div>
+  <div class="grid2">
+    <label>{{ t('installations.terminals') }}<input type="number" name="terminals" min="0" placeholder="—"></label>
+    <label>{{ t('installations.features') }}<input name="features" value="{{ default_features }}"></label>
+  </div>
+  <label>{{ t('licenses.notes') }}<input name="notes"></label>
+  <p class="muted small">{{ t('installations.issue_hint') }}</p>
+  <div><button type="submit">{{ t('installations.issue_submit') }}</button></div>
+</form>
+
+<h2>{{ t('installations.history') }}</h2>
+{% if history %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>{{ t('licenses.id') }}</th>
+      <th>{{ t('licenses.edition') }}</th>
+      <th>{{ t('installations.until') }}</th>
+      <th>{{ t('licenses.state') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in history %}
+      <tr>
+        <td><a href="/licenses/{{ row.id }}" class="mono">{{ row.license_id }}</a></td>
+        <td>{{ t('edition.' ~ row.edition) }}</td>
+        <td>{{ term_label(row) }}</td>
+        <td><span class="badge {{ row.state(today) }}">{{ state_label(row.state(today)) }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">{{ t('installations.no_license') }}</p>
+{% endif %}
+{% endblock %}

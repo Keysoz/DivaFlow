@@ -105,7 +105,7 @@ def test_linux_defaults_and_the_user_unit_are_documented() -> None:
     assert '".config" / "diva-vendor"' in config
     assert "DIVA_VENDOR_PRIVATE_KEY" in config
 
-    unit = CONSOLE / "diva-vendor.service"
+    unit = CONSOLE / "deploy" / "diva-vendor.service.example"
     assert unit.is_file()
     unit_text = unit.read_text(encoding="utf-8")
     assert "ExecStart=" in unit_text

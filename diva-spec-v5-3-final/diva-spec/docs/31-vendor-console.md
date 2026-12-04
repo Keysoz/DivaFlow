@@ -81,7 +81,7 @@ To keep it running for the vendor account, install the user unit:
 
 ```bash
 mkdir -p ~/.config/systemd/user
-cp vendor/console/diva-vendor.service ~/.config/systemd/user/
+cp vendor/console/deploy/diva-vendor.service.example ~/.config/systemd/user/diva-vendor.service
 systemctl --user daemon-reload
 systemctl --user enable --now diva-vendor.service
 loginctl enable-linger "$USER"   # start it at boot, not only at login

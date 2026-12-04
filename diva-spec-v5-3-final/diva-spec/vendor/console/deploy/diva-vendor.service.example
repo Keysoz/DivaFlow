@@ -1,3 +1,6 @@
+# Example systemd user unit for the Diva vendor console.
+# Copy it to ~/.config/systemd/user/diva-vendor.service and adjust
+# WorkingDirectory if the repository lives elsewhere.
 [Unit]
 Description=Diva vendor console (127.0.0.1:8090)
 Documentation=file://%h/DivaFlow/diva-spec-v5-3-final/diva-spec/docs/31-vendor-console.md

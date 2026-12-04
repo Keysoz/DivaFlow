@@ -359,3 +359,192 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
 - **A Dozen price always gains its Nos row** on any price list (Standard Selling, Wholesale, or a directly created Item Price); a second update does not duplicate it.
 - **Edit in full.** Both the Item-list dialog and the document dialog show it. From the Item list it opens the full Item form in the same tab; from a draft Purchase Receipt / Purchase Invoice / Sales Invoice it opens in a new tab so the draft is kept. The typed code, name, group, barcode, selling/buying/wholesale prices and opening stock are carried over. Headless Chromium fills the dialog, presses **Edit in full**, and asserts the full form shows `UI-EDIT-FULL-1`, selling 1,200, buying 900, wholesale 600, opening stock 4 (screenshot `dec100-edit-in-full.png`). Nothing is saved, so no test item remains.
 - **Checks.** `make lint` clean (156 files formatted, mypy 47 files); `make test` **230 passed, 4 skipped**; `scripts/test_desk_workflows.py` all pass (sections 1–8, including the new price-field checks); `test_invoice_sharing.py` and `test_statement_sharing.py` all pass; the headless Desk check is **25/25 PASS**.
+
+## 28. Item page: item code, price backfill and label printing (DEC-100, dev site)
+
+- **Item Code stays visible.** Frappe hides the autoname field on a saved doc (`form.js`: `autoname = "field:item_code"`), which looked like the code "disappearing" after save. The Diva Desk Item `refresh` handler re-shows it (`frm.toggle_display("item_code", true)`). Verified headless: on `/desk/stock/item/RD-743` the field is visible and reads `RD-743`.
+- **Buying and Wholesale prices on existing items.** A one-time backfill (`diva_guard.events.backfill_item_price_fields`, System Manager) scanned **109 stock items**: **18** got a wholesale price and **28** a buying price. `RD-743` now shows **Wholesale 96.00** (it lived in *Wholesale Of The Wholesale*) and **Buying 0.00** (no purchase history). The wholesale value is consolidated into the **Wholesale** list (Dozen 96 / Nos 8); the old tier row is left in place. The backfill skips items whose UOM table lacks Dozen/Nos (legacy Nos-only items), which is what the first run hit (`UOM Nos not found in Item RD-756`).
+- **Print Label / Print Labels.** The Item form has a **Print Label** button; the Item list has a **Print Labels** bulk action for the checked rows (Actions menu). Both print a 50×30 mm label with the **item code + EAN-13 barcode** (no name line). Headless: the popup contains `RD-743` and an inline `<svg>` barcode, and no `class="name"`.
+- **Label count dialog.** **Print Label** (Item form) and **Print Labels** (Item list, checked rows) ask how many labels to print. One item gets a single "Number of labels" field; several items get one field per item (`count_0`, `count_1`, ...) labelled `{code} (opening stock {n})`. The default is the item's **opening stock** (`Math.max(1, opening_stock)`), fetched for list rows via `diva_guard.desk_api.item_opening_stock`. All labels open in **one** window, each a 50×30 mm block with `page-break-after`, so the browser prints N pages from one dialog. Headless: form default 24 for `BULK-QTY-01`; setting 2 prints a window with two `class="label"` blocks; one list row shows the single-item dialog; two rows show `count_0` and `count_1` with integer defaults (9/9 PASS).
+- **Duplicate item code keeps the dialog.** The Add New Item dialog no longer hides before the server call, so a duplicate code leaves the dialog open with every value. `call_server` keeps the full error response (`frappe.xcall` rejects with `undefined` for a `frappe.throw` 417), a no-op `ValidationError`/`MandatoryError` handler stops `frappe.request.cleanup` from opening its "Message" modal, and the message is shown as an **inline red alert inside the dialog** (parsed from `_server_messages`, with the `frappe.exceptions.XxxError:` prefix stripped from `exception`). The Item Code is focused for editing. Headless: create `DUP-UI-*` once, reopen and submit the same code -> inline alert `Item DUP-UI-* already exists`, no `undefined`, one modal only, all fields preserved, focus on the Item Code (8/8 PASS).
+- **Checks.** `make lint` clean (156 files formatted, mypy 47 files); `make test` **235 passed, 4 skipped**; `scripts/test_desk_workflows.py` all pass, including section 9 (backfill) and section 10 (opening-stock lookup for the label dialog); headless Item-page/label checks **9/9 PASS**.
+
+## 29. App tiles are role-based, not admin-only (ENH-E-05 / DEC-101, dev site)
+
+- **Root cause:** `diva_guard`, `custom_reports` and `pos_next` all used `has_permission: frappe.permissions.check_app_permission`, which returns True only for System Managers. Other users could not switch into the Diva / POS Next app context, so the public Diva Store / Reports / Guard workspaces were unreachable for them.
+- **Fix:** `diva_guard.permissions.can_use_pos_or_diva` (cashier + managers) drives the **Diva** and **POS Next** tiles; `can_manage_diva_guard` (managers only) drives **Diva Guard**. POS Next uses its own `pos_next.permissions.can_use_pos_app` via tracked patch **0017**. `diva_guard.setup.ensure_desk_permissions` grants the **Sales User** role read on Sales Invoice and Payment Entry (idempotent, `frappe.permissions.add_permission`).
+- **Verified (fresh process per user, because `frappe.apps.get_apps` is request-cached):**
+  - `Administrator` -> `erpnext, pos_next, diva_guard, custom_reports`
+  - `cashier@diva.test` (Sales User, Stock User, POSNext Cashier) -> `erpnext, pos_next, custom_reports`
+  - `manager@diva.test` (Sales Manager, Purchase Manager, Stock Manager, Accounts User) -> `erpnext, pos_next, diva_guard, custom_reports`
+  - Same process: `can_use_pos_or_diva` = true for cashier and manager; `can_manage_diva_guard` = false for cashier, true for manager.
+- **Checks:** `make lint` clean (158 files formatted, mypy 47 files); `make test` **237 passed, 4 skipped** (new `test_app_visibility_is_role_based`).
+
+## 30. Full Arabic Desk and trading terminology (DEC-102, dev site)
+
+- **Language:** `System Settings.language = ar` (already) and `User.Administrator.language = ar` via the config script; cashier and manager were already `ar`. Frappe sets RTL automatically. Headless: `frappe.boot.lang = "ar"` and the Sales Invoice form renders right-to-left Arabic.
+- **Coverage:** `infra/erpnext-config/config.yaml` gained **104 Translation records**: the 11 missing `diva_desk` strings, the 51 `diva_guard` server messages, and the trading terms where ERPNext's `ar.po` was missing or mistranslated. Verified live: `Item → صنف`, `Amount → المبلغ` (was كميه), `Due Date → تاريخ الاستحقاق` (was بسبب تاريخ), `Draft → مسودة` (was مشروع), `Shift → وردية` (was يحول), `Nos → قطعة` (was لا), `Dozen → دستة`, `Warehouse → مخزن`, `Item Group → مجموعة الأصناف`.
+- **Screenshot:** the Sales Invoice form shows Arabic for the header, tabs, series, posting date, customer, items, barcode scan, and the grid columns `صنف / كمية / السعر / المبلغ / مخزن`, with `الإجمالي` and `على المبيعات والرسوم`.
+- **Guard:** `tests/config/test_i18n_coverage.py` extracts every `__()` in `diva_desk.js` and every `_()` in `diva_guard` and fails if one is missing from the Translation records or the `ar_po_allowlist.txt` (5 strings already covered by `ar.po`). It also asserts the corrected trading terms exist.
+- **Number abbreviations:** the number cards keep the Latin `K`/`M`/`B`/`T` (ar.po mapped them to ك/م/ب/تي). Translation records with context `Number system`; live check: `EGP 461.77 K` and `EGP 57.36 K` on Diva Store.
+- **Checks:** `make lint` clean (159 files formatted, mypy 47 files); `make test` **240 passed, 4 skipped**; `apply.py` applied 99 + 5 changes then re-runs 0 (idempotent).
+
+## 31. Product Info page and the app registry (DEC-95 / DEC-103, dev site)
+
+- **Root cause of the reported errors:** the dev stack's configurator rebuilt `sites/apps.txt`
+  from its own image on every `compose up`; the image only contains `frappe` + `erpnext`, so
+  `pos_next`, `diva_guard`, `diva_desk` and `custom_reports` were silently unregistered.
+  Symptoms and fixes: Diva Guard form 404 (`الوحدة Diva Guard غير موجودة` on
+  `getdoctype Diva Override Approval`), `/product_info` 500 (`TemplateNotFound:
+  www/product_info.html`), Diva Store charts failing (NaN SVG paths), and the website-search
+  job dying with `ModuleNotFoundError: No module named 'pos_next'`.
+- **Durable fix:** `scripts/start-dev-erpnext.sh` patches the `pwd.yml` configurator line to
+  `[ -f sites/apps.txt ] || ls -1 apps > sites/apps.txt;` and `scripts/ensure-apps-registered.sh`
+  re-registers the four apps, clears the cache and restarts the backend, called after every
+  `compose up` and from all three install scripts. Live check: the script answers
+  "apps.txt is complete (pos_next diva_guard diva_desk custom_reports)"; removing one app and
+  re-running registers it and restarts the backend.
+- **Product Info committed:** `diva_guard/product_info.py`, `diva_desk/www/product_info.py`
+  and `product_info.html` existed only in the container (a recreate would have lost them).
+- **Image fix:** the card hotlinked `/private/files/...` which answers 403 without a File
+  record; the new `diva_guard.product_info.product_info_image` endpoint re-checks Item read
+  permission, contains the path inside the site's files directory (`..` refused) and streams
+  only image types. Live: guest 403, unknown item and item-without-image 404, valid item 200
+  (JPEG, `image/jpeg`); headless card shows the picture (150x150), prices, stock and barcode.
+- **Brand logo:** the dev site's logo/letterhead was a private file referenced by
+  `Navbar Settings.app_logo`; the three File records were set public (file URL `/files/...`)
+  and Navbar Settings now points at the public URL (config.yaml singles row). Live: login page
+  and desk render the logo with HTTP 200, the Product Info page keeps 0 failed requests.
+- **New Arabic strings** (i18n scanner): `Item {0} not found` -> الصنف {0} غير موجود,
+  `No image is set for item {0}` -> لا توجد صورة للصنف {0}.
+- **Checks:** `make lint` clean; `make test` **248 passed, 4 skipped** (8 new contract tests
+  in `tests/config/test_product_info_and_registry.py`).
+
+## 32. Desk apps screen and the Diva Store login landing (DEC-104, dev site)
+
+- **Apps screen:** `frappe.apps.get_apps()` only lists apps that declare
+  `add_to_apps_screen`. The Diva Guard block was removed from `diva_guard/hooks.py` and
+  the POS Next tile through tracked patch **0018**
+  (`infra/posnext-patches/v2.0.0/0018-feat-apps-keep-POS-Next-off-the-apps-screen.patch`,
+  committed in the vendor checkout as `a4a0e3d`). A fresh request as Administrator returns
+  `["erpnext", "custom_reports"]`; `frappe.get_hooks("add_to_apps_screen", app_name="pos_next")`
+  and the same for `diva_guard` are empty in a fresh process.
+- **Still reachable:** the Diva Store dashboard has the **Open POS** tile (`/pos/`, POS Next
+  v1.17.0 loads) and the **Diva Guard** tile (`/app/diva-guard`). The Diva Guard workspace was
+  Administrator-only; `desk.yaml` now lists the manager set (`System Manager`, `Sales Manager`,
+  `Sales Master Manager`, `Purchase Manager`, `Stock Manager`, `Accounts Manager`,
+  `Accounts User`), applied through `apply_desk.py`, and the workspace opens for the account.
+- **Login landing:** the account `ahmed_ramadan` (username; docname `aadd12533@gmail.com`) gets
+  `default_workspace = Diva Store` and `default_app = custom_reports` through
+  `infra/erpnext-config/config.yaml` (`create: false`). Headless login lands on
+  `/desk/custom-reports/diva-store` and renders the Arabic Diva Store dashboard (tiles:
+  نقطة البيع، الأصناف، فواتير المبيعات، Diva Guard، إيصال استلام المشتريات، فاتورة شراء،
+  العملاء، الموردون، معلومات الصنف، كشف حساب العميل/المورد) with the apps menu listing only
+  **Diva Store** and **Diva Reports**.
+- **Roles:** the new additive `user_roles` section of `apply.py` added `POSNext Cashier`,
+  `Sales User`, `Stock User`, `Purchase User` without touching the 8 roles the account already
+  held. Re-runs: `apply.py` **0 changes**, `apply_desk.py` **0 changes**.
+- **Dev note:** the account's dev password was temporarily reset to log in and verify the
+  landing; reset it again from the Users screen if needed (nothing is stored in git).
+- **Checks:** `make lint` clean; `make test` **256 passed, 4 skipped** (9 new tests in
+  `tests/config/test_apply_plan.py` and `tests/config/test_owner_access.py`, plus the updated
+  app-visibility contract).
+
+## 33. Admin sees every app, everyone else ERPNext + Diva Store (DEC-105, dev site)
+
+- **Tiles:** the Diva Guard tile is back with `has_permission` ->
+  `diva_guard.permissions.can_see_admin_apps` (Administrator or System Manager); the POS Next
+  tile carries the same rule through tracked patch **0019**; the Diva Store tile has no permission
+  callback so every desk user sees it.
+- **Live check, fresh request per user:**
+  - Administrator: `["erpnext", "pos_next", "diva_guard", "custom_reports"]`.
+  - `ahmed_ramadan` (holds manager roles, not System Manager): `["erpnext", "custom_reports"]`.
+- **Staff path unchanged:** the Diva Store dashboard keeps the **Open POS** (`/pos/`) and
+  **Diva Guard** (`/app/diva-guard`) tiles, and the direct routes still work.
+- **Checks:** `make lint` clean; `make test` **256 passed, 4 skipped**; patch 0019 committed in the
+  vendor checkout (`65cdc59`) and matches HEAD (`git apply --check --reverse`).
+
+## 34. Non-admin login landing (DEC-106, dev site)
+
+- **Hook:** `diva_guard.home.get_website_user_home_page` returns
+  `/desk/custom-reports/diva-store` for every account that is not the Administrator and does
+  not hold **System Manager**; it returns `None` for those two so they keep `/desk`. Wired as
+  `get_website_user_home_page` in `diva_guard/hooks.py`.
+- **Why not a user field:** Frappe's `get_home_page()` lets `User.default_workspace` win over the
+  hook, and a per-user record would not cover new staff. The field is explicitly emptied for
+  `ahmed_ramadan` in `config.yaml` so the hook applies.
+- **Function check (one fresh process):** `Administrator -> None`, `Guest -> None`,
+  `cashier@diva.test -> /desk/custom-reports/diva-store`,
+  `manager@diva.test -> /desk/custom-reports/diva-store`,
+  `aadd12533@gmail.com -> /desk/custom-reports/diva-store`.
+- **Headless:** login as `ahmed_ramadan` ends on `http://localhost:8080/desk/custom-reports/diva-store`
+  (Diva Store visible); login as `Administrator` still ends on `http://localhost:8080/desk`.
+- **Checks:** `make lint` clean; `make test` **258 passed, 4 skipped**.
+
+## 35. Supplier/Customer quick entry defaults (DEC-107, dev site)
+
+- **What it is:** `Add Supplier` / `Add Customer` opens ERPNext's
+  `ContactAddressQuickEntryForm` (party fields + an inline primary contact and address). Its
+  field list is hard-coded in ERPNext's JavaScript; there is no DocField/Property Setter hook.
+- **Change:** `apps/diva_desk/diva_desk/public/js/party_quick_entry.js` subclasses the base
+  form, drops `email_address`, `pincode`, `state`, and sets `city = القاهرة`,
+  `country_address = Egypt`. It is loaded through `diva_desk`'s `app_include_js` and assigned to
+  both `frappe.ui.form.SupplierQuickEntryForm` and `frappe.ui.form.CustomerQuickEntryForm`.
+  If `ContactAddressQuickEntryForm` or its `get_variant_fields` is missing, the file returns
+  without touching anything, so an ERPNext upgrade cannot break the Add button.
+- **Country default bug:** the dev site had `Property Setter` `Supplier.country = 'مصر'`, but
+  the `Country` table only holds `Egypt` (there is no `مصر` record), so a new Supplier form
+  started with an unsavable link. `infra/erpnext-config/config.yaml` now sets the default to
+  `Egypt`; `apply.py --apply` updated the existing setter in place (`current='مصر'`
+  `desired='Egypt'`), and a re-run printed **0 change(s), 580 no-op/missing**. Live meta:
+  `Supplier.country.default = Egypt`.
+- **Asset publishing:** `sites/assets/diva_desk` in this stack is a copy per container (not a
+  live mount of the app), so the file was placed in **both** the backend and frontend
+  containers (`docker cp` to `assets/diva_desk/js/` and the app's `public/js/`), then the
+  backend was restarted and the cache cleared. `/assets/diva_desk/js/party_quick_entry.js`
+  returns HTTP 200.
+- **Headless Chromium (Administrator, Arabic Desk):**
+  - Supplier dialog labels: `اسم المورد، المورد نوع، الاسم الأول، اسم العائلة، رقم الهاتف،
+    العنوان سطر 1، العنوان سطر 2، المدينة، الدولة` — no Email/ZIP/State.
+  - `frappe.quick_entry.dialog.doc` = `{city: 'القاهرة', country: 'Egypt'}` for **both**
+    Supplier and Customer (Country displays the Arabic label `مصر`, stores `Egypt`).
+  - Created a throwaway supplier through the dialog: Address
+    `ZZ Quick Entry Check-الفواتير` saved `city = القاهرة`, `country = Egypt`,
+    `address_line1 = 12 Test Street`; the Supplier row stored `country = Egypt`. Both records
+    were then deleted (`SUP_LEFT 0`, `ADDR_LEFT 0`). Screenshot:
+    `/tmp/opencode/qe_supplier_filled.png`.
+- **Unchanged:** the full Supplier, Customer and Address forms keep all fields and no forced
+  defaults; no ERPNext or POS Next code was edited.
+- **Source cross-check** (`erpnext.bundle`): `ContactAddressQuickEntryForm.insert()` maps
+  `country_address -> country` and `email_address -> email_id`, so the dropped names and
+  `country_address` are the real fields. `get_variant_fields()` builds a new array per call,
+  so setting `df.default` there cannot leak into the full forms. The Desk page serves the
+  ERPNext bundle before `diva_desk`'s `app_include_js` files, so the subclass always sees the
+  base class.
+- **Address Line 1 is now required:** ERPNext sets `mandatory_depends_on` to
+  `doc.city || doc.country_address`, and both are pre-filled, so the street line must be typed
+  before save (it was optional when city/country were blank).
+
+## 36. Purchase Receipt submit opens its invoice (DEC-108, dev site)
+
+- **Server:** `diva_guard.desk_api.purchase_invoice_for_receipt(name)` is whitelisted and
+  read-only: it looks the invoice up through `Purchase Invoice Item.purchase_receipt` with
+  `docstatus < 2` (never a cancelled one), checks **read** on the Purchase Receipt and on the
+  Purchase Invoice, and returns `None` for a missing receipt, a missing invoice or missing
+  permission. It never inserts, saves or submits anything. Callers must be logged in
+  (`Guest` -> `PermissionError`).
+- **Client:** the Purchase Receipt form gained `on_submit`, which calls the endpoint and then
+  `frappe.set_route("Form", "Purchase Invoice", invoice)`, preceded by the alert
+  `جارٍ فتح فاتورة الشراء {0}.` (Arabic from `config.yaml`).
+- **Headless Chromium (Administrator, Arabic Desk):** opened the draft
+  `PRE-26-11-00009`, clicked the primary action (`إرسال`) and confirmed (`نعم`); the browser
+  landed on `http://.../desk/stock/purchase-invoice/PINV-26-11-00009`, `doctype = Purchase
+  Invoice`, `docstatus = 0`, `bill_no = PRE-26-11-00009`. Screenshot:
+  `/tmp/opencode/pr_submit_lands_on_pi.png`.
+- **Fallbacks:** the endpoint returns `{}` (no message) for an unknown or empty name, so the
+  handler stays put; if the user may not read Purchase Invoices the handler returns before
+  calling. The invoice is **not** submitted automatically.
+- **Cleanup:** `PRE-26-11-00008`/`PRE-26-11-00009` and their drafts (`PINV-26-11-00008`,
+  `PINV-26-11-00009`) were cancelled/deleted; `LEFT_PIS 0`, `LEFT_PRS 0`.
+- **Checks:** `make lint` clean; `make test` **263 passed, 4 skipped**; config re-run
+  `0 change(s), 581 no-op/missing`.

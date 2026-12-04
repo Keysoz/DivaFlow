@@ -262,6 +262,19 @@ def plan_records(
         key = _record_key(entry)
         desired = {k: _normalize(v) for k, v in entry["set"].items()}
         if key not in existing:
+            if not entry.get("create", True):
+                # create: false — the pipeline only updates records that already
+                # exist (e.g. a named staff user); a missing record is left alone.
+                actions.append(
+                    Action(
+                        "record:" + entry["doctype"],
+                        key,
+                        "noop",
+                        None,
+                        {"_note": "missing; create: false -> skipped"},
+                    )
+                )
+                continue
             actions.append(Action("record:" + entry["doctype"], key, "create", None, desired))
             continue
         current = existing[key]
@@ -395,6 +408,64 @@ def fetch_existing_records(
         if rows:
             existing[_record_key(entry)] = rows[0]
     return existing
+
+
+def fetch_user_roles(client: Client, entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """The "roles" child rows of each named user, or None when the user is absent.
+
+    The config names staff by USERNAME: the shop staff log in by username on
+    every site while the docname may be an email there. Resolve by username
+    first and fall back to the docname; the resolved docname travels back with
+    the roles because the update must target it."""
+
+    out: dict[str, Any] = {}
+    for entry in entries:
+        user = str(entry["user"])
+        out[user] = _user_document(client, user)
+    return out
+
+
+def _user_document(client: Client, user: str) -> dict[str, Any] | None:
+    """A User document resolved by username or docname, with its roles."""
+    filters = [["username", "=", user]]
+    rows = client.get("/api/resource/User" + _query(filters, ["name"]))["data"]
+    docname = str(rows[0]["name"]) if rows else user
+    try:
+        doc = client.get("/api/resource/User/" + _quoted(docname))["data"]
+    except ApiError as exc:
+        if exc.code != 404:
+            raise
+        return None
+    return {"__docname__": str(doc["name"]), "roles": list(doc.get("roles") or [])}
+
+
+def plan_user_roles(entries: list[dict[str, Any]], existing: dict[str, Any]) -> list[Action]:
+    """Additive role seeding (DEC-104): add missing roles, never remove any."""
+    actions: list[Action] = []
+    for entry in entries:
+        user = str(entry["user"])
+        wanted = sorted({_normalize(role) for role in entry["roles"]})
+        row = existing.get(user)
+        if row is None:
+            actions.append(
+                Action("user_roles", user, "noop", None, {"_note": "user missing -> skipped"})
+            )
+            continue
+        docname = str(row["__docname__"])
+        current_rows = list(row["roles"])
+        current = {str(line["role"]) for line in current_rows}
+        missing = [role for role in wanted if role not in current]
+        summary = {"name": docname, "roles": wanted}
+        actions.append(
+            Action(
+                "user_roles",
+                docname,
+                "update" if missing else "noop",
+                {"roles": current_rows},
+                summary,
+            )
+        )
+    return actions
 
 
 def fetch_standard_permissions(
@@ -545,6 +616,15 @@ def apply_actions(
                     "/api/resource/" + _quoted(doctype) + "/" + _quoted(name),
                     record_entry["set"],
                 )
+        elif action.kind == "user_roles":
+            rows = list(action.current.get("roles") or [])
+            wanted = set(action.desired.get("roles") or [])
+            held = {str(line["role"]) for line in rows}
+            missing = sorted(role for role in wanted if role not in held)
+            client.put(
+                "/api/resource/User/" + _quoted(action.target),
+                {"roles": [*rows, *[{"role": role} for role in missing]]},
+            )
 
 
 def _typed(value: Any) -> Any:
@@ -558,10 +638,65 @@ def _short(value: Any, limit: int = 160) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
+IDENTITY_PLACEHOLDERS = ("{company}", "{abbr}")
+
+
+def _substitute(value: Any, company: str, abbr: str) -> Any:
+    """Return a copy of the config with {company} and {abbr} replaced (PROD-22)."""
+    if isinstance(value, dict):
+        return {key: _substitute(item, company, abbr) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_substitute(item, company, abbr) for item in value]
+    if isinstance(value, str):
+        return value.replace("{company}", company).replace("{abbr}", abbr)
+    return value
+
+
+def _unresolved_placeholders(value: Any) -> list[str]:
+    """Names of the identity placeholders still present in a config value."""
+    if isinstance(value, dict):
+        found = [item for child in value.values() for item in _unresolved_placeholders(child)]
+    elif isinstance(value, list):
+        found = [item for child in value for item in _unresolved_placeholders(child)]
+    elif isinstance(value, str):
+        found = [name for name in IDENTITY_PLACEHOLDERS if name in value]
+    else:
+        found = []
+    return sorted(set(found))
+
+
+def resolve_identity(client: Client, company: str | None, abbr: str | None) -> tuple[str, str]:
+    """Take the given company identity, or read the one the site already has.
+
+    Falling back to the site keeps `make config` and `docs/05a` working without
+    arguments, while a fresh installer passes the values chosen in the wizard.
+    """
+    if bool(company) != bool(abbr):
+        sys.exit("Pass --company and --abbr together, or neither of them.")
+    if company and abbr:
+        return company, abbr
+    defaults_path = "/api/resource/" + _quoted("Global Defaults") + "/" + _quoted("Global Defaults")
+    defaults = client.get(defaults_path).get("data") or {}
+    name = defaults.get("default_company")
+    if not name:
+        sys.exit("The site has no default company yet; pass --company and --abbr.")
+    company_path = "/api/resource/" + _quoted("Company") + "/" + _quoted(str(name))
+    record = client.get(company_path).get("data") or {}
+    abbreviation = record.get("abbr")
+    if not abbreviation:
+        sys.exit(f"Company {name} has no abbreviation; pass --company and --abbr.")
+    return str(name), str(abbreviation)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
     parser.add_argument("--apply", action="store_true", help="write the changes (default: dry run)")
+    parser.add_argument("--company", help="Value for {company} (default: the site's company)")
+    parser.add_argument("--abbr", help="Value for {abbr} (default: the site's abbreviation)")
+    parser.add_argument(
+        "--strict", action="store_true", help="fail if a {company}/{abbr} placeholder is unresolved"
+    )
     args = parser.parse_args()
 
     base = os.environ.get("ERPNEXT_URL", "").rstrip("/")
@@ -570,12 +705,31 @@ def main() -> int:
 
     with open(args.config, encoding="utf-8") as handle:
         config = yaml.safe_load(handle) or {}
+
+    client = Client(base)
+    key, secret = os.environ.get("ERPNEXT_API_KEY"), os.environ.get("ERPNEXT_API_SECRET")
+    if key and secret:
+        client.headers["Authorization"] = f"token {key}:{secret}"
+    else:
+        user, password = os.environ.get("ERPNEXT_USER"), os.environ.get("ERPNEXT_PASSWORD")
+        if not (user and password):
+            sys.exit("Set ERPNEXT_API_KEY/ERPNEXT_API_SECRET or ERPNEXT_USER/ERPNEXT_PASSWORD")
+        client.post("/api/method/login", {"usr": user, "pwd": password})
+
+    company, abbr = resolve_identity(client, args.company, args.abbr)
+    config = _substitute(config, company, abbr)
+    if args.strict:
+        missing = _unresolved_placeholders(config)
+        if missing:
+            sys.exit(f"Unresolved placeholders in {args.config}: {', '.join(missing)}")
+
     entries = config.get("property_setters", [])
     workspaces = config.get("workspaces", [])
     singles = config.get("singles", [])
     records = config.get("records", [])
     permission_mirrors = config.get("permission_mirrors", [])
     custom_fields = config.get("custom_fields", [])
+    user_roles = config.get("user_roles", [])
     base_dir = Path(args.config).resolve().parent
     print_formats: list[dict[str, Any]] = []
     for entry in config.get("print_formats", []):
@@ -590,15 +744,11 @@ def main() -> int:
             }
         )
 
-    client = Client(base)
-    key, secret = os.environ.get("ERPNEXT_API_KEY"), os.environ.get("ERPNEXT_API_SECRET")
-    if key and secret:
-        client.headers["Authorization"] = f"token {key}:{secret}"
-    else:
-        user, password = os.environ.get("ERPNEXT_USER"), os.environ.get("ERPNEXT_PASSWORD")
-        if not (user and password):
-            sys.exit("Set ERPNEXT_API_KEY/ERPNEXT_API_SECRET or ERPNEXT_USER/ERPNEXT_PASSWORD")
-        client.post("/api/method/login", {"usr": user, "pwd": password})
+    if args.strict:
+        # Templates are read from disk, outside the substitution pass above.
+        missing = _unresolved_placeholders([entry["html"] for entry in print_formats])
+        if missing:
+            sys.exit(f"Unresolved placeholders in the print formats: {', '.join(missing)}")
 
     existing_ps = fetch_existing_property_setters(client, entries)
     existing_ws = fetch_existing_workspaces(client, [w["name"] for w in workspaces])
@@ -610,6 +760,7 @@ def main() -> int:
         client, [entry["name"] for entry in print_formats]
     )
     existing_custom_fields = fetch_existing_custom_fields(client, custom_fields)
+    existing_user_roles = fetch_user_roles(client, user_roles)
     actions = (
         plan_property_setters(entries, existing_ps)
         + plan_workspaces(workspaces, existing_ws)
@@ -618,6 +769,7 @@ def main() -> int:
         + plan_permission_mirrors(standard_perms, custom_perms)
         + plan_print_formats(print_formats, existing_print_formats)
         + plan_custom_fields(custom_fields, existing_custom_fields)
+        + plan_user_roles(user_roles, existing_user_roles)
     )
 
     for action in actions:

@@ -45,6 +45,11 @@ for app in diva_guard diva_desk custom_reports pos_next; do
     fi
 done
 
+# Installing an app does not sync its doctypes on Frappe 16. A fresh install
+# would miss new singles such as "Diva License" (LIC-01), and an existing site
+# would not pick up an update. `migrate` is idempotent, so it runs every time.
+bench --site "$SITE" migrate
+
 bench --site "$SITE" execute diva_guard.setup.ensure_api_credentials
 bench --site "$SITE" execute diva_guard.setup.prepare_first_run
 

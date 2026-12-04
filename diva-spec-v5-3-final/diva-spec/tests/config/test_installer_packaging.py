@@ -106,6 +106,15 @@ def test_create_site_is_resumable() -> None:
     assert "prepare_first_run" in text
 
 
+def test_create_site_migrates_so_new_doctypes_exist() -> None:
+    """`install-app` does not sync doctypes; `migrate` creates Diva License (LIC-01)."""
+    text = (ROOT / "scripts" / "docker" / "create-site.sh").read_text(encoding="utf-8")
+    install = text.index('install-app "$app"')
+    migrate = text.index('bench --site "$SITE" migrate')
+    credentials = text.index("ensure_api_credentials")
+    assert install < migrate < credentials
+
+
 def test_wsl_rootfs_runs_docker_engine_with_systemd() -> None:
     text = WSL_DOCKERFILE.read_text(encoding="utf-8")
     assert "docker-ce" in text

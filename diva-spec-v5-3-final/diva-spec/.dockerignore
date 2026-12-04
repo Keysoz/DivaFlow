@@ -1,4 +1,7 @@
 # Build context is the repository root (infra/images/store/Dockerfile).
+# VEN-01: the vendor console and its signing package are never customer code.
+vendor/
+packages/licensing-signer/
 dist/
 .git/
 **/__pycache__

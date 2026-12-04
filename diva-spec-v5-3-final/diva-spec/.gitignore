@@ -22,4 +22,9 @@ logs/*.log
 license-private-key.pem
 diva-license-private*
 *.license-key
+*.key
 licenses/
+# VEN-01: the vendor console keeps its SQLite ledger and backups outside the repo.
+.diva-vendor/
+vendor/console/*.db
+vendor/console/backups/

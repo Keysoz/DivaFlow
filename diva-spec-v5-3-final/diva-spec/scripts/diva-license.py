@@ -24,6 +24,9 @@ Check a key before sending it::
 
     python scripts/diva-license.py verify \
         --key-file DIVA-EG-2027-0001.key --public-key <hex>
+
+The vendor console (``vendor/console``) calls the same
+:mod:`licensing_signer` helpers, so both tools produce identical keys.
 """
 
 from __future__ import annotations
@@ -36,43 +39,24 @@ import secrets
 import sys
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "packages" / "rules-engine" / "src"))
+sys.path.insert(0, str(ROOT / "packages" / "licensing-signer" / "src"))
 
+from licensing_signer import (  # noqa: E402
+    SignerError,
+    generate_private_key,
+    load_private_key,
+    private_key_pem,
+    public_key_hex,
+    sign_payload,
+    verify_key,
+)
 from rules_engine import licensing as rules  # noqa: E402
-
-if TYPE_CHECKING:
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 DEFAULT_FEATURES = ("pos", "ops", "labels", "statements")
 DEFAULT_EDITION = "pro"
-
-
-def _load_private_key(path: Path) -> Ed25519PrivateKey:
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-    if not path.is_file():
-        raise SystemExit(f"Private key not found: {path}")
-    try:
-        key = serialization.load_pem_private_key(path.read_bytes(), password=None)
-    except (ValueError, TypeError) as exc:
-        raise SystemExit(f"Cannot read the private key: {exc}") from exc
-    if not isinstance(key, Ed25519PrivateKey):
-        raise SystemExit("The key is not an Ed25519 private key.")
-    return key
-
-
-def _public_hex(private_key: Ed25519PrivateKey) -> str:
-    from cryptography.hazmat.primitives import serialization
-
-    raw = private_key.public_key().public_bytes(
-        encoding=serialization.Encoding.Raw,
-        format=serialization.PublicFormat.Raw,
-    )
-    return raw.hex()
 
 
 def _force_utf8_output() -> None:
@@ -96,33 +80,27 @@ def _ensure_outside_repo(path: Path) -> None:
 
 
 def command_generate_keypair(args: argparse.Namespace) -> int:
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
     target = Path(args.private_key).expanduser()
     _ensure_outside_repo(target)
     if target.exists() and not args.force:
         raise SystemExit(f"{target} already exists; use --force to overwrite.")
     target.parent.mkdir(parents=True, exist_ok=True)
 
-    private_key = Ed25519PrivateKey.generate()
-    target.write_bytes(
-        private_key.private_bytes(
-            encoding=serialization.Encoding.PEM,
-            format=serialization.PrivateFormat.PKCS8,
-            encryption_algorithm=serialization.NoEncryption(),
-        )
-    )
+    private_key = generate_private_key()
+    target.write_bytes(private_key_pem(private_key))
     with contextlib.suppress(OSError):
         os.chmod(target, 0o600)
     print(f"Private key: {target} (keep it offline; never commit it)")
-    print(f"Public key : {_public_hex(private_key)}")
+    print(f"Public key : {public_key_hex(private_key)}")
     print("Embed the public key in apps/diva_guard/diva_guard/licensing.py.")
     return 0
 
 
 def command_issue(args: argparse.Namespace) -> int:
-    private_key = _load_private_key(Path(args.private_key).expanduser())
+    try:
+        private_key = load_private_key(Path(args.private_key).expanduser())
+    except SignerError as exc:
+        raise SystemExit(str(exc)) from exc
 
     edition = str(args.edition).strip().lower()
     if edition not in rules.EDITIONS:
@@ -151,10 +129,11 @@ def command_issue(args: argparse.Namespace) -> int:
         "limits": limits,
         "features": features,
     }
-    payload = rules.validate_payload(payload)
-
-    signature = private_key.sign(rules.canonical_payload(payload))
-    key_text = rules.encode_key(payload, signature)
+    try:
+        payload = rules.validate_payload(payload)
+        key_text = sign_payload(private_key, payload)
+    except ValueError as exc:
+        raise SystemExit(f"Cannot issue the key: {exc}") from exc
 
     if args.out:
         out_path = Path(args.out).expanduser()
@@ -172,18 +151,15 @@ def command_issue(args: argparse.Namespace) -> int:
 
 
 def command_verify(args: argparse.Namespace) -> int:
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-
     key_text = Path(args.key_file).expanduser().read_text(encoding="utf-8").strip()
-    payload, signature = rules.decode_key(key_text)
-    public_key = Ed25519PublicKey.from_public_bytes(bytes.fromhex(args.public_key))
     try:
-        public_key.verify(signature, rules.canonical_payload(payload))
-    except InvalidSignature:
-        print("INVALID: the signature does not match the payload and public key.")
+        clean = verify_key(key_text, args.public_key)
+    except SignerError as exc:
+        print(str(exc))
         return 1
-    clean = rules.validate_payload(payload)
+    except ValueError as exc:
+        print(f"INVALID: {exc}")
+        return 1
     print("VALID")
     print(json.dumps(clean, ensure_ascii=False, indent=2, sort_keys=True))
     return 0

@@ -38,6 +38,24 @@ Open http://localhost:8080/login?redirect-to=/diva-setup and sign in as
 The `.env` file and `ADMIN_PASSWORD.txt` are readable only by the installing
 Windows user and administrators.
 
+Trial and activation
+--------------------
+The store starts with a 30-day trial with every Diva feature enabled. After it
+ends, a 14-day grace period still allows full use and shows a reminder banner.
+After that, the Diva features (POS, Diva dashboards, statements and labels)
+become read-only until you activate an annual license key. ERPNext itself keeps
+working, and the activation page stays reachable.
+
+1. Open http://localhost:8080/diva-license as `Administrator` and copy the
+   installation ID shown on the page.
+2. Send that ID to Diva support and pay the annual subscription.
+3. You receive a key file or key text. Paste it into the same page and choose
+   Activate. The page then shows the customer name, edition, limits and end
+   date.
+
+Activation needs no internet. Renewal uses the same page with the new key Diva
+sends before the end date.
+
 Everyday commands
 -----------------
 Run these in an elevated PowerShell from `C:\DivaStore\payload`:

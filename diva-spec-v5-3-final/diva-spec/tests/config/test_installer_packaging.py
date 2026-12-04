@@ -231,3 +231,13 @@ def test_windows_scripts_and_sfx_config_use_crlf() -> None:
         assert b"\r\n" in raw, path
         assert b"\n" not in raw.replace(b"\r\n", b""), path
     assert 'RunProgram="setup.cmd"' in SFX_CONFIG.read_text(encoding="utf-8")
+
+
+def test_installer_readme_explains_trial_and_activation() -> None:
+    """The customer must know how to activate offline before the trial ends."""
+    text = (ROOT / "scripts" / "README-installer.txt").read_text(encoding="utf-8")
+    assert "30-day trial" in text
+    assert "14-day grace" in text
+    assert "/diva-license" in text
+    assert "installation ID" in text
+    assert "No internet" in text or "needs no internet" in text

@@ -116,3 +116,33 @@ def test_linux_defaults_and_the_user_unit_are_documented() -> None:
     docs = (ROOT / "docs" / "31-vendor-console.md").read_text(encoding="utf-8")
     assert "systemctl --user enable --now diva-vendor.service" in docs
     assert "~/.config/diva-vendor/license-private-key.pem" in docs
+
+
+def test_vendor_console_has_a_system_service_and_installer() -> None:
+    unit = CONSOLE / "deploy" / "diva-vendor.service"
+    assert unit.is_file()
+    text = unit.read_text(encoding="utf-8")
+    assert "User=diva-vendor" in text
+    assert "Group=diva-vendor" in text
+    assert "EnvironmentFile=/etc/diva-vendor/env" in text
+    assert (
+        "ExecStart=/opt/diva-vendor/.venv/bin/diva-vendor serve --host 127.0.0.1 --port 8090"
+        in text
+    )
+    assert "Restart=on-failure" in text
+    assert "ProtectSystem=strict" in text
+    assert "ReadWritePaths=/var/lib/diva-vendor" in text
+
+    script = CONSOLE / "deploy" / "install-service.sh"
+    assert script.is_file()
+    script_text = script.read_text(encoding="utf-8")
+    assert "useradd --system" in script_text
+    assert "install -m 0600" in script_text
+    assert "runuser -u" in script_text
+    assert 'systemctl enable --now "$SERVICE_NAME"' in script_text
+    assert "--private-key" in script_text
+    assert "Refusing a private key inside the repository" in script_text
+
+    docs = (ROOT / "docs" / "31-vendor-console.md").read_text(encoding="utf-8")
+    assert "install-service.sh" in docs
+    assert "systemctl status diva-vendor" in docs

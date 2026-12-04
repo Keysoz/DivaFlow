@@ -1,0 +1,26 @@
+[Unit]
+Description=Diva vendor console (127.0.0.1:8090)
+Documentation=file:///opt/diva-vendor/docs/31-vendor-console.md
+After=network.target
+# Stay inactive until install-service.sh has run `diva-vendor init`.
+ConditionPathExists=/var/lib/diva-vendor/config.json
+
+[Service]
+Type=simple
+User=diva-vendor
+Group=diva-vendor
+EnvironmentFile=/etc/diva-vendor/env
+WorkingDirectory=/opt/diva-vendor
+ExecStart=/opt/diva-vendor/.venv/bin/diva-vendor serve --host 127.0.0.1 --port 8090
+Restart=on-failure
+RestartSec=5
+# The ledger, exports and configuration are private to the service account.
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/diva-vendor
+
+[Install]
+WantedBy=multi-user.target

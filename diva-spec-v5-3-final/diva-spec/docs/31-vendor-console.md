@@ -77,17 +77,32 @@ when deliberately replacing the password or paths. `DIVA_VENDOR_HOME`,
 `DIVA_VENDOR_PRIVATE_KEY` (or `DIVA_VENDOR_KEY`) and `DIVA_VENDOR_EXPORT_DIR`
 override the defaults.
 
-To keep it running for the vendor account, install the user unit:
+For a permanent install, run the service installer as root. It creates the
+`diva-vendor` system account, copies the console to `/opt/diva-vendor`, puts
+the ledger in `/var/lib/diva-vendor`, copies the key to
+`/etc/diva-vendor/license-private-key.pem` (`0600`) and enables the service at
+boot:
+
+```bash
+sudo vendor/console/deploy/install-service.sh \
+  --private-key ~/.config/diva-vendor/license-private-key.pem
+```
+
+The first run asks for the console password. The unit binds to
+`127.0.0.1:8090`, runs as `diva-vendor`, and restarts on failure. Check it with
+`systemctl status diva-vendor` and `journalctl -u diva-vendor -f`.
+
+For development without root, the user unit is still available:
 
 ```bash
 mkdir -p ~/.config/systemd/user
 cp vendor/console/deploy/diva-vendor.service.example ~/.config/systemd/user/diva-vendor.service
 systemctl --user daemon-reload
 systemctl --user enable --now diva-vendor.service
-loginctl enable-linger "$USER"   # start it at boot, not only at login
+loginctl enable-linger "$USER"
 ```
 
-Adjust `WorkingDirectory` in the unit if the repository is elsewhere.
+Adjust `WorkingDirectory` in the user unit if the repository is elsewhere.
 
 Windows development is still supported: `py -m diva_vendor init --private-key
 C:\DivaStore\license-private-key.pem`, then `py -m diva_vendor serve`; the
@@ -151,9 +166,9 @@ console is absent from the store image, compose files and installer.
 - No invoice PDFs, VAT accounting or multi-currency. The ledger is a record of
   payments, not an accounting system.
 - No executable signing, auto-update or cloud sync.
-- On Linux the console runs as a systemd user unit (section 4); on Windows it
-  is not installed as a service. Run it when issuing keys and keep the SQLite
-  file backed up.
+- On Linux the console runs as a systemd system service under the
+  `diva-vendor` account (section 4); the user unit remains for development. On
+  Windows it is not installed as a service. Keep the SQLite ledger backed up.
 
 ## 9. Change log
 

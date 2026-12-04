@@ -173,6 +173,20 @@ def test_windows_installer_is_resumable_and_offline() -> None:
     assert "S-1-5-18" in text
 
 
+def test_windows_startup_is_a_restarting_scheduled_task() -> None:
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "New-ScheduledTaskTrigger -AtLogOn" in text
+    assert "New-ScheduledTaskSettingsSet" in text
+    assert "-RestartCount 999" in text
+    assert "-RestartInterval (New-TimeSpan -Minutes 1)" in text
+    assert "Register-ScheduledTask -TaskName $taskName" in text
+    assert 'Unregister-ScheduledTask -TaskName "Diva Store"' in text
+    # Re-assert the in-distro unit after an import.
+    assert "systemctl enable diva-store.service" in text
+    # The old Startup shortcut must not come back.
+    assert "New-Object -ComObject WScript.Shell" not in text
+
+
 def test_setup_cmd_runs_the_powershell_installer() -> None:
     text = SETUP_CMD.read_text(encoding="utf-8")
     assert "install.ps1" in text

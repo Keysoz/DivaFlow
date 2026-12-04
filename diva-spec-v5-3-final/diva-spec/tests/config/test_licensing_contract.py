@@ -34,6 +34,9 @@ LICENSE_STRINGS = (
     "The license signature is not valid.",
     "The trial has ended. Activate a license key to continue.",
     "Your Diva subscription has ended. Open /diva-license to activate a new key.",
+    "License term",
+    "Perpetual",
+    "Licensed to {0} (perpetual)",
 )
 
 
@@ -48,6 +51,7 @@ def test_license_single_doctype_is_read_only_and_manager_only() -> None:
         "license_key",
         "installation_id",
         "subscription_until",
+        "lifetime",
         "trial_started_on",
         "last_seen",
     ):

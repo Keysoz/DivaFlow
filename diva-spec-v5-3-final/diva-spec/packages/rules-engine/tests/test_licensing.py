@@ -137,6 +137,27 @@ def test_validate_payload_reports_missing_fields() -> None:
         validate_payload(raw)
 
 
+def test_validate_payload_accepts_a_lifetime_key() -> None:
+    raw = payload()
+    raw.pop("subscription_until")
+    raw["lifetime"] = True
+    clean = validate_payload(raw)
+    assert clean["lifetime"] is True
+    assert clean["subscription_until"] is None
+
+
+def test_validate_payload_rejects_lifetime_with_an_end_date() -> None:
+    with pytest.raises(ValueError, match="cannot have subscription_until"):
+        validate_payload(payload(lifetime=True))
+
+
+def test_validate_payload_requires_an_end_date_without_lifetime() -> None:
+    raw = payload()
+    raw.pop("subscription_until")
+    with pytest.raises(ValueError, match="subscription_until"):
+        validate_payload(raw)
+
+
 def test_edition_limits_are_copies() -> None:
     basic = edition_limits("Basic")
     basic["users"] = 999
@@ -241,6 +262,31 @@ def test_invalid_key_is_read_only_even_if_dates_look_ok() -> None:
         key_present=True,
         key_valid=False,
         subscription_until=date(2027, 12, 1),
+    )
+    assert state["state"] == "invalid_key"
+    assert state["read_only"] is True
+
+
+def test_lifetime_license_is_active_forever() -> None:
+    state = evaluate_license(
+        today=date(2099, 1, 1),
+        key_present=True,
+        key_valid=True,
+        lifetime=True,
+    )
+    assert state["state"] == "active"
+    assert state["lifetime"] is True
+    assert state["read_only"] is False
+    assert state["days_left"] is None
+    assert state["subscription_ends_on"] is None
+
+
+def test_invalid_lifetime_key_is_read_only() -> None:
+    state = evaluate_license(
+        today=date(2026, 12, 1),
+        key_present=True,
+        key_valid=False,
+        lifetime=True,
     )
     assert state["state"] == "invalid_key"
     assert state["read_only"] is True

@@ -34,7 +34,7 @@
         <td><a href="/installations/{{ inst.id }}">{{ inst.label or '—' }}</a></td>
         <td class="mono">{{ inst.installation_id }}</td>
         <td>{% if lic %}<a href="/licenses/{{ lic.id }}" class="mono">{{ lic.license_id }}</a>{% else %}<span class="muted">{{ t('installations.no_license') }}</span>{% endif %}</td>
-        <td>{{ lic.until if lic else '—' }}</td>
+        <td>{{ term_label(lic) if lic else '—' }}</td>
         <td>{% if lic %}<span class="badge {{ lic.state(today) }}">{{ state_label(lic.state(today)) }}</span>{% else %}<span class="badge superseded">{{ t('licenses.state') }}: —</span>{% endif %}</td>
       </tr>
     {% endfor %}

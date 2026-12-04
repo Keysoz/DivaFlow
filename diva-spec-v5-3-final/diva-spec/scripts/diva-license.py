@@ -118,13 +118,19 @@ def command_issue(args: argparse.Namespace) -> int:
     license_id = args.license_id or f"DIVA-{issued[:4]}-{secrets.token_hex(3).upper()}"
     features = list(args.features) if args.features else list(DEFAULT_FEATURES)
 
+    if args.lifetime and args.until:
+        raise SystemExit("Use either --lifetime or --until, not both.")
+    if not args.lifetime and not args.until:
+        raise SystemExit("An annual license needs --until, or pass --lifetime.")
+
     payload = {
         "license_id": license_id,
         "customer": args.customer,
         "edition": edition,
         "installation_id": args.installation_id,
         "issued": issued,
-        "subscription_until": args.until,
+        "subscription_until": None if args.lifetime else args.until,
+        "lifetime": bool(args.lifetime),
         "grace_days": args.grace_days,
         "limits": limits,
         "features": features,
@@ -181,7 +187,16 @@ def build_parser() -> argparse.ArgumentParser:
     issue.add_argument("--customer", required=True)
     issue.add_argument("--installation-id", required=True)
     issue.add_argument("--edition", default=DEFAULT_EDITION)
-    issue.add_argument("--until", required=True, help="subscription end date (YYYY-MM-DD)")
+    issue.add_argument(
+        "--until",
+        default=None,
+        help="subscription end date (YYYY-MM-DD); omit with --lifetime",
+    )
+    issue.add_argument(
+        "--lifetime",
+        action="store_true",
+        help="issue a perpetual key with no end date",
+    )
     issue.add_argument("--issued", default=None, help="issue date (default: today)")
     issue.add_argument("--license-id", default=None)
     issue.add_argument("--grace-days", type=int, default=rules.GRACE_DAYS)

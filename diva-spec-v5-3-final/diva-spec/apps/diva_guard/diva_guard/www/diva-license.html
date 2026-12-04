@@ -158,8 +158,13 @@
 					<dd>{{ status.get('license_id') or "—" }}</dd>
 				</div>
 				<div class="detail">
+					{% if status.get('lifetime') %}
+					<dt>{{ _("License term") }}</dt>
+					<dd>{{ _("Perpetual") }}</dd>
+					{% else %}
 					<dt>{{ _("Subscription until") }}</dt>
 					<dd>{{ status.get('subscription_ends_on') or "—" }}</dd>
+					{% endif %}
 				</div>
 				<div class="detail">
 					<dt>{{ _("Trial ends") }}</dt>

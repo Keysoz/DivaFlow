@@ -109,6 +109,9 @@ def _render(
         "mask_key": ledger.mask_key,
         "egp": ledger.format_egp,
         "state_label": lambda state: translate(f"licenses.status_{state}", language),
+        "term_label": lambda row: (
+            translate("licenses.perpetual", language) if row.lifetime else str(row.until)
+        ),
         "today": date.today(),
         "payment_methods": keys.PAYMENT_METHODS,
     }
@@ -415,7 +418,8 @@ def create_app(settings: config.Settings) -> FastAPI:
         request: Request,
         installation_pk: int,
         edition: str = Form(...),
-        until: str = Form(...),
+        until: str = Form(""),
+        lifetime: str = Form(""),
         grace_days: str = Form("14"),
         users: str = Form(""),
         branches: str = Form(""),
@@ -429,7 +433,13 @@ def create_app(settings: config.Settings) -> FastAPI:
         language = _language(request)
         settings_now = current_settings()
         try:
-            parsed_until = ledger.parse_date(until, translate("installations.until", language))
+            is_lifetime = lifetime.strip().lower() in {"1", "true", "on", "yes"}
+            if is_lifetime:
+                parsed_until = None
+            else:
+                if not until.strip():
+                    raise ledger.LedgerError("An end date is required for an annual license.")
+                parsed_until = ledger.parse_date(until, translate("installations.until", language))
             parsed_grace = ledger.parse_optional_int(
                 grace_days, translate("installations.grace_days", language)
             )
@@ -443,6 +453,7 @@ def create_app(settings: config.Settings) -> FastAPI:
                     private_key=private_key,
                     edition=edition,
                     until=parsed_until,
+                    lifetime=is_lifetime,
                     grace_days=parsed_grace if parsed_grace is not None else rules.GRACE_DAYS,
                     limits={
                         "users": ledger.parse_optional_int(

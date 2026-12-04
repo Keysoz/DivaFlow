@@ -21,7 +21,7 @@
       <a href="/licenses/{{ current.id }}" class="mono">{{ current.license_id }}</a>
       <span class="badge {{ current.state(today) }}">{{ state_label(current.state(today)) }}</span>
     </div>
-    <div class="muted">{{ current.issued }} → {{ current.until }}</div>
+    <div class="muted">{{ current.issued }} → {{ term_label(current) }}</div>
   </div>
   <div class="mono small" style="margin-top:0.5rem">{{ mask_key(current.key_text) }}</div>
 </div>
@@ -40,7 +40,8 @@
         {% endfor %}
       </select>
     </label>
-    <label>{{ t('installations.until') }}<input type="date" name="until" value="{{ suggested_until }}" required></label>
+    <label>{{ t('installations.until') }}<input type="date" name="until" value="{{ suggested_until }}"></label>
+    <label class="check"><input type="checkbox" name="lifetime" value="1"> {{ t('installations.lifetime') }}</label>
   </div>
   <div class="grid2">
     <label>{{ t('installations.grace_days') }}<input type="number" name="grace_days" min="0" max="90" value="{{ default_grace }}"></label>
@@ -74,7 +75,7 @@
       <tr>
         <td><a href="/licenses/{{ row.id }}" class="mono">{{ row.license_id }}</a></td>
         <td>{{ t('edition.' ~ row.edition) }}</td>
-        <td>{{ row.until }}</td>
+        <td>{{ term_label(row) }}</td>
         <td><span class="badge {{ row.state(today) }}">{{ state_label(row.state(today)) }}</span></td>
       </tr>
     {% endfor %}

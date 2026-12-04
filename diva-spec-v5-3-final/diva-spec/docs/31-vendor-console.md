@@ -107,8 +107,9 @@ check and a red warning when a rotated pair does not match the shipped store.
 3. **Issue / renew** — open the installation, choose the edition
    (Basic/Pro/Enterprise), the end date, grace days and limits. A renewal
    extends an active term by one year; an expired or trial installation starts
-   one year from today. The console signs the payload and redirects to the
-   license page.
+   one year from today. Tick **Perpetual license (no end date)** for a lifetime
+   sale; the date is ignored and the key never expires. The console signs the
+   payload and redirects to the license page.
 4. **Deliver** — the license page shows a masked key. **Show key** reveals it
    for the session and enables **Download .key**. Send only that file to the
    customer, who pastes it into `/diva-license`.

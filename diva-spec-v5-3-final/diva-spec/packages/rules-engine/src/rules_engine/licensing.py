@@ -48,7 +48,6 @@ REQUIRED_FIELDS = (
     "edition",
     "installation_id",
     "issued",
-    "subscription_until",
     "limits",
     "features",
 )
@@ -171,11 +170,26 @@ def validate_payload(
         raise ValueError("the license was issued for a different installation")
 
     issued = parse_date(normalized["issued"])
-    until = parse_date(normalized["subscription_until"])
-    if until < issued:
-        raise ValueError("subscription_until cannot be before issued")
     normalized["issued"] = issued.isoformat()
-    normalized["subscription_until"] = until.isoformat()
+
+    # A lifetime (perpetual) key has no end date. Existing annual keys omit the
+    # flag and keep their subscription_until, so both wire formats stay valid.
+    lifetime_value = normalized.get("lifetime", False)
+    if not isinstance(lifetime_value, bool):
+        raise ValueError("lifetime must be true or false")
+    if lifetime_value:
+        if normalized.get("subscription_until") not in (None, ""):
+            raise ValueError("a lifetime license cannot have subscription_until")
+        normalized["lifetime"] = True
+        normalized["subscription_until"] = None
+    else:
+        if normalized.get("subscription_until") in (None, ""):
+            raise ValueError("the license is missing: subscription_until")
+        until = parse_date(normalized["subscription_until"])
+        if until < issued:
+            raise ValueError("subscription_until cannot be before issued")
+        normalized["lifetime"] = False
+        normalized["subscription_until"] = until.isoformat()
 
     grace_days = normalized.get("grace_days", GRACE_DAYS)
     try:
@@ -223,6 +237,7 @@ def evaluate_license(
     key_present: bool = False,
     key_valid: bool = False,
     clock_tamper: bool = False,
+    lifetime: bool = False,
 ) -> dict[str, Any]:
     """Turn the stored dates into the state the app and the UI act on.
 
@@ -239,6 +254,7 @@ def evaluate_license(
         "trial_ends_on": None,
         "subscription_ends_on": None,
         "clock_tamper": bool(clock_tamper),
+        "lifetime": bool(lifetime),
     }
 
     trial_start = parse_date(trial_started_on) if trial_started_on else None
@@ -257,7 +273,25 @@ def evaluate_license(
         return result
 
     if key_present:
-        if not key_valid or subscription_until is None:
+        if not key_valid:
+            result.update(
+                state=REASON_INVALID_KEY,
+                reason=REASON_INVALID_KEY,
+                read_only=True,
+                days_left=0,
+            )
+            return result
+
+        if lifetime:
+            result.update(
+                state=REASON_ACTIVE,
+                reason=REASON_ACTIVE,
+                lifetime=True,
+                days_left=None,
+            )
+            return result
+
+        if subscription_until is None:
             result.update(
                 state=REASON_INVALID_KEY,
                 reason=REASON_INVALID_KEY,

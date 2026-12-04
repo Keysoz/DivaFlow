@@ -15,6 +15,7 @@
   "section_dates",
   "issued_on",
   "subscription_until",
+  "lifetime",
   "grace_days",
   "activated_on",
   "last_seen",
@@ -84,6 +85,14 @@
    "fieldname": "subscription_until",
    "fieldtype": "Date",
    "label": "Subscription until",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "A perpetual key has no end date; the subscription field stays empty.",
+   "fieldname": "lifetime",
+   "fieldtype": "Check",
+   "label": "Perpetual",
    "read_only": 1
   },
   {

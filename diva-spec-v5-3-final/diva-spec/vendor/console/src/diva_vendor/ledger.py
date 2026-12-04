@@ -147,7 +147,8 @@ def issue_license(
     installation: Installation,
     private_key: Ed25519PrivateKey,
     edition: str,
-    until: date,
+    until: date | None = None,
+    lifetime: bool = False,
     issued: date | None = None,
     grace_days: int = rules.GRACE_DAYS,
     limits: dict[str, int | None] | None = None,
@@ -161,10 +162,18 @@ def issue_license(
     if clean_edition not in rules.EDITIONS:
         raise LedgerError(f"Edition must be one of: {', '.join(rules.EDITIONS)}.")
     issue_date = issued or date.today()
-    if until < issue_date:
-        raise LedgerError("The end date cannot be before the issue date.")
+    if lifetime:
+        if until is not None:
+            raise LedgerError("A lifetime license cannot have an end date.")
+    else:
+        if until is None:
+            raise LedgerError("An end date is required for an annual license.")
+        if until < issue_date:
+            raise LedgerError("The end date cannot be before the issue date.")
     if grace_days < 0:
         raise LedgerError("Grace days cannot be negative.")
+
+    end_date = None if lifetime else until
 
     selected_features = [item.strip() for item in (features or []) if item.strip()]
     if not selected_features:
@@ -177,7 +186,8 @@ def issue_license(
         "edition": clean_edition,
         "installation_id": installation.installation_id,
         "issued": issue_date.isoformat(),
-        "subscription_until": until.isoformat(),
+        "subscription_until": end_date.isoformat() if end_date is not None else None,
+        "lifetime": bool(lifetime),
         "grace_days": int(grace_days),
         "limits": _edition_limits(clean_edition, limits or {}),
         "features": selected_features,
@@ -197,7 +207,12 @@ def issue_license(
         customer_name=clean["customer"],
         edition=clean["edition"],
         issued=date.fromisoformat(clean["issued"]),
-        until=date.fromisoformat(clean["subscription_until"]),
+        until=(
+            date.fromisoformat(clean["subscription_until"])
+            if clean["subscription_until"]
+            else issue_date
+        ),
+        lifetime=bool(clean["lifetime"]),
         grace_days=clean["grace_days"],
         users=clean["limits"]["users"],
         branches=clean["limits"]["branches"],
@@ -216,7 +231,9 @@ def issue_license(
         session,
         "issue",
         license_row.license_id,
-        f"installation={license_row.installation_id} until={license_row.until.isoformat()}",
+        "installation="
+        f"{license_row.installation_id} "
+        + ("term=perpetual" if license_row.lifetime else f"until={license_row.until.isoformat()}"),
     )
     session.flush()
     return license_row
@@ -238,7 +255,8 @@ def reissue_license(
         installation=installation,
         private_key=private_key,
         edition=license_row.edition,
-        until=license_row.until,
+        until=None if license_row.lifetime else license_row.until,
+        lifetime=license_row.lifetime,
         grace_days=license_row.grace_days,
         limits={
             "users": license_row.users,

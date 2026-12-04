@@ -1923,6 +1923,12 @@ records:
     match: { language: ar, source_text: "Subscription until" }
     set: { translated_text: "الاشتراك حتى" }
   - doctype: Translation
+    match: { language: ar, source_text: "License term" }
+    set: { translated_text: "مدة الترخيص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Perpetual" }
+    set: { translated_text: "دائم" }
+  - doctype: Translation
     match: { language: ar, source_text: "Trial ends" }
     set: { translated_text: "تنتهي الفترة التجريبية" }
   - doctype: Translation
@@ -1999,6 +2005,9 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Licensed to {0} until {1}" }
     set: { translated_text: "مرخّص لـ {0} حتى {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Licensed to {0} (perpetual)" }
+    set: { translated_text: "مرخّص لـ {0} (دائم)" }
   - doctype: Translation
     match: { language: ar, source_text: "Subscription ended; renewal grace: {0} days left" }
     set: { translated_text: "انتهى الاشتراك؛ فترة السماح للتجديد: {0} يومًا متبقيًا" }

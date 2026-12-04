@@ -24,7 +24,7 @@
     <div><strong>{{ t('licenses.customer') }}</strong><div>{{ license.customer_name }}</div></div>
     <div><strong>{{ t('licenses.edition') }}</strong><div>{{ t('edition.' ~ license.edition) }}</div></div>
     <div><strong>{{ t('licenses.installation') }}</strong><div class="mono">{{ license.installation_id }}</div></div>
-    <div><strong>{{ t('licenses.until') }}</strong><div>{{ license.until }}</div></div>
+    <div><strong>{{ t('licenses.until') }}</strong><div>{{ term_label(license) }}</div></div>
     <div><strong>{{ t('licenses.created') }}</strong><div>{{ license.issued }}</div></div>
     <div><strong>{{ t('installations.grace_days') }}</strong><div>{{ license.grace_days }}</div></div>
     <div><strong>{{ t('installations.users') }}</strong><div>{{ license.users }}</div></div>

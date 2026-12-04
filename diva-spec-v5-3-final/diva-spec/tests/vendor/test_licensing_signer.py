@@ -127,3 +127,64 @@ def test_private_key_refuses_to_be_written_inside_the_repo(tmp_path: Path) -> No
     assert result.returncode != 0
     assert "outside the repo" in result.stderr
     assert not target.exists()
+
+
+def test_cli_issue_lifetime_has_no_end_date(tmp_path: Path) -> None:
+    private_key = generate_private_key()
+    key_path = tmp_path / "private.pem"
+    key_path.write_bytes(private_key_pem(private_key))
+    out_path = tmp_path / "lifetime.key"
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(CLI),
+            "issue",
+            "--private-key",
+            str(key_path),
+            "--customer",
+            "شركة النور للتجارة",
+            "--installation-id",
+            "2fcc169a2641ce11dadd13d1ac674a7f",
+            "--edition",
+            "enterprise",
+            "--lifetime",
+            "--issued",
+            "2026-12-04",
+            "--license-id",
+            "DIVA-EG-2026-0002",
+            "--out",
+            str(out_path),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 0, result.stderr
+    payload = verify_key(out_path.read_text(encoding="utf-8").strip(), public_key_hex(private_key))
+    assert payload["lifetime"] is True
+    assert payload["subscription_until"] is None
+
+
+def test_cli_issue_requires_until_or_lifetime(tmp_path: Path) -> None:
+    private_key = generate_private_key()
+    key_path = tmp_path / "private.pem"
+    key_path.write_bytes(private_key_pem(private_key))
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(CLI),
+            "issue",
+            "--private-key",
+            str(key_path),
+            "--customer",
+            "Test",
+            "--installation-id",
+            "2fcc169a2641ce11dadd13d1ac674a7f",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert result.returncode != 0
+    assert "lifetime" in result.stderr

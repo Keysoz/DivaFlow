@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -39,7 +41,14 @@ class Database:
         )
         event.listen(self.engine, "connect", _sqlite_pragmas)
         Base.metadata.create_all(self.engine)
+        self._restrict_permissions()
         self._session_factory = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
+
+    def _restrict_permissions(self) -> None:
+        """Keep the ledger and its WAL files private to the vendor account."""
+        for suffix in ("", "-wal", "-shm"):
+            with contextlib.suppress(OSError):
+                os.chmod(self.path.with_name(self.path.name + suffix), 0o600)
 
     @contextmanager
     def session(self) -> Iterator[Session]:

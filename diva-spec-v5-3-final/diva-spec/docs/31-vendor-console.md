@@ -24,13 +24,17 @@ seller's own PC:
 
 The private key is the product. The console does not change that model:
 
-- The private key remains a PEM file **outside the repository**, by default
+- The private key remains a PEM file **outside the repository**. On Linux the
+  default is `~/.config/diva-vendor/license-private-key.pem`; on Windows it is
   `C:\DivaStore\license-private-key.pem`. Only its path is stored in
-  `%LOCALAPPDATA%\DivaVendor\config.json`.
+  `~/.local/share/diva-vendor/config.json`
+  (`%LOCALAPPDATA%\DivaVendor\config.json` on Windows).
 - The console never writes the private key to the database, logs, exports or
   the web page. The settings page shows only the derived public key.
 - The database, backups and exported `.key` files live under the console home
-  or `C:\DivaStore\issued`, never inside the repository.
+  (`~/.local/share/diva-vendor`, or `%LOCALAPPDATA%\DivaVendor` on Windows) or
+  `~/.local/share/diva-vendor/issued` (`C:\DivaStore\issued` on Windows),
+  never inside the repository.
 - `vendor/` is ignored by Docker and is not referenced by the store Dockerfile,
   the compose files or the installer. A contract test fails if that changes.
 - The web UI is local only. It still uses a password hash (Argon2id), a signed
@@ -55,24 +59,41 @@ vendor/console/
 
 ## 4. First run
 
-On the vendor machine, with the private key already created by
+On the vendor machine (Linux), with the private key already created by
 `scripts/diva-license.py generate-keypair`:
 
-```powershell
-cd <repo>\diva-spec-v5-3-final\diva-spec
-py -m pip install fastapi uvicorn jinja2 sqlalchemy argon2-cffi python-multipart itsdangerous
-$env:PYTHONPATH = "packages/rules-engine/src;packages/licensing-signer/src;vendor/console/src"
-
-py -m diva_vendor init --private-key C:\DivaStore\license-private-key.pem
-py -m diva_vendor serve
+```bash
+cd <repo>/diva-spec-v5-3-final/diva-spec
+uv sync
+uv run diva-vendor init --private-key ~/.config/diva-vendor/license-private-key.pem
+uv run diva-vendor serve
 ```
 
 Open `http://127.0.0.1:8090`. `init` asks for a password of at least eight
-characters and writes `%LOCALAPPDATA%\DivaVendor\config.json`, `ledger.db` and
-`backups\`. Use `--home` for a different folder, `--export-dir` for exported
-keys, and `--force` only when deliberately replacing the password or paths.
+characters and writes `~/.local/share/diva-vendor/config.json`, `ledger.db` and
+`backups/`, with the directory at `0700` and the files at `0600`. Use `--home`
+for a different folder, `--export-dir` for exported keys, and `--force` only
+when deliberately replacing the password or paths. `DIVA_VENDOR_HOME`,
+`DIVA_VENDOR_PRIVATE_KEY` (or `DIVA_VENDOR_KEY`) and `DIVA_VENDOR_EXPORT_DIR`
+override the defaults.
 
-`py -m diva_vendor public-key` prints the public key derived from the private
+To keep it running for the vendor account, install the user unit:
+
+```bash
+mkdir -p ~/.config/systemd/user
+cp vendor/console/diva-vendor.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now diva-vendor.service
+loginctl enable-linger "$USER"   # start it at boot, not only at login
+```
+
+Adjust `WorkingDirectory` in the unit if the repository is elsewhere.
+
+Windows development is still supported: `py -m diva_vendor init --private-key
+C:\DivaStore\license-private-key.pem`, then `py -m diva_vendor serve`; the
+defaults stay under `%LOCALAPPDATA%\DivaVendor` and `C:\DivaStore`.
+
+`uv run diva-vendor public-key` prints the public key derived from the private
 key. It must equal `PUBLIC_KEY_HEX` in
 `apps/diva_guard/diva_guard/licensing.py`; the settings page shows the same
 check and a red warning when a rotated pair does not match the shipped store.
@@ -96,8 +117,8 @@ check and a red warning when a rotated pair does not match the shipped store.
 6. **Payments** — record EGP amounts (integer piastres internally), method
    (InstaPay, Vodafone Cash, Fawry, bank, cash), reference, date and optional
    license.
-7. **Back up** — `py -m diva_vendor backup` or the Settings button copies the
-   SQLite database to `backups\ledger-YYYYMMDD-HHMMSS.db`. Keep a copy offline
+7. **Back up** — `uv run diva-vendor backup` or the Settings button copies the
+   SQLite database to `backups/ledger-YYYYMMDD-HHMMSS.db`. Keep a copy offline
    with the private key's own backup.
 
 ## 6. License IDs
@@ -109,11 +130,10 @@ A prefix can be changed in Settings for a different reseller series.
 
 ## 7. Tests and checks
 
-```powershell
-$env:PYTHONPATH = "packages/rules-engine/src;packages/licensing-signer/src;packages/erpnext-adapter/src;apps/cloud-api/src;apps/local-api/src;vendor/console/src;infra/erpnext-config"
-py -m pytest tests/vendor tests/config/test_vendor_console_contract.py -q
-py -m ruff check packages/licensing-signer vendor/console scripts tests/vendor
-py -m mypy
+```bash
+uv run pytest tests/vendor tests/config/test_vendor_console_contract.py -q
+uv run ruff check packages/licensing-signer vendor/console scripts tests/vendor
+uv run mypy
 ```
 
 Covered: signer round-trip and tamper refusal; CLI/console key parity;
@@ -130,8 +150,9 @@ console is absent from the store image, compose files and installer.
 - No invoice PDFs, VAT accounting or multi-currency. The ledger is a record of
   payments, not an accounting system.
 - No executable signing, auto-update or cloud sync.
-- The console is not installed as a Windows service; run it when issuing keys
-  and keep the SQLite file backed up.
+- On Linux the console runs as a systemd user unit (section 4); on Windows it
+  is not installed as a service. Run it when issuing keys and keep the SQLite
+  file backed up.
 
 ## 9. Change log
 

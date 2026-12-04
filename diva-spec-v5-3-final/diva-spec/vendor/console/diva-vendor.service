@@ -1,0 +1,20 @@
+[Unit]
+Description=Diva vendor console (127.0.0.1:8090)
+Documentation=file://%h/DivaFlow/diva-spec-v5-3-final/diva-spec/docs/31-vendor-console.md
+After=network.target
+# Stay inactive until `diva-vendor init` has written the configuration.
+ConditionPathExists=%h/.local/share/diva-vendor/config.json
+
+[Service]
+Type=simple
+WorkingDirectory=%h/DivaFlow/diva-spec-v5-3-final/diva-spec
+ExecStart=%h/.local/bin/uv run diva-vendor serve
+Restart=on-failure
+RestartSec=10
+# The ledger, backups and exported keys are private to the vendor account.
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

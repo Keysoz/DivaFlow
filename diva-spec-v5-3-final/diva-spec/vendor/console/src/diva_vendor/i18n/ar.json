@@ -122,7 +122,7 @@
   "payments.method_cash": "نقدًا",
   "settings.title": "الإعدادات",
   "settings.private_key": "مسار المفتاح الخاص",
-  "settings.private_key_hint": "خارج المستودع، مثل C:\\DivaStore\\license-private-key.pem.",
+  "settings.private_key_hint": "خارج المستودع، مثل ‎~/.config/diva-vendor/license-private-key.pem على لينكس أو C:\\DivaStore\\license-private-key.pem على ويندوز.",
   "settings.export_dir": "مجلد التصدير",
   "settings.default_edition": "الإصدار الافتراضي",
   "settings.license_prefix": "بادئة معرّف الترخيص",

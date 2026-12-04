@@ -122,7 +122,7 @@
   "payments.method_cash": "Cash",
   "settings.title": "Settings",
   "settings.private_key": "Private key path",
-  "settings.private_key_hint": "Outside the repository, for example C:\\DivaStore\\license-private-key.pem.",
+  "settings.private_key_hint": "Outside the repository, for example ~/.config/diva-vendor/license-private-key.pem on Linux or C:\\DivaStore\\license-private-key.pem on Windows.",
   "settings.export_dir": "Export folder",
   "settings.default_edition": "Default edition",
   "settings.license_prefix": "License ID prefix",

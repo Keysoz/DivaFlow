@@ -94,3 +94,25 @@ def test_store_apps_do_not_import_the_vendor_packages() -> None:
 def test_dockerignore_excludes_the_console() -> None:
     text = DOCKERIGNORE.read_text(encoding="utf-8")
     assert "vendor/" in text
+
+
+def test_linux_defaults_and_the_user_unit_are_documented() -> None:
+    """The vendor machine is Linux; the console must not default to C:\\."""
+    config = (CONSOLE / "src" / "diva_vendor" / "config.py").read_text(encoding="utf-8")
+    assert '"XDG_DATA_HOME"' in config
+    assert '"XDG_CONFIG_HOME"' in config
+    assert '".local" / "share" / "diva-vendor"' in config
+    assert '".config" / "diva-vendor"' in config
+    assert "DIVA_VENDOR_PRIVATE_KEY" in config
+
+    unit = CONSOLE / "diva-vendor.service"
+    assert unit.is_file()
+    unit_text = unit.read_text(encoding="utf-8")
+    assert "ExecStart=" in unit_text
+    assert "diva-vendor serve" in unit_text
+    assert "ConditionPathExists=" in unit_text
+    assert "UMask=0077" in unit_text
+
+    docs = (ROOT / "docs" / "31-vendor-console.md").read_text(encoding="utf-8")
+    assert "systemctl --user enable --now diva-vendor.service" in docs
+    assert "~/.config/diva-vendor/license-private-key.pem" in docs

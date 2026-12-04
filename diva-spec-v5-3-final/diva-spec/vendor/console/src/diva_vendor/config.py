@@ -23,24 +23,48 @@ class ConfigError(Exception):
     """The console is not initialised or the configuration is invalid."""
 
 
+def _data_home() -> Path:
+    """XDG data directory for the console on Linux and other POSIX systems."""
+    base = os.environ.get("XDG_DATA_HOME")
+    if base:
+        return Path(base) / "diva-vendor"
+    return Path.home() / ".local" / "share" / "diva-vendor"
+
+
+def _config_home() -> Path:
+    """XDG config directory for the console on Linux and other POSIX systems."""
+    base = os.environ.get("XDG_CONFIG_HOME")
+    if base:
+        return Path(base) / "diva-vendor"
+    return Path.home() / ".config" / "diva-vendor"
+
+
 def default_home() -> Path:
     if os.name == "nt":
         base = os.environ.get("LOCALAPPDATA")
         if base:
             return Path(base) / "DivaVendor"
-    return Path.home() / ".diva-vendor"
+    return _data_home()
 
 
 def default_private_key_path() -> Path:
     if os.name == "nt":
         return Path("C:/DivaStore/license-private-key.pem")
-    return Path.home() / "DivaStore" / "license-private-key.pem"
+    return _config_home() / "license-private-key.pem"
 
 
 def default_export_dir() -> Path:
     if os.name == "nt":
         return Path("C:/DivaStore/issued")
-    return Path.home() / "DivaStore" / "issued"
+    return default_home() / "issued"
+
+
+def ensure_private_dir(path: Path) -> Path:
+    """Create a directory only the current user can enter (0700 on POSIX)."""
+    path.mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        os.chmod(path, 0o700)
+    return path
 
 
 @dataclass(frozen=True)
@@ -95,7 +119,7 @@ def new_settings(
 def write_config(settings: Settings) -> Path:
     """Persist the non-env settings. The file is private to the current user."""
     home = settings.home
-    home.mkdir(parents=True, exist_ok=True)
+    ensure_private_dir(home)
     payload = {
         "password_hash": settings.password_hash,
         "session_secret": settings.session_secret,
@@ -124,7 +148,7 @@ def load_settings(home: Path | None = None) -> Settings:
     except (OSError, ValueError) as exc:
         raise ConfigError(f"Cannot read {path}: {exc}") from exc
 
-    private_key_env = os.environ.get("DIVA_VENDOR_KEY")
+    private_key_env = os.environ.get("DIVA_VENDOR_PRIVATE_KEY") or os.environ.get("DIVA_VENDOR_KEY")
     export_env = os.environ.get("DIVA_VENDOR_EXPORT_DIR")
     settings = Settings(
         home=resolved_home,

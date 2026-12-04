@@ -44,7 +44,7 @@ def command_init(args: argparse.Namespace) -> int:
         )
     settings = settings.with_password(_prompt_password())
     config.write_config(settings)
-    settings.export_dir.mkdir(parents=True, exist_ok=True)
+    config.ensure_private_dir(settings.export_dir)
     print(f"Console home : {settings.home}")
     print(f"Ledger       : {settings.db_path}")
     print(f"Private key  : {settings.private_key_path}")

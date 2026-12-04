@@ -123,6 +123,28 @@ def test_wsl_rootfs_runs_docker_engine_with_systemd() -> None:
     assert "diva-store.service" in text
 
 
+def test_prod_env_example_is_tracked_and_referenced() -> None:
+    """The rootfs Dockerfile and installer both bake `env.prod.example`; it must exist."""
+    path = ROOT / "infra" / "compose" / ".env.prod.example"
+    assert path.is_file(), "infra/compose/.env.prod.example is missing"
+    text = path.read_text(encoding="utf-8")
+    for key in (
+        "DB_ROOT_PASSWORD",
+        "REDIS_CACHE_PASSWORD",
+        "REDIS_QUEUE_PASSWORD",
+        "ADMIN_PASSWORD",
+    ):
+        assert f"{key}=" in text, key
+    # No real secrets in the tracked example.
+    assert "replace-with" in text
+    dockerfile = WSL_DOCKERFILE.read_text(encoding="utf-8")
+    assert "infra/compose/.env.prod.example" in dockerfile
+    build = BUILD.read_text(encoding="utf-8")
+    assert "infra/compose/.env.prod.example" in build
+    gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "!.env.prod.example" in gitignore
+
+
 def test_sfx_payload_contains_every_compose_image() -> None:
     text = BUILD.read_text(encoding="utf-8")
     assert "diva-store:latest" in text

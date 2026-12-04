@@ -16,3 +16,9 @@ build/
 .DS_Store
 logs/*.log
 !logs/.gitkeep
+
+# TASK-LIC-01: the vendor private key and issued customer keys never enter the repo.
+license-private-key.pem
+diva-license-private*
+*.license-key
+licenses/

@@ -1885,6 +1885,172 @@ records:
     match: { language: ar, source_text: "Company Name is required." }
     set: { translated_text: "اسم الشركة مطلوب." }
 
+  # TASK-LIC-01: offline licensing. Page and doctype labels first.
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva Store License" }
+    set: { translated_text: "ترخيص متجر ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Your offline activation. The store never needs the internet." }
+    set: { translated_text: "تفعيل دون إنترنت. لا يحتاج المتجر إلى الاتصال بالإنترنت." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Status" }
+    set: { translated_text: "الحالة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Notes" }
+    set: { translated_text: "ملاحظات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Users" }
+    set: { translated_text: "المستخدمون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Features" }
+    set: { translated_text: "المزايا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Copy" }
+    set: { translated_text: "نسخ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Activate license" }
+    set: { translated_text: "تفعيل الترخيص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Edition" }
+    set: { translated_text: "الإصدار" }
+  - doctype: Translation
+    match: { language: ar, source_text: "License ID" }
+    set: { translated_text: "معرّف الترخيص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Installation ID" }
+    set: { translated_text: "معرّف التثبيت" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Subscription until" }
+    set: { translated_text: "الاشتراك حتى" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Trial ends" }
+    set: { translated_text: "تنتهي الفترة التجريبية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Days left" }
+    set: { translated_text: "الأيام المتبقية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Branches" }
+    set: { translated_text: "الفروع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Terminals" }
+    set: { translated_text: "نقاط البيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "License key" }
+    set: { translated_text: "مفتاح الترخيص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Trial" }
+    set: { translated_text: "فترة تجريبية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Active" }
+    set: { translated_text: "نشط" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expired" }
+    set: { translated_text: "منتهي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unlimited" }
+    set: { translated_text: "غير محدود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Issued on" }
+    set: { translated_text: "تاريخ الإصدار" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Grace days" }
+    set: { translated_text: "أيام السماح" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Activated on" }
+    set: { translated_text: "تاريخ التفعيل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Last seen" }
+    set: { translated_text: "آخر ظهور" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Trial started on" }
+    set: { translated_text: "بداية الفترة التجريبية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Licensed terms" }
+    set: { translated_text: "شروط الترخيص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Limits" }
+    set: { translated_text: "الحدود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Clock tampering" }
+    set: { translated_text: "تلاعب بساعة النظام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Invalid key" }
+    set: { translated_text: "مفتاح غير صالح" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Grace period" }
+    set: { translated_text: "فترة السماح" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Not started" }
+    set: { translated_text: "لم يبدأ" }
+
+  # TASK-LIC-01: status messages. Native review is requested in the pull request.
+  - doctype: Translation
+    match: { language: ar, source_text: "The licensing library is missing on this server." }
+    set: { translated_text: "مكتبة الترخيص غير مثبتة على هذا الخادم." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The license signature is not valid." }
+    set: { translated_text: "توقيع الترخيص غير صالح." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The license could not be verified: {0}" }
+    set: { translated_text: "تعذّر التحقق من الترخيص: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Trial: {0} days left" }
+    set: { translated_text: "الفترة التجريبية: {0} يومًا متبقيًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Licensed to {0} until {1}" }
+    set: { translated_text: "مرخّص لـ {0} حتى {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Subscription ended; renewal grace: {0} days left" }
+    set: { translated_text: "انتهى الاشتراك؛ فترة السماح للتجديد: {0} يومًا متبقيًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The trial has ended. Activate a license key to continue." }
+    set: { translated_text: "انتهت الفترة التجريبية. فعّل مفتاح ترخيص للمتابعة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The subscription has ended. Diva features are read-only until you activate a new key." }
+    set: { translated_text: "انتهى الاشتراك. مزايا ديفا للقراءة فقط حتى تفعّل مفتاحًا جديدًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The license key is not valid for this installation." }
+    set: { translated_text: "مفتاح الترخيص غير صالح لهذا التثبيت." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The system clock moved backwards; Diva features are read-only until you activate a key." }
+    set: { translated_text: "تم إرجاع ساعة النظام إلى الخلف؛ مزايا ديفا للقراءة فقط حتى تفعّل مفتاحًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Only a System Manager can activate a license." }
+    set: { translated_text: "يمكن لمدير النظام فقط تفعيل الترخيص." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paste a license key first." }
+    set: { translated_text: "الصق مفتاح ترخيص أولًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "This license key cannot be activated: {0}" }
+    set: { translated_text: "لا يمكن تفعيل مفتاح الترخيص هذا: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Licensing is not installed on this site yet. Run bench migrate and try again." }
+    set: { translated_text: "الترخيص غير مثبت على هذا الموقع بعد. نفّذ bench migrate ثم أعد المحاولة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva license activated: {0}" }
+    set: { translated_text: "تم تفعيل ترخيص ديفا: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Your Diva subscription has ended. Open /diva-license to activate a new key." }
+    set: { translated_text: "انتهى اشتراك ديفا. افتح /diva-license لتفعيل مفتاح جديد." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Send this ID to your vendor to receive a license key." }
+    set: { translated_text: "أرسل هذا المعرّف إلى المورّد لاستلام مفتاح الترخيص." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paste the license key you received, then activate." }
+    set: { translated_text: "الصق مفتاح الترخيص الذي استلمته ثم فعّله." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Activating a key replaces the current one. It is bound to this installation ID." }
+    set: { translated_text: "تفعيل مفتاح جديد يستبدل الحالي. المفتاح مرتبط بمعرّف التثبيت هذا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Copied" }
+    set: { translated_text: "تم النسخ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Activating..." }
+    set: { translated_text: "جارٍ التفعيل..." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The license was activated." }
+    set: { translated_text: "تم تفعيل الترخيص." }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /app/diva-store after login.

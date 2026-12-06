@@ -55,6 +55,38 @@ def test_private_key_env_prefers_the_explicit_name(monkeypatch, tmp_path: Path) 
     assert loaded.private_key_path == Path("/keys/explicit.pem")
 
 
+def test_host_and_port_round_trip_from_config(tmp_path: Path) -> None:
+    """A vendor on a VM exposes the console to the host via config.json."""
+    from dataclasses import replace
+
+    home = tmp_path / "home"
+    settings = config.new_settings(home=home).with_password("correct horse battery")
+    settings = replace(settings, host="0.0.0.0", port=8091)
+    config.write_config(settings)
+
+    loaded = config.load_settings(home=home)
+
+    assert loaded.host == "0.0.0.0"
+    assert loaded.port == 8091
+
+
+def test_invalid_port_is_rejected(tmp_path: Path) -> None:
+    import json
+
+    import pytest
+
+    home = tmp_path / "home"
+    settings = config.new_settings(home=home).with_password("correct horse battery")
+    config.write_config(settings)
+    path = home / "config.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["port"] = "not-a-port"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(config.ConfigError, match="Invalid port"):
+        config.load_settings(home=home)
+
+
 def test_ledger_and_wal_files_are_private(tmp_path: Path) -> None:
     from diva_vendor.db import Database
 

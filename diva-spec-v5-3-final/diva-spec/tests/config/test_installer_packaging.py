@@ -145,6 +145,22 @@ def test_prod_env_example_is_tracked_and_referenced() -> None:
     assert "!.env.prod.example" in gitignore
 
 
+def test_installer_repairs_the_desk_layout_on_an_existing_site() -> None:
+    """Upgrades keep setup_complete=1, so the wizard never re-applies the desk."""
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "function Repair-DeskLayout" in text
+    assert "repair_desk_layout_if_configured" in text
+    body = text[text.index("function Install-Diva {") : text.index("function Start-Diva {")]
+    assert body.index("Wait-ForSite") < body.index("Repair-DeskLayout")
+    assert body.index("Repair-DeskLayout") < body.index("Show-Credentials")
+
+
+def test_build_version_never_contains_a_path_separator() -> None:
+    """A namespaced tag (``backup/…``) would make the .exe name a directory."""
+    text = BUILD.read_text(encoding="utf-8")
+    assert 'VERSION="${VERSION//\\//-}"' in text
+
+
 def test_sfx_payload_contains_every_compose_image() -> None:
     text = BUILD.read_text(encoding="utf-8")
     assert "diva-store:latest" in text

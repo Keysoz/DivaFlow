@@ -128,12 +128,27 @@ def write_config(settings: Settings) -> Path:
         "default_edition": settings.default_edition,
         "license_prefix": settings.license_prefix,
         "grace_days": settings.grace_days,
+        "host": settings.host,
+        "port": settings.port,
     }
     path = home / "config.json"
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     with contextlib.suppress(OSError):
         os.chmod(path, 0o600)
     return path
+
+
+def _config_port(value: object) -> int:
+    """Return a valid TCP port from the config, or the default when unset."""
+    if value in (None, ""):
+        return keys.DEFAULT_PORT
+    try:
+        port = int(str(value))
+    except ValueError as exc:
+        raise ConfigError(f"Invalid port in config.json: {value!r}") from exc
+    if not 1 <= port <= 65535:
+        raise ConfigError(f"Port out of range in config.json: {port}")
+    return port
 
 
 def load_settings(home: Path | None = None) -> Settings:
@@ -161,6 +176,8 @@ def load_settings(home: Path | None = None) -> Settings:
         default_edition=str(raw.get("default_edition") or keys.DEFAULT_EDITION),
         license_prefix=str(raw.get("license_prefix") or keys.LICENSE_PREFIX),
         grace_days=int(raw.get("grace_days") or rules.GRACE_DAYS),
+        host=str(raw.get("host") or keys.DEFAULT_HOST),
+        port=_config_port(raw.get("port")),
     )
     if not settings.session_secret:
         raise ConfigError(f"{path} has no session secret. Run `diva-vendor init --force`.")

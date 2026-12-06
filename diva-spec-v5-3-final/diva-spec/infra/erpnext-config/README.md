@@ -28,7 +28,9 @@ workspaces:            # Diva Store, Diva Reports, Diva Guard (shortcuts, links,
 ```
 
 `apply_desk.py` creates/updates those records and is idempotent. `make
-config-dry-run` and `make config-apply` run both scripts.
+config-dry-run` and `make config-apply` run both scripts. The first-run setup
+job (`diva_guard.setup.apply_configuration`) also runs both, so a fresh install
+has the Diva Store, Diva Reports and Diva Guard workspaces from the start.
 
 ## Run
 

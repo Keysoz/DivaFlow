@@ -22,7 +22,7 @@ def get_link_state(db: Session) -> LinkState:
     if row is None:
         row = LinkState(id=1)
         db.add(row)
-        db.flush()
+        db.commit()
     return row
 
 

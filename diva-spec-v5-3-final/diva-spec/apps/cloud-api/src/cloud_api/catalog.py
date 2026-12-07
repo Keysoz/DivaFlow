@@ -29,7 +29,7 @@ def get_catalog_state(db: Session) -> CatalogState:
     if row is None:
         row = CatalogState(id=1)
         db.add(row)
-        db.flush()
+        db.commit()
     return row
 
 
@@ -145,16 +145,16 @@ def reconcile_catalog(
         if not page.has_more or not page.items:
             break
 
-    if seen:
-        deleted = int(
-            cast(
-                CursorResult[Any],
-                db.execute(delete(CatalogItem).where(CatalogItem.item_code.not_in(sorted(seen)))),
-            ).rowcount
-            or 0
-        )
-    else:
-        deleted = int(cast(CursorResult[Any], db.execute(delete(CatalogItem))).rowcount or 0)
+    # Every row this pass touched carries ``synced_at == moment``; anything older
+    # is gone from the store. A timestamp marker beats an ``IN`` list of every
+    # item code, which would blow the parameter limit on a large catalog.
+    deleted = int(
+        cast(
+            CursorResult[Any],
+            db.execute(delete(CatalogItem).where(CatalogItem.synced_at != moment)),
+        ).rowcount
+        or 0
+    )
 
     if state.cursor is None:
         state.cursor = newest

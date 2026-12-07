@@ -26,6 +26,12 @@ from rules_engine.licensing import (
     parse_date,
     validate_payload,
 )
+from rules_engine.link import (
+    CLOSE_AFTER_SUCCESSES,
+    OPEN_AFTER_FAILURES,
+    LinkTransition,
+    next_link_state,
+)
 from rules_engine.min_order import validate_min_order
 from rules_engine.moq import validate_moq
 from rules_engine.units import (
@@ -40,9 +46,12 @@ from rules_engine.values import quantize_money, to_decimal
 
 __all__ = [
     "BarcodeError",
+    "CLOSE_AFTER_SUCCESSES",
     "EDITION_LIMITS",
     "EDITIONS",
     "GRACE_DAYS",
+    "LinkTransition",
+    "OPEN_AFTER_FAILURES",
     "PCS_PER_DOZEN",
     "TRIAL_DAYS",
     "UomError",
@@ -59,6 +68,7 @@ __all__ = [
     "is_internal_ean13",
     "is_valid_ean13",
     "next_internal_ean13",
+    "next_link_state",
     "dozen_has_whole_pieces",
     "dozen_to_pieces",
     "effective_discount_percent",

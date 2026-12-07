@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from cloud_api.db import Base
@@ -64,3 +64,56 @@ class AuditLog(Base):
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CatalogItem(Base):
+    """Read-only cloud copy of one active ERPNext item (TASK-PUB-02).
+
+    Every price, stock and order check that matters is still revalidated
+    through the gateway; this cache only serves browsing, search and AI answers.
+    """
+
+    __tablename__ = "catalog_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_code: Mapped[str] = mapped_column(String(140), unique=True, index=True)
+    item_name: Mapped[str] = mapped_column(String(255), default="")
+    item_group: Mapped[str] = mapped_column(String(140), default="")
+    stock_uom: Mapped[str] = mapped_column(String(32), default="Nos")
+    is_stock_item: Mapped[bool] = mapped_column(Boolean, default=True)
+    has_batch_no: Mapped[bool] = mapped_column(Boolean, default=False)
+    has_serial_no: Mapped[bool] = mapped_column(Boolean, default=False)
+    description: Mapped[str] = mapped_column(Text, default="")
+    image: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    modified: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CatalogState(Base):
+    """Singleton cursor for the catalog feed (TASK-PUB-02)."""
+
+    __tablename__ = "catalog_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    cursor: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    item_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_delta_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_full_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class LinkState(Base):
+    """Singleton health of the WireGuard link to the store (TASK-PUB-02, DEC-06)."""
+
+    __tablename__ = "link_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    state: Mapped[str] = mapped_column(String(32), default="unknown")
+    consecutive_failures: Mapped[int] = mapped_column(Integer, default=0)
+    consecutive_successes: Mapped[int] = mapped_column(Integer, default=0)
+    last_check_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_failure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

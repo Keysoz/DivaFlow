@@ -1,7 +1,8 @@
-# Cloud foundation — PUB-01
+# Cloud foundation — PUB-01 and PUB-02
 
-Status: **partial** (code and local tests done; VPS deployment, uptime alerts and
-object storage still need the owner's cloud account).
+Status: **partial** (code and local tests done; VPS deployment, the real
+WireGuard link, uptime alerts and object storage still need the owner's cloud
+account).
 
 ## What exists
 
@@ -44,6 +45,77 @@ GET  /health, /ready        liveness and database readiness
 
 An owner is blocked from `/auth/me` and every protected route until MFA is on
 (`MFA setup required for the owner`); login returns `mfa_required` without a code.
+
+## Store link and catalog cache (PUB-02)
+
+The cloud reaches the store only through `local-api` over the Link.
+
+**Store gateway (`apps/local-api`)**
+
+```
+GET /gateway/health                 bearer; liveness for the watchdog
+GET /gateway/changes                bearer; cursor=... for a delta page
+GET /gateway/changes?full=true      bearer; offset/limit paging for reconcile
+```
+
+Every response is typed. A page carries `items`, the next `cursor` (the newest
+`modified` value, opaque to the caller), `full` and `has_more`. Full pages are
+ordered by item name so paging is stable; delta pages are ordered by `modified`.
+The adapter methods are `ErpNextClient.get_items_changed_since()` and
+`get_items_page()` (`packages/erpnext-adapter`).
+
+**Cloud (`apps/cloud-api`)**
+
+- `CatalogItem`, `CatalogState` and `LinkState` are new tables (Alembic
+  `0002_catalog_link`). The cache is read-only and holds only the fields needed
+  for browsing and AI answers; every order, price and stock check is still
+  revalidated through the gateway.
+- `catalog.py` upserts a delta page and reconciles: the full scan pages every
+  active item, removes cache rows the store no longer returns, and fails loudly
+  if the final cache count differs from the store count.
+- `link.py` records one health signal. The transition rule is pure
+  (`rules_engine.next_link_state`): three consecutive failures open the circuit
+  (`store_offline`), three consecutive successes close it (`store_online`).
+  Opening and closing are audited as `store.link_closed` / `store.link_opened`.
+- `worker.py` runs one asyncio task: every `LINK_CHECK_INTERVAL_SECONDS` (15 s)
+  it probes health, then runs a delta sync when online. The first successful
+  tick seeds the cache with a full reconcile; a reconcile repeats when
+  `CATALOG_FULL_RECONCILE_HOURS` (24 h) has elapsed. While the circuit is open no
+  catalog work is attempted, so browsing serves the last good cache with a
+  "prices may be outdated" notice (the notice is PUB-03/04 UI work).
+- An item change therefore appears within one tick (15 s, target under 60 s);
+  the full reconcile is the zero-drift backstop.
+
+**Settings** (secret manager outside dev):
+
+```
+STORE_GATEWAY_URL=http://10.8.0.1:8000     # local-api over WireGuard
+STORE_GATEWAY_TOKEN=<the local-api bearer token>
+LINK_WATCHDOG_ENABLED=true                 # default false so a laptop does not poll
+LINK_CHECK_INTERVAL_SECONDS=15
+CATALOG_FULL_RECONCILE_HOURS=24
+```
+
+Outside `dev`, startup refuses a `STORE_GATEWAY_URL` without a token. The token
+is the same `LOCAL_API_TOKEN` the store already uses for its API.
+
+**Admin endpoints** (owner/admin bearer):
+
+```
+GET  /admin/link                 current state and counters (no probe)
+POST /admin/link/check           probe now and apply one signal
+GET  /admin/catalog/state        cursor, item_count, last delta/full times
+GET  /admin/catalog/items        browse/search the cache
+POST /admin/catalog/sync         run one delta now
+POST /admin/catalog/reconcile    run a full reconcile now
+```
+
+**Evidence:** local tests cover the state machine, delta upsert, paging,
+reconcile deletion, an empty store, offline short-circuit, the full-reconcile
+cadence, admin auth/roles and the HTTP client. A live run against the dev
+ERPNext returned `RD-123` from both the delta and the full page, and the
+gateway answered 401 without the service token. Alembic `upgrade head` and
+`downgrade 0001_initial` both ran cleanly on SQLite.
 
 ## Run locally
 
@@ -109,5 +181,8 @@ available in this session, so it could not be run locally.
 
 ## Next tasks
 
-PUB-02 (WireGuard link, catalog sync), PUB-03 (Telegram bot skeleton), PUB-04
-(Control Room shell). The database models and auth are ready for them.
+PUB-02 is code complete and tested; it still needs the real WireGuard tunnel and
+`STORE_GATEWAY_*` values on the VPS before the 60-second/zero-drift acceptance
+can be demonstrated against production-like data. Next: PUB-03 (Telegram bot
+skeleton, owner alerts) and PUB-04 (Control Room shell). The database models and
+auth are ready for them.

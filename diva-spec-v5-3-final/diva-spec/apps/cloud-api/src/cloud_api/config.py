@@ -21,6 +21,12 @@ class Settings(BaseSettings):
     cors_origins: list[str] = []
     trusted_proxies: list[str] = []
     audit_retention_days: int = 365
+    store_gateway_url: str = ""
+    store_gateway_token: SecretStr = SecretStr("")
+    store_gateway_timeout_seconds: float = 10.0
+    link_watchdog_enabled: bool = False
+    link_check_interval_seconds: int = 15
+    catalog_full_reconcile_hours: int = 24
 
     def validate_for_runtime(self) -> None:
         if self.environment not in {"dev", "staging", "production"}:
@@ -35,10 +41,18 @@ class Settings(BaseSettings):
                 raise RuntimeError("MFA_ENCRYPTION_KEY must be set outside dev")
             if self.bootstrap_token.get_secret_value() == "dev-bootstrap-token":
                 raise RuntimeError("BOOTSTRAP_TOKEN must be set outside dev")
+            if self.store_gateway_url and not self.store_gateway_token.get_secret_value():
+                raise RuntimeError("STORE_GATEWAY_TOKEN must be set when STORE_GATEWAY_URL is set")
         if len(self.jwt_secret.get_secret_value()) < 32:
             raise RuntimeError("JWT_SECRET must be at least 32 bytes")
         if len(self.mfa_encryption_key.get_secret_value()) < 32:
             raise RuntimeError("MFA_ENCRYPTION_KEY must be at least 32 bytes")
+        if self.link_check_interval_seconds < 1:
+            raise RuntimeError("LINK_CHECK_INTERVAL_SECONDS must be positive")
+        if self.catalog_full_reconcile_hours < 1:
+            raise RuntimeError("CATALOG_FULL_RECONCILE_HOURS must be positive")
+        if self.link_watchdog_enabled and not self.store_gateway_url:
+            raise RuntimeError("STORE_GATEWAY_URL must be set when LINK_WATCHDOG_ENABLED is true")
 
 
 @lru_cache

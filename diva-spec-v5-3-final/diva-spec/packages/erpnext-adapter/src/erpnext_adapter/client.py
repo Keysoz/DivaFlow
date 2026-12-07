@@ -126,6 +126,76 @@ class ErpNextClient:
         rows = (payload or {}).get("data") or []
         return cast(dict[str, object], rows[0]) if rows else {"actual_qty": 0, "reserved_qty": 0}
 
+    def get_items_changed_since(
+        self, since: str | None, limit: int = 200
+    ) -> list[dict[str, object]]:
+        """Return active items modified after ``since`` (TASK-PUB-02 change feed).
+
+        ``modified`` is returned by ERPNext as a site-local timestamp string; the
+        feed uses the newest value as an opaque cursor, so the store timezone is
+        irrelevant as long as the same value is sent back. A blank ``since``
+        starts from the oldest row (initial seed).
+        """
+        filters: list[list[object]] = [["disabled", "=", 0]]
+        if since:
+            filters.append(["modified", ">", since])
+        payload = self._get(
+            "/api/resource/Item",
+            {
+                "filters": json.dumps(filters),
+                "fields": json.dumps(
+                    [
+                        "name",
+                        "item_code",
+                        "item_name",
+                        "item_group",
+                        "stock_uom",
+                        "is_stock_item",
+                        "has_batch_no",
+                        "has_serial_no",
+                        "description",
+                        "image",
+                        "modified",
+                    ]
+                ),
+                "limit_page_length": str(max(1, min(limit, 500))),
+                "order_by": "modified asc, name asc",
+            },
+        )
+        return cast(list[dict[str, object]], (payload or {}).get("data") or [])
+
+    def get_items_page(self, limit: int = 200, offset: int = 0) -> list[dict[str, object]]:
+        """Page active items by name for a full reconcile (TASK-PUB-02).
+
+        Name ordering (not ``modified``) makes paging stable: a nightly full
+        reconcile cannot skip rows that share a timestamp.
+        """
+        payload = self._get(
+            "/api/resource/Item",
+            {
+                "filters": json.dumps([["disabled", "=", 0]]),
+                "fields": json.dumps(
+                    [
+                        "name",
+                        "item_code",
+                        "item_name",
+                        "item_group",
+                        "stock_uom",
+                        "is_stock_item",
+                        "has_batch_no",
+                        "has_serial_no",
+                        "description",
+                        "image",
+                        "modified",
+                    ]
+                ),
+                "limit_page_length": str(max(1, min(limit, 500))),
+                "limit_start": str(max(0, offset)),
+                "order_by": "name asc",
+            },
+        )
+        return cast(list[dict[str, object]], (payload or {}).get("data") or [])
+
     def get_items(self, search: str | None = None, limit: int = 50) -> list[dict[str, object]]:
         """List active items for the Ops Items screen (TASK-E-13)."""
         params = {

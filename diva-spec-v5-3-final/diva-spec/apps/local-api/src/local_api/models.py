@@ -10,6 +10,37 @@ class Health(BaseModel):
     status: str
 
 
+class GatewayHealth(BaseModel):
+    """Liveness answer for the cloud link watchdog (TASK-PUB-02)."""
+
+    status: str = "ok"
+    service: str = "diva-local-api"
+
+
+class GatewayItem(BaseModel):
+    """One item in the catalog change feed; field set is mirrored in cloud-api."""
+
+    item_code: str
+    item_name: str
+    item_group: str = ""
+    stock_uom: str = "Nos"
+    is_stock_item: bool = True
+    has_batch_no: bool = False
+    has_serial_no: bool = False
+    description: str = ""
+    image: str | None = None
+    modified: str | None = None
+
+
+class GatewayChanges(BaseModel):
+    """A page of the catalog feed for delta sync or a full reconcile."""
+
+    items: list[GatewayItem] = Field(default_factory=list)
+    cursor: str | None = None
+    full: bool = False
+    has_more: bool = False
+
+
 class ItemResponse(BaseModel):
     item_code: str
     item_name: str

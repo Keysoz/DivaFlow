@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ t('dashboard.title') }}{% endblock %}
+{% block content %}
+<h1>{{ t('dashboard.title') }}</h1>
+<div class="cards">
+  <div class="card"><div class="value">{{ counts.customers }}</div><div class="label">{{ t('dashboard.customers') }}</div></div>
+  <div class="card"><div class="value">{{ counts.installations }}</div><div class="label">{{ t('dashboard.installations') }}</div></div>
+  <div class="card"><div class="value">{{ counts.active }}</div><div class="label">{{ t('dashboard.active') }}</div></div>
+  <div class="card warn"><div class="value">{{ counts.expiring_60 }}</div><div class="label">{{ t('dashboard.expiring_60') }}</div></div>
+  <div class="card warn"><div class="value">{{ counts.expiring_30 }}</div><div class="label">{{ t('dashboard.expiring_30') }}</div></div>
+  <div class="card bad"><div class="value">{{ counts.lapsed }}</div><div class="label">{{ t('dashboard.lapsed') }}</div></div>
+</div>
+<div class="actions" style="margin-bottom:1rem">
+  <a class="button" href="/customers/new">{{ t('dashboard.quick_new_customer') }}</a>
+</div>
+
+<h2>{{ t('dashboard.renewals_due') }}</h2>
+{% if due %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>{{ t('licenses.customer') }}</th>
+      <th>{{ t('licenses.id') }}</th>
+      <th>{{ t('licenses.until') }}</th>
+      <th>{{ t('licenses.state') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for item in due %}
+      <tr>
+        <td><a href="/licenses/{{ item.id }}">{{ item.customer_name }}</a></td>
+        <td class="mono">{{ item.license_id }}</td>
+        <td>{{ term_label(item) }}</td>
+        <td><span class="badge {{ item.state(today) }}">{{ state_label(item.state(today)) }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">{{ t('dashboard.no_licenses') }}</p>
+{% endif %}
+
+<h2>{{ t('dashboard.recent_keys') }}</h2>
+{% if recent %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>{{ t('licenses.id') }}</th>
+      <th>{{ t('licenses.customer') }}</th>
+      <th>{{ t('licenses.edition') }}</th>
+      <th>{{ t('licenses.until') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in recent %}
+      <tr>
+        <td><a href="/licenses/{{ row.license.id }}">{{ row.license.license_id }}</a></td>
+        <td>{{ row.license.customer_name }}</td>
+        <td>{{ t('edition.' ~ row.license.edition) }}</td>
+        <td>{{ term_label(row.license) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">{{ t('dashboard.no_licenses') }}</p>
+{% endif %}
+{% endblock %}

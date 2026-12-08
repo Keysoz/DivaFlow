@@ -559,3 +559,34 @@ def retry_setup_configuration() -> dict:
 		timeout=1800,
 	)
 	return {"status": "queued"}
+
+
+# --- Offline licensing (TASK-LIC-01) ------------------------------------------
+
+
+@frappe.whitelist()
+def get_license_status() -> dict:
+	"""Current license state for the banner and the /diva-license page."""
+	if frappe.session.user in (None, "Guest"):
+		frappe.throw(_("Please sign in first."), frappe.PermissionError)
+	from diva_guard.licensing import get_status
+
+	return get_status()
+
+
+@frappe.whitelist()
+def get_installation_id() -> dict:
+	"""The ID a customer sends to the vendor to receive a key."""
+	if frappe.session.user in (None, "Guest"):
+		frappe.throw(_("Please sign in first."), frappe.PermissionError)
+	from diva_guard.licensing import installation_id
+
+	return {"installation_id": installation_id()}
+
+
+@frappe.whitelist()
+def activate_license(key: str) -> dict:
+	"""Verify and store an offline license key (System Manager only)."""
+	from diva_guard.licensing import activate
+
+	return activate(key)

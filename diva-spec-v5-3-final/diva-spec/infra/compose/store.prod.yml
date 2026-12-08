@@ -7,9 +7,19 @@ name: diva-store
 # pulled from a registry. The site name is fixed so the frontend can route
 # requests with FRAPPE_SITE_NAME_HEADER before a default site exists.
 
+# The image's entrypoint recreates the sites/assets symlink on every start.
+# Several containers start concurrently, so a plain `ln -s` can race and fail
+# with "File exists". `ln -sfn` makes the operation idempotent.
+x-entrypoint: &entrypoint
+  - /bin/bash
+  - -c
+  - 'umask 0002; rm -rf /home/frappe/frappe-bench/sites/assets; ln -sfn /home/frappe/frappe-bench/assets /home/frappe/frappe-bench/sites/assets; exec "$$@"'
+  - --
+
 x-app: &app
   image: diva-store:latest
   restart: unless-stopped
+  entrypoint: *entrypoint
   volumes:
     - sites:/home/frappe/frappe-bench/sites
     - logs:/home/frappe/frappe-bench/logs
@@ -63,6 +73,7 @@ services:
   configurator:
     image: diva-store:latest
     restart: "no"
+    entrypoint: *entrypoint
     command: ["/opt/diva/configure.sh"]
     environment:
       REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
@@ -82,6 +93,7 @@ services:
   create-site:
     image: diva-store:latest
     restart: "no"
+    entrypoint: *entrypoint
     command: ["/opt/diva/create-site.sh"]
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
@@ -95,7 +107,9 @@ services:
 
   backend:
     <<: *app
-    command: ["bench", "serve", "--port", "8000"]
+    # Use the image's gunicorn entrypoint, not `bench serve`: the latter starts
+    # Flask's development server with the interactive debugger enabled.
+    command: ["start.sh"]
     depends_on:
       create-site:
         condition: service_completed_successfully
@@ -131,6 +145,7 @@ services:
   frontend:
     image: diva-store:latest
     restart: unless-stopped
+    entrypoint: *entrypoint
     command: ["nginx-entrypoint.sh"]
     environment:
       BACKEND: backend:8000
@@ -148,6 +163,7 @@ services:
       - "${HTTP_PORT:-8080}:8080"
     depends_on:
       - backend
+      - websocket
 
 volumes:
   db_data:

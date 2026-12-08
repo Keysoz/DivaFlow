@@ -451,10 +451,16 @@
 				submitBtn.disabled = true;
 				submitBtn.textContent = "{{ _('Saving...') }}";
 
-				api("diva_guard.api.complete_setup", {
-					token: TOKEN,
-					profile_data: JSON.stringify(payload)
-				})
+				// Always request a fresh token: the page may have been open longer
+				// than the token TTL, or another tab may have replaced it.
+				api("diva_guard.api.get_setup_token", {})
+					.then(function (data) {
+						TOKEN = data.token;
+						return api("diva_guard.api.complete_setup", {
+							token: TOKEN,
+							profile_data: JSON.stringify(payload)
+						});
+					})
 					.then(function () {
 						startPolling();
 					})

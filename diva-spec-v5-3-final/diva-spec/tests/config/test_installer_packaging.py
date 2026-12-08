@@ -64,15 +64,18 @@ def test_apps_install_into_the_bench_virtualenv() -> None:
     assert "\nRUN pip install" not in text
 
 
-def test_pos_next_build_has_the_config_it_imports_and_keeps_assets() -> None:
+def test_store_image_builds_all_assets_and_keeps_them() -> None:
     """`src/socket.js` imports socketio_port; the entrypoint replaces sites/assets.
 
     Without seeding common_site_config.json the Vite build fails; without moving
-    the build to frappe-bench/assets the runtime symlink hides it.
+    the build to frappe-bench/assets the runtime symlink hides it. The build must
+    cover every app in sites/apps.txt, not only frappe/erpnext/pos_next: the
+    per-app form leaves assets.json empty and emits no assets-rtl.json, so the
+    login and desk pages request root-relative RTL bundles that 404.
     """
     text = STORE_DOCKERFILE.read_text(encoding="utf-8")
     assert '{"socketio_port": 9000}' in text
-    assert "bench build --app frappe --app erpnext --app pos_next" in text
+    assert "bench build --production --force" in text
     assert "rm -rf assets" in text
     assert "mv sites/assets assets" in text
 
@@ -103,12 +106,43 @@ def test_create_site_is_resumable() -> None:
     assert "prepare_first_run" in text
 
 
+def test_create_site_migrates_so_new_doctypes_exist() -> None:
+    """`install-app` does not sync doctypes; `migrate` creates Diva License (LIC-01)."""
+    text = (ROOT / "scripts" / "docker" / "create-site.sh").read_text(encoding="utf-8")
+    install = text.index('install-app "$app"')
+    migrate = text.index('bench --site "$SITE" migrate')
+    credentials = text.index("ensure_api_credentials")
+    assert install < migrate < credentials
+
+
 def test_wsl_rootfs_runs_docker_engine_with_systemd() -> None:
     text = WSL_DOCKERFILE.read_text(encoding="utf-8")
     assert "docker-ce" in text
     assert "docker-compose-plugin" in text
     assert "systemd=true" in text
     assert "diva-store.service" in text
+
+
+def test_prod_env_example_is_tracked_and_referenced() -> None:
+    """The rootfs Dockerfile and installer both bake `env.prod.example`; it must exist."""
+    path = ROOT / "infra" / "compose" / ".env.prod.example"
+    assert path.is_file(), "infra/compose/.env.prod.example is missing"
+    text = path.read_text(encoding="utf-8")
+    for key in (
+        "DB_ROOT_PASSWORD",
+        "REDIS_CACHE_PASSWORD",
+        "REDIS_QUEUE_PASSWORD",
+        "ADMIN_PASSWORD",
+    ):
+        assert f"{key}=" in text, key
+    # No real secrets in the tracked example.
+    assert "replace-with" in text
+    dockerfile = WSL_DOCKERFILE.read_text(encoding="utf-8")
+    assert "infra/compose/.env.prod.example" in dockerfile
+    build = BUILD.read_text(encoding="utf-8")
+    assert "infra/compose/.env.prod.example" in build
+    gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+    assert "!.env.prod.example" in gitignore
 
 
 def test_sfx_payload_contains_every_compose_image() -> None:
@@ -139,14 +173,30 @@ def test_windows_installer_is_resumable_and_offline() -> None:
     assert "S-1-5-18" in text
 
 
+def test_windows_startup_is_a_restarting_scheduled_task() -> None:
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "New-ScheduledTaskTrigger -AtLogOn" in text
+    assert "New-ScheduledTaskSettingsSet" in text
+    assert "-RestartCount 999" in text
+    assert "-RestartInterval (New-TimeSpan -Minutes 1)" in text
+    assert "Register-ScheduledTask -TaskName $taskName" in text
+    assert 'Unregister-ScheduledTask -TaskName "Diva Store"' in text
+    # Re-assert the in-distro unit after an import.
+    assert "systemctl enable diva-store.service" in text
+    # The old Startup shortcut must not come back.
+    assert "New-Object -ComObject WScript.Shell" not in text
+
+
 def test_setup_cmd_runs_the_powershell_installer() -> None:
     text = SETUP_CMD.read_text(encoding="utf-8")
     assert "install.ps1" in text
     assert "ExecutionPolicy Bypass" in text
     # WSL2 needs Administrator; the elevated copy must finish before the SFX
-    # deletes the temporary payload directory.
+    # deletes the temporary payload directory, and its exit code must reach the
+    # parent so a failed install is not reported as success.
     assert "net session" in text
-    assert "-Verb RunAs -Wait" in text
+    assert "-Verb RunAs -PassThru -Wait" in text
+    assert "exit $p.ExitCode" in text
     # %~dp0 ends with a backslash. Passing it as "...\%~dp0" makes cmd.exe turn
     # the closing \" into an escaped quote, so the script receives a value with
     # a literal quote and GetFullPath throws "Illegal characters in path".
@@ -195,3 +245,13 @@ def test_windows_scripts_and_sfx_config_use_crlf() -> None:
         assert b"\r\n" in raw, path
         assert b"\n" not in raw.replace(b"\r\n", b""), path
     assert 'RunProgram="setup.cmd"' in SFX_CONFIG.read_text(encoding="utf-8")
+
+
+def test_installer_readme_explains_trial_and_activation() -> None:
+    """The customer must know how to activate offline before the trial ends."""
+    text = (ROOT / "scripts" / "README-installer.txt").read_text(encoding="utf-8")
+    assert "30-day trial" in text
+    assert "14-day grace" in text
+    assert "/diva-license" in text
+    assert "installation ID" in text
+    assert "No internet" in text or "needs no internet" in text

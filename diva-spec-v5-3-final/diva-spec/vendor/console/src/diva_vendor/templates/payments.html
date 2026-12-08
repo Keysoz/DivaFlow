@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ t('payments.title') }}{% endblock %}
+{% block content %}
+<h1>{{ t('payments.title') }}</h1>
+<div class="cards">
+  <div class="card"><div class="value">{{ egp(total_minor) }}</div><div class="label">{{ t('payments.amount') }}</div></div>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">{{ t('payments.new') }}</h2>
+  <form method="post" action="/payments" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="grid2">
+      <label>{{ t('payments.customer') }}
+        <select name="customer_id" required>
+          {% for customer in customers %}
+            <option value="{{ customer.id }}">{{ customer.display_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>{{ t('payments.license_optional') }}
+        <select name="license_pk">
+          <option value="">{{ t('common.none') }}</option>
+          {% for license in licenses %}
+            <option value="{{ license.id }}">{{ license.license_id }} · {{ license.customer_name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="grid2">
+      <label>{{ t('payments.amount') }}<input name="amount" inputmode="decimal" placeholder="1250.00" required></label>
+      <label>{{ t('payments.method') }}
+        <select name="method">
+          {% for method in payment_methods %}
+            <option value="{{ method }}">{{ t('payments.method_' ~ method) }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="grid2">
+      <label>{{ t('payments.reference') }}<input name="reference"></label>
+      <label>{{ t('payments.paid_on') }}<input type="date" name="paid_on" value="{{ today }}"></label>
+    </div>
+    <label>{{ t('payments.notes') }}<input name="notes"></label>
+    <div><button type="submit">{{ t('action.save') }}</button></div>
+  </form>
+</div>
+
+{% if payments %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>{{ t('payments.paid_on') }}</th>
+      <th>{{ t('payments.customer') }}</th>
+      <th>{{ t('payments.amount') }}</th>
+      <th>{{ t('payments.method') }}</th>
+      <th>{{ t('payments.reference') }}</th>
+      <th>{{ t('payments.license_optional') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for payment in payments %}
+      <tr>
+        <td>{{ payment.paid_on }}</td>
+        <td><a href="/customers/{{ payment.customer_id }}">{{ payment.customer.display_name }}</a></td>
+        <td>{{ egp(payment.amount_minor) }}</td>
+        <td>{{ t('payments.method_' ~ payment.method) }}</td>
+        <td>{{ payment.reference or '—' }}</td>
+        <td>{% if payment.license %}<a href="/licenses/{{ payment.license.id }}" class="mono">{{ payment.license.license_id }}</a>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">{{ t('payments.empty') }}</p>
+{% endif %}
+{% endblock %}

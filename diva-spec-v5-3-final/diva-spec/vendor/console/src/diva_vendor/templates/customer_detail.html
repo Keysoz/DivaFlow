@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.display_name }}{% endblock %}
+{% block content %}
+<h1>{{ customer.display_name }}</h1>
+<div class="panel">
+  <div class="grid2">
+    <div><strong>{{ t('customers.name_ar') }}</strong><div>{{ customer.name_ar or '—' }}</div></div>
+    <div><strong>{{ t('customers.name_en') }}</strong><div>{{ customer.name_en or '—' }}</div></div>
+    <div><strong>{{ t('customers.phone') }}</strong><div>{{ customer.phone or '—' }}</div></div>
+    <div><strong>{{ t('customers.email') }}</strong><div>{{ customer.email or '—' }}</div></div>
+    <div><strong>{{ t('customers.tax_id') }}</strong><div>{{ customer.tax_id or '—' }}</div></div>
+    <div><strong>{{ t('customers.created') }}</strong><div>{{ customer.created_at.date() }}</div></div>
+  </div>
+  {% if customer.address %}<p><strong>{{ t('customers.address') }}</strong><br>{{ customer.address }}</p>{% endif %}
+  {% if customer.notes %}<p><strong>{{ t('customers.notes') }}</strong><br>{{ customer.notes }}</p>{% endif %}
+</div>
+
+<h2>{{ t('customers.installations') }}</h2>
+{% if installations %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>{{ t('customers.installation_label') }}</th>
+      <th>{{ t('customers.installation_id') }}</th>
+      <th>{{ t('installations.current') }}</th>
+      <th>{{ t('licenses.until') }}</th>
+      <th>{{ t('licenses.state') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in installations %}
+      {% set inst = row.installation %}
+      {% set lic = row.license %}
+      <tr>
+        <td><a href="/installations/{{ inst.id }}">{{ inst.label or '—' }}</a></td>
+        <td class="mono">{{ inst.installation_id }}</td>
+        <td>{% if lic %}<a href="/licenses/{{ lic.id }}" class="mono">{{ lic.license_id }}</a>{% else %}<span class="muted">{{ t('installations.no_license') }}</span>{% endif %}</td>
+        <td>{{ term_label(lic) if lic else '—' }}</td>
+        <td>{% if lic %}<span class="badge {{ lic.state(today) }}">{{ state_label(lic.state(today)) }}</span>{% else %}<span class="badge superseded">{{ t('licenses.state') }}: —</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">{{ t('customers.no_installations') }}</p>
+{% endif %}
+
+<div class="panel" style="margin-top:1rem">
+  <h3>{{ t('customers.add_installation') }}</h3>
+  <form method="post" action="/customers/{{ customer.id }}/installations" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="grid2">
+      <label>{{ t('customers.installation_id') }}<input name="installation_id" required pattern="[A-Za-z0-9_-]{8,64}"></label>
+      <label>{{ t('customers.installation_label') }}<input name="label"></label>
+    </div>
+    <div class="grid2">
+      <label>{{ t('customers.site_url') }}<input name="site_url" placeholder="http://localhost:8080"></label>
+      <label>{{ t('customers.notes') }}<input name="notes"></label>
+    </div>
+    <div><button type="submit">{{ t('action.add') }}</button></div>
+  </form>
+</div>
+
+<h2>{{ t('customers.payments') }}</h2>
+{% if payments %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>{{ t('payments.paid_on') }}</th>
+      <th>{{ t('payments.amount') }}</th>
+      <th>{{ t('payments.method') }}</th>
+      <th>{{ t('payments.reference') }}</th>
+      <th>{{ t('payments.license_optional') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for payment in payments %}
+      <tr>
+        <td>{{ payment.paid_on }}</td>
+        <td>{{ egp(payment.amount_minor) }}</td>
+        <td>{{ t('payments.method_' ~ payment.method) }}</td>
+        <td>{{ payment.reference or '—' }}</td>
+        <td>{{ payment.license.license_id if payment.license else '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">{{ t('payments.empty') }}</p>
+{% endif %}
+{% endblock %}

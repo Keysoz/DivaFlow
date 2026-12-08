@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ license.license_id }}{% endblock %}
+{% block content %}
+<p class="muted small">
+  <a href="/licenses">{{ t('licenses.title') }}</a>
+  {% if installation %} · <a href="/installations/{{ installation.id }}">{{ installation.display_name }}</a>{% endif %}
+</p>
+<h1 class="mono">{{ license.license_id }}</h1>
+<p>
+  <span class="badge {{ state }}">{{ state_label(state) }}</span>
+  {% if license.superseded_by %}
+    <span class="muted small">→ <a href="/licenses/{{ license.superseded_by }}">#{{ license.superseded_by }}</a></span>
+  {% endif %}
+</p>
+
+{% if verified %}
+  <div class="okbox">{{ t('licenses.verify_ok') }}</div>
+{% else %}
+  <div class="errorbox">{{ t('licenses.verify_fail') }} {{ verify_error }}</div>
+{% endif %}
+
+<div class="panel">
+  <div class="grid2">
+    <div><strong>{{ t('licenses.customer') }}</strong><div>{{ license.customer_name }}</div></div>
+    <div><strong>{{ t('licenses.edition') }}</strong><div>{{ t('edition.' ~ license.edition) }}</div></div>
+    <div><strong>{{ t('licenses.installation') }}</strong><div class="mono">{{ license.installation_id }}</div></div>
+    <div><strong>{{ t('licenses.until') }}</strong><div>{{ term_label(license) }}</div></div>
+    <div><strong>{{ t('licenses.created') }}</strong><div>{{ license.issued }}</div></div>
+    <div><strong>{{ t('installations.grace_days') }}</strong><div>{{ license.grace_days }}</div></div>
+    <div><strong>{{ t('installations.users') }}</strong><div>{{ license.users }}</div></div>
+    <div><strong>{{ t('installations.branches') }}</strong><div>{{ license.branches }}</div></div>
+    <div><strong>{{ t('installations.terminals') }}</strong><div>{{ license.terminals }}</div></div>
+    <div><strong>{{ t('installations.features') }}</strong><div>{{ license.features }}</div></div>
+  </div>
+  {% if license.notes %}<p><strong>{{ t('licenses.notes') }}</strong><br>{{ license.notes }}</p>{% endif %}
+</div>
+
+<h2>{{ t('licenses.key_title') }}</h2>
+<div class="panel">
+  <div class="mono small">{{ mask_key(license.key_text) }}</div>
+  <div class="actions" style="margin-top:0.75rem">
+    {% if revealed %}
+      <a class="button" href="/licenses/{{ license.id }}/key">{{ t('licenses.reveal') }}</a>
+    {% else %}
+      <form method="post" action="/licenses/{{ license.id }}/reveal" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">{{ t('licenses.reveal') }}</button>
+      </form>
+    {% endif %}
+    <form method="post" action="/licenses/{{ license.id }}/reissue" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary">{{ t('licenses.reissue') }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

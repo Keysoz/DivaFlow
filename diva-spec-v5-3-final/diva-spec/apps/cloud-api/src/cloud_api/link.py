@@ -6,6 +6,7 @@ module only records one health signal, audits transitions and exposes the row.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 
 from sqlalchemy.orm import Session
@@ -14,6 +15,8 @@ from cloud_api.audit import record_audit
 from cloud_api.gateway import GatewayClient, GatewayError
 from cloud_api.models import LinkState, utcnow
 from rules_engine import next_link_state
+
+LinkNotifier = Callable[[LinkState], None]
 
 
 def get_link_state(db: Session) -> LinkState:
@@ -32,8 +35,13 @@ def record_link_health(
     healthy: bool,
     detail: str | None = None,
     now: datetime | None = None,
+    notify: LinkNotifier | None = None,
 ) -> LinkState:
-    """Apply one health signal and return the updated link state."""
+    """Apply one health signal and return the updated link state.
+
+    ``notify`` runs after the commit, only when the state actually changed, so
+    a failed alert can never roll back the recorded health.
+    """
     checked_at = now or utcnow()
     row = get_link_state(db)
     transition = next_link_state(
@@ -64,15 +72,23 @@ def record_link_health(
             detail=detail,
         )
     db.commit()
+    if transition.changed and notify is not None:
+        notify(row)
     return row
 
 
-def check_link(db: Session, client: GatewayClient, *, now: datetime | None = None) -> LinkState:
+def check_link(
+    db: Session,
+    client: GatewayClient,
+    *,
+    now: datetime | None = None,
+    notify: LinkNotifier | None = None,
+) -> LinkState:
     """Probe ``GET /gateway/health`` and record the result."""
     try:
         client.health()
     except GatewayError as exc:
-        return record_link_health(db, healthy=False, detail=str(exc)[:500], now=now)
+        return record_link_health(db, healthy=False, detail=str(exc)[:500], now=now, notify=notify)
     except Exception as exc:  # noqa: BLE001 - any probe failure means the link is down
-        return record_link_health(db, healthy=False, detail=str(exc)[:500], now=now)
-    return record_link_health(db, healthy=True, now=now)
+        return record_link_health(db, healthy=False, detail=str(exc)[:500], now=now, notify=notify)
+    return record_link_health(db, healthy=True, now=now, notify=notify)

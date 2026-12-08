@@ -46,6 +46,16 @@ add_to_apps_screen = [
 # DEC-106: non-admin staff land on the Diva Store dashboard after login.
 get_website_user_home_page = "diva_guard.home.get_website_user_home_page"
 
+# TASK-LIC-01: offline licensing. The banner warns about the trial and renewal;
+# the before_request gate makes Diva surfaces read-only after the grace window
+# while leaving ERPNext core and the license page reachable; the daily job keeps
+# the anti-tamper heartbeat.
+app_include_js = ["/assets/diva_guard/js/license_banner.js"]
+before_request = ["diva_guard.licensing.enforce_before_request"]
+scheduler_events = {
+	"daily": ["diva_guard.licensing.daily"],
+}
+
 # Includes in <head>
 # ------------------
 

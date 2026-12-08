@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 Role = Literal["owner", "admin", "staff"]
 
@@ -74,3 +74,157 @@ class AuditOut(BaseModel):
     result: str
     ip: str | None
     created_at: datetime
+
+
+class GatewayItem(BaseModel):
+    """One item from the local-api change feed (mirrors local_api.models)."""
+
+    item_code: str
+    item_name: str
+    item_group: str = ""
+    stock_uom: str = "Nos"
+    is_stock_item: bool = True
+    has_batch_no: bool = False
+    has_serial_no: bool = False
+    description: str = ""
+    image: str | None = None
+    modified: str | None = None
+
+
+class GatewayChangesPage(BaseModel):
+    items: list[GatewayItem] = Field(default_factory=list)
+    cursor: str | None = None
+    full: bool = False
+    has_more: bool = False
+
+
+class GatewayHealthResponse(BaseModel):
+    status: str = "ok"
+    service: str = "diva-local-api"
+
+
+class LinkStateOut(BaseModel):
+    state: str
+    consecutive_failures: int
+    consecutive_successes: int
+    last_check_at: datetime | None
+    last_success_at: datetime | None
+    last_failure_at: datetime | None
+    changed_at: datetime | None
+    detail: str | None
+
+
+class CatalogStateOut(BaseModel):
+    cursor: str | None
+    item_count: int
+    last_delta_at: datetime | None
+    last_full_at: datetime | None
+
+
+class CatalogItemOut(BaseModel):
+    item_code: str
+    item_name: str
+    item_group: str
+    stock_uom: str
+    is_stock_item: bool
+    has_batch_no: bool
+    has_serial_no: bool
+    description: str
+    image: str | None
+    modified: str | None
+    synced_at: datetime
+
+
+class SyncResultOut(BaseModel):
+    created: int
+    updated: int
+    pages: int
+    cursor: str | None
+    full: bool
+    deleted: int = 0
+
+
+class StoreSyncOut(BaseModel):
+    link: LinkStateOut
+    delta: SyncResultOut | None = None
+    reconcile: SyncResultOut | None = None
+
+
+class TelegramUserRef(BaseModel):
+    """The ``from`` object of a Telegram update (only what the bot needs)."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    id: int
+    is_bot: bool = False
+    username: str | None = None
+    first_name: str | None = None
+    language_code: str | None = None
+
+
+class TelegramChat(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    id: int
+    type: str = "private"
+
+
+class TelegramMessage(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    message_id: int
+    from_user: TelegramUserRef | None = Field(default=None, alias="from")
+    chat: TelegramChat
+    text: str | None = None
+
+
+class TelegramCallbackQuery(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    id: str
+    from_user: TelegramUserRef | None = Field(default=None, alias="from")
+    data: str | None = None
+    message: TelegramMessage | None = None
+
+
+class TelegramUpdate(BaseModel):
+    """One webhook update; extra fields Telegram adds are ignored."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    update_id: int
+    message: TelegramMessage | None = None
+    callback_query: TelegramCallbackQuery | None = None
+
+
+class TelegramWebhookOut(BaseModel):
+    ok: bool = True
+    duplicate: bool = False
+
+
+class TelegramLinkRequest(BaseModel):
+    telegram_user_id: int = Field(gt=0)
+    email: EmailStr
+    language: Literal["ar", "en"] = "ar"
+
+
+class TelegramUserOut(BaseModel):
+    telegram_user_id: int
+    username: str | None
+    email: str
+    role: str
+    language: str
+    is_active: bool
+    created_at: datetime
+
+
+class TelegramStateOut(BaseModel):
+    bot_token_set: bool
+    webhook_secret_set: bool
+    owner_chat_id_set: bool
+    linked_users: int
+    last_update_at: datetime | None
+
+
+class TelegramAlertOut(BaseModel):
+    delivered: bool

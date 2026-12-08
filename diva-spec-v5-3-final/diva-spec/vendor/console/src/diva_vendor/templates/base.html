@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('app.title') }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+{% if user %}
+<header class="topbar">
+  <a class="brand" href="/">{{ t('app.short') }}</a>
+  <nav>
+    <a href="/" class="{% if path == '/' %}active{% endif %}">{{ t('nav.dashboard') }}</a>
+    <a href="/customers" class="{% if path.startswith('/customers') %}active{% endif %}">{{ t('nav.customers') }}</a>
+    <a href="/licenses" class="{% if path.startswith('/licenses') %}active{% endif %}">{{ t('nav.keys') }}</a>
+    <a href="/payments" class="{% if path.startswith('/payments') %}active{% endif %}">{{ t('nav.payments') }}</a>
+    <a href="/settings" class="{% if path.startswith('/settings') %}active{% endif %}">{{ t('nav.settings') }}</a>
+  </nav>
+  <div class="tools">
+    {% if lang == 'ar' %}
+      <a href="/lang/en?next={{ path }}">{{ t('lang.english') }}</a>
+    {% else %}
+      <a href="/lang/ar?next={{ path }}">{{ t('lang.arabic') }}</a>
+    {% endif %}
+    <form method="post" action="/logout" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="link" type="submit">{{ t('nav.logout') }}</button>
+    </form>
+  </div>
+</header>
+{% endif %}
+<main class="shell">
+  {% if flash %}<div class="flash {{ flash.level }}">{{ flash.text }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer>{{ t('app.title') }} · 127.0.0.1</footer>
+</body>
+</html>

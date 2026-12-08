@@ -1,7 +1,8 @@
-# Cloud foundation — PUB-01
+# Cloud foundation — PUB-01, PUB-02 and PUB-03
 
-Status: **partial** (code and local tests done; VPS deployment, uptime alerts and
-object storage still need the owner's cloud account).
+Status: **partial** (code and local tests done; VPS deployment, the real
+WireGuard link, the Telegram bot token, uptime alerts and object storage still
+need the owner's accounts).
 
 ## What exists
 
@@ -44,6 +45,151 @@ GET  /health, /ready        liveness and database readiness
 
 An owner is blocked from `/auth/me` and every protected route until MFA is on
 (`MFA setup required for the owner`); login returns `mfa_required` without a code.
+
+## Store link and catalog cache (PUB-02)
+
+The cloud reaches the store only through `local-api` over the Link.
+
+**Store gateway (`apps/local-api`)**
+
+```
+GET /gateway/health                 bearer; liveness for the watchdog
+GET /gateway/changes                bearer; cursor=... for a delta page
+GET /gateway/changes?full=true      bearer; offset/limit paging for reconcile
+```
+
+Every response is typed. A page carries `items`, the next `cursor` (the newest
+`modified` value, opaque to the caller), `full` and `has_more`. Full pages are
+ordered by item name so paging is stable; delta pages are ordered by `modified`.
+The adapter methods are `ErpNextClient.get_items_changed_since()` and
+`get_items_page()` (`packages/erpnext-adapter`).
+
+**Cloud (`apps/cloud-api`)**
+
+- `CatalogItem`, `CatalogState` and `LinkState` are new tables (Alembic
+  `0002_catalog_link`). The cache is read-only and holds only the fields needed
+  for browsing and AI answers; every order, price and stock check is still
+  revalidated through the gateway.
+- `catalog.py` upserts a delta page and reconciles: the full scan pages every
+  active item, removes cache rows the store no longer returns, and fails loudly
+  if the final cache count differs from the store count.
+- `link.py` records one health signal. The transition rule is pure
+  (`rules_engine.next_link_state`): three consecutive failures open the circuit
+  (`store_offline`), three consecutive successes close it (`store_online`).
+  Opening and closing are audited as `store.link_closed` / `store.link_opened`.
+- `worker.py` runs one asyncio task: every `LINK_CHECK_INTERVAL_SECONDS` (15 s)
+  it probes health, then runs a delta sync when online. The first successful
+  tick seeds the cache with a full reconcile; a reconcile repeats when
+  `CATALOG_FULL_RECONCILE_HOURS` (24 h) has elapsed. While the circuit is open no
+  catalog work is attempted, so browsing serves the last good cache with a
+  "prices may be outdated" notice (the notice is PUB-03/04 UI work).
+- An item change therefore appears within one tick (15 s, target under 60 s);
+  the full reconcile is the zero-drift backstop.
+
+**Settings** (secret manager outside dev):
+
+```
+STORE_GATEWAY_URL=http://10.8.0.1:8000     # local-api over WireGuard
+STORE_GATEWAY_TOKEN=<the local-api bearer token>
+LINK_WATCHDOG_ENABLED=true                 # default false so a laptop does not poll
+LINK_CHECK_INTERVAL_SECONDS=15
+CATALOG_FULL_RECONCILE_HOURS=24
+```
+
+Outside `dev`, startup refuses a `STORE_GATEWAY_URL` without a token. The token
+is the same `LOCAL_API_TOKEN` the store already uses for its API.
+
+**Admin endpoints** (owner/admin bearer):
+
+```
+GET  /admin/link                 current state and counters (no probe)
+POST /admin/link/check           probe now and apply one signal
+GET  /admin/catalog/state        cursor, item_count, last delta/full times
+GET  /admin/catalog/items        browse/search the cache
+POST /admin/catalog/sync         run one delta now
+POST /admin/catalog/reconcile    run a full reconcile now
+```
+
+**Evidence:** local tests cover the state machine, delta upsert, paging,
+reconcile deletion, an empty store, offline short-circuit, the full-reconcile
+cadence, admin auth/roles and the HTTP client. A live run against the dev
+ERPNext returned `RD-123` from both the delta and the full page, and the
+gateway answered 401 without the service token. Alembic `upgrade head` and
+`downgrade 0001_initial` both ran cleanly on SQLite.
+
+## Telegram admin bot and owner alerts (PUB-03)
+
+The bot runs inside `apps/cloud-api` (M-TELEGRAM-ADMIN) and is **webhook only**:
+one process owns incoming updates (DEC-119). The transfer is one HTTP endpoint:
+
+```
+POST /telegram/webhook    header X-Telegram-Bot-Api-Secret-Token must match
+                          TELEGRAM_WEBHOOK_SECRET (constant-time compare)
+```
+
+Without a configured secret every update is refused, so a half-configured bot
+fails closed. Telegram retries an update when a webhook fails, so the processed
+`update_id` is stored (`telegram_updates`); a retry returns `duplicate: true`
+and runs nothing.
+
+**Accounts and roles.** A Telegram account is never trusted on its own: the
+owner links an id to an existing cloud user with
+`POST /admin/telegram/link {telegram_user_id, email, language}`. An unlinked id
+is audited (`telegram.denied`) and gets **no reply**, so the bot does not
+advertise itself to strangers. The linked user's role decides what runs, and
+that policy is a shared pure rule (`rules_engine.telegram`): `/start`, `/help`
+and `/whoami` are open to every linked role; `/link` needs owner or admin.
+Unknown commands (`/orders` before its task exists) are refused rather than
+answered vaguely.
+
+**What the skeleton does.** `/link` reads the current link state (no probe) and
+offers an inline **Refresh status** button. The button calls
+`rules_engine`-checked `link:check`, probes `GET /gateway/health` through the
+same `cloud-api` gateway client, records the signal and re-sends the state.
+Arabic is the default; English is chosen only when the linked account is set to
+`en`. Every string comes from `locales/ar.json` and `locales/en.json`, and the
+translation test fails if the two files diverge.
+
+**Owner alerts.** Link-state transitions alert the owner automatically: three
+failures send `alert.link_closed`, three successes send `alert.link_opened`
+(audited `telegram.alert_sent` / `telegram.alert_failed`). The alert is sent
+after the state commit, so a Telegram failure never rolls back the health
+record. The owner chat is `TELEGRAM_OWNER_CHAT_ID`, else the linked owner
+account. `POST /admin/telegram/alert-test` sends one test message.
+
+**Settings** (secret manager outside dev):
+
+```
+TELEGRAM_BOT_TOKEN=<BotFather token>            # secret
+TELEGRAM_WEBHOOK_SECRET=<A-Z a-z 0-9 _ ->       # secret, 1-256 chars
+TELEGRAM_WEBHOOK_URL=https://cloud.example.com/telegram/webhook
+TELEGRAM_OWNER_CHAT_ID=123456789                 # optional; linked owner also works
+TELEGRAM_API_BASE_URL=https://api.telegram.org
+TELEGRAM_TIMEOUT_SECONDS=10
+```
+
+Outside `dev`, a bot token without a webhook secret refuses to start, and a
+webhook URL without a token refuses too (DEC-119).
+
+**Admin endpoints** (owner unless stated):
+
+```
+GET    /admin/telegram                 configuration state (no secrets)
+GET    /admin/telegram/users           linked accounts (owner/admin)
+POST   /admin/telegram/link            link a Telegram id to a cloud user
+DELETE /admin/telegram/link/{id}       deactivate a link
+POST   /admin/telegram/alert-test      send one test alert to the owner
+POST   /admin/telegram/webhook         call setWebhook with the configured URL
+DELETE /admin/telegram/webhook         call deleteWebhook
+```
+
+**Evidence:** the Bot API client is tested with `httpx.MockTransport` (token
+path, payload, no token in an error message), and the webhook tests cover the
+secret header, an unlinked account, staff versus admin commands, the unknown
+command, deduplicated retries, the callback button, link/unlink, the test alert
+and the translation parity. A live delivery needs the owner's bot token and
+chat id (pending). Alembic `0003_telegram` upgrades and downgrades cleanly on
+SQLite.
 
 ## Run locally
 
@@ -106,8 +252,18 @@ available in this session, so it could not be run locally.
 - Provide the GlitchTip/Sentry DSN (or approve self-hosted GlitchTip) and the
   Uptime Kuma monitor target.
 - Approve the object-storage bucket (R2 or B2) for media/backups.
+- Create the admin bot with `@BotFather`, then provide `TELEGRAM_BOT_TOKEN`, a
+  `TELEGRAM_WEBHOOK_SECRET`, the public `TELEGRAM_WEBHOOK_URL` and the owner
+  chat id (or link the owner's Telegram account first) so a live alert can be
+  delivered.
 
 ## Next tasks
 
-PUB-02 (WireGuard link, catalog sync), PUB-03 (Telegram bot skeleton), PUB-04
-(Control Room shell). The database models and auth are ready for them.
+PUB-02 is code complete and tested; it still needs the real WireGuard tunnel and
+`STORE_GATEWAY_*` values on the VPS before the 60-second/zero-drift acceptance
+can be demonstrated against production-like data.
+
+PUB-03 is code complete and tested with a mocked Bot API. It still needs the
+owner's bot token (`@BotFather`) and owner chat id before a live alert can be
+delivered; see the Telegram section above. Next: PUB-04 (Control Room shell).
+The cached catalog and the link state are ready to feed its pages.

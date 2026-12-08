@@ -34,6 +34,16 @@ from rules_engine.link import (
 )
 from rules_engine.min_order import validate_min_order
 from rules_engine.moq import validate_moq
+from rules_engine.telegram import (
+    CALLBACK_ROLES,
+    COMMAND_ROLES,
+    COMMANDS,
+    ParsedCommand,
+    can_run,
+    can_run_callback,
+    parse_command,
+    required_roles,
+)
 from rules_engine.units import (
     PCS_PER_DOZEN,
     UomError,
@@ -46,15 +56,21 @@ from rules_engine.values import quantize_money, to_decimal
 
 __all__ = [
     "BarcodeError",
+    "CALLBACK_ROLES",
     "CLOSE_AFTER_SUCCESSES",
+    "COMMANDS",
+    "COMMAND_ROLES",
     "EDITION_LIMITS",
     "EDITIONS",
     "GRACE_DAYS",
     "LinkTransition",
     "OPEN_AFTER_FAILURES",
     "PCS_PER_DOZEN",
+    "ParsedCommand",
     "TRIAL_DAYS",
     "UomError",
+    "can_run",
+    "can_run_callback",
     "canonical_payload",
     "decode_key",
     "ean13_check_digit",
@@ -69,6 +85,8 @@ __all__ = [
     "is_valid_ean13",
     "next_internal_ean13",
     "next_link_state",
+    "parse_command",
+    "required_roles",
     "dozen_has_whole_pieces",
     "dozen_to_pieces",
     "effective_discount_percent",

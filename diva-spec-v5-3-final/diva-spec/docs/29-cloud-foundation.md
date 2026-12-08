@@ -1,8 +1,8 @@
-# Cloud foundation — PUB-01 and PUB-02
+# Cloud foundation — PUB-01, PUB-02 and PUB-03
 
 Status: **partial** (code and local tests done; VPS deployment, the real
-WireGuard link, uptime alerts and object storage still need the owner's cloud
-account).
+WireGuard link, the Telegram bot token, uptime alerts and object storage still
+need the owner's accounts).
 
 ## What exists
 
@@ -117,6 +117,80 @@ ERPNext returned `RD-123` from both the delta and the full page, and the
 gateway answered 401 without the service token. Alembic `upgrade head` and
 `downgrade 0001_initial` both ran cleanly on SQLite.
 
+## Telegram admin bot and owner alerts (PUB-03)
+
+The bot runs inside `apps/cloud-api` (M-TELEGRAM-ADMIN) and is **webhook only**:
+one process owns incoming updates (DEC-119). The transfer is one HTTP endpoint:
+
+```
+POST /telegram/webhook    header X-Telegram-Bot-Api-Secret-Token must match
+                          TELEGRAM_WEBHOOK_SECRET (constant-time compare)
+```
+
+Without a configured secret every update is refused, so a half-configured bot
+fails closed. Telegram retries an update when a webhook fails, so the processed
+`update_id` is stored (`telegram_updates`); a retry returns `duplicate: true`
+and runs nothing.
+
+**Accounts and roles.** A Telegram account is never trusted on its own: the
+owner links an id to an existing cloud user with
+`POST /admin/telegram/link {telegram_user_id, email, language}`. An unlinked id
+is audited (`telegram.denied`) and gets **no reply**, so the bot does not
+advertise itself to strangers. The linked user's role decides what runs, and
+that policy is a shared pure rule (`rules_engine.telegram`): `/start`, `/help`
+and `/whoami` are open to every linked role; `/link` needs owner or admin.
+Unknown commands (`/orders` before its task exists) are refused rather than
+answered vaguely.
+
+**What the skeleton does.** `/link` reads the current link state (no probe) and
+offers an inline **Refresh status** button. The button calls
+`rules_engine`-checked `link:check`, probes `GET /gateway/health` through the
+same `cloud-api` gateway client, records the signal and re-sends the state.
+Arabic is the default; English is chosen only when the linked account is set to
+`en`. Every string comes from `locales/ar.json` and `locales/en.json`, and the
+translation test fails if the two files diverge.
+
+**Owner alerts.** Link-state transitions alert the owner automatically: three
+failures send `alert.link_closed`, three successes send `alert.link_opened`
+(audited `telegram.alert_sent` / `telegram.alert_failed`). The alert is sent
+after the state commit, so a Telegram failure never rolls back the health
+record. The owner chat is `TELEGRAM_OWNER_CHAT_ID`, else the linked owner
+account. `POST /admin/telegram/alert-test` sends one test message.
+
+**Settings** (secret manager outside dev):
+
+```
+TELEGRAM_BOT_TOKEN=<BotFather token>            # secret
+TELEGRAM_WEBHOOK_SECRET=<A-Z a-z 0-9 _ ->       # secret, 1-256 chars
+TELEGRAM_WEBHOOK_URL=https://cloud.example.com/telegram/webhook
+TELEGRAM_OWNER_CHAT_ID=123456789                 # optional; linked owner also works
+TELEGRAM_API_BASE_URL=https://api.telegram.org
+TELEGRAM_TIMEOUT_SECONDS=10
+```
+
+Outside `dev`, a bot token without a webhook secret refuses to start, and a
+webhook URL without a token refuses too (DEC-119).
+
+**Admin endpoints** (owner unless stated):
+
+```
+GET    /admin/telegram                 configuration state (no secrets)
+GET    /admin/telegram/users           linked accounts (owner/admin)
+POST   /admin/telegram/link            link a Telegram id to a cloud user
+DELETE /admin/telegram/link/{id}       deactivate a link
+POST   /admin/telegram/alert-test      send one test alert to the owner
+POST   /admin/telegram/webhook         call setWebhook with the configured URL
+DELETE /admin/telegram/webhook         call deleteWebhook
+```
+
+**Evidence:** the Bot API client is tested with `httpx.MockTransport` (token
+path, payload, no token in an error message), and the webhook tests cover the
+secret header, an unlinked account, staff versus admin commands, the unknown
+command, deduplicated retries, the callback button, link/unlink, the test alert
+and the translation parity. A live delivery needs the owner's bot token and
+chat id (pending). Alembic `0003_telegram` upgrades and downgrades cleanly on
+SQLite.
+
 ## Run locally
 
 ```
@@ -178,11 +252,18 @@ available in this session, so it could not be run locally.
 - Provide the GlitchTip/Sentry DSN (or approve self-hosted GlitchTip) and the
   Uptime Kuma monitor target.
 - Approve the object-storage bucket (R2 or B2) for media/backups.
+- Create the admin bot with `@BotFather`, then provide `TELEGRAM_BOT_TOKEN`, a
+  `TELEGRAM_WEBHOOK_SECRET`, the public `TELEGRAM_WEBHOOK_URL` and the owner
+  chat id (or link the owner's Telegram account first) so a live alert can be
+  delivered.
 
 ## Next tasks
 
 PUB-02 is code complete and tested; it still needs the real WireGuard tunnel and
 `STORE_GATEWAY_*` values on the VPS before the 60-second/zero-drift acceptance
-can be demonstrated against production-like data. Next: PUB-03 (Telegram bot
-skeleton, owner alerts) and PUB-04 (Control Room shell). The database models and
-auth are ready for them.
+can be demonstrated against production-like data.
+
+PUB-03 is code complete and tested with a mocked Bot API. It still needs the
+owner's bot token (`@BotFather`) and owner chat id before a live alert can be
+delivered; see the Telegram section above. Next: PUB-04 (Control Room shell).
+The cached catalog and the link state are ready to feed its pages.

@@ -1,9 +1,14 @@
 """Cloud API settings (TASK-PUB-01). Secrets come from the environment/secret manager."""
 
+from __future__ import annotations
+
+import re
 from functools import lru_cache
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+WEBHOOK_SECRET_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,256}")
 
 
 class Settings(BaseSettings):
@@ -27,6 +32,12 @@ class Settings(BaseSettings):
     link_watchdog_enabled: bool = False
     link_check_interval_seconds: int = 15
     catalog_full_reconcile_hours: int = 24
+    telegram_bot_token: SecretStr = SecretStr("")
+    telegram_webhook_secret: SecretStr = SecretStr("")
+    telegram_webhook_url: str = ""
+    telegram_owner_chat_id: str = ""
+    telegram_api_base_url: str = "https://api.telegram.org"
+    telegram_timeout_seconds: float = 10.0
 
     def validate_for_runtime(self) -> None:
         if self.environment not in {"dev", "staging", "production"}:
@@ -53,6 +64,22 @@ class Settings(BaseSettings):
             raise RuntimeError("CATALOG_FULL_RECONCILE_HOURS must be positive")
         if self.link_watchdog_enabled and not self.store_gateway_url:
             raise RuntimeError("STORE_GATEWAY_URL must be set when LINK_WATCHDOG_ENABLED is true")
+        if self.telegram_timeout_seconds <= 0:
+            raise RuntimeError("TELEGRAM_TIMEOUT_SECONDS must be positive")
+        secret = self.telegram_webhook_secret.get_secret_value()
+        if secret and not WEBHOOK_SECRET_PATTERN.fullmatch(secret):
+            raise RuntimeError(
+                "TELEGRAM_WEBHOOK_SECRET must be 1-256 characters of A-Z, a-z, 0-9, _ or -"
+            )
+        if self.environment != "dev":
+            if self.telegram_bot_token.get_secret_value() and not secret:
+                raise RuntimeError(
+                    "TELEGRAM_WEBHOOK_SECRET must be set when TELEGRAM_BOT_TOKEN is set"
+                )
+            if self.telegram_webhook_url and not self.telegram_bot_token.get_secret_value():
+                raise RuntimeError(
+                    "TELEGRAM_BOT_TOKEN must be set when TELEGRAM_WEBHOOK_URL is set"
+                )
 
 
 @lru_cache

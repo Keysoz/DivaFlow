@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from cloud_api.config import get_settings
 from cloud_api.gateway import GatewayClient
-from cloud_api.link import check_link
+from cloud_api.link import LinkNotifier, check_link
 from cloud_api.models import CatalogItem, CatalogState, LinkState, utcnow
 from cloud_api.schemas import GatewayItem, SyncResultOut
 
@@ -182,16 +182,18 @@ def sync_tick(
     client: GatewayClient,
     *,
     now: datetime | None = None,
+    notify: LinkNotifier | None = None,
 ) -> tuple[LinkState, SyncResultOut | None, SyncResultOut | None]:
     """One watchdog iteration: check the link, then sync when it is online.
 
     The first successful tick seeds the cache with a full reconcile; after that a
     delta runs every tick and a full reconcile runs when the configured interval
     has elapsed (nightly by default). While the circuit is open no catalog work
-    is attempted.
+    is attempted. ``notify`` is forwarded to the link check so an opening or
+    closing transition can alert the owner.
     """
     moment = now or utcnow()
-    link = check_link(db, client, now=moment)
+    link = check_link(db, client, now=moment, notify=notify)
     if link.state != "store_online":
         return link, None, None
 

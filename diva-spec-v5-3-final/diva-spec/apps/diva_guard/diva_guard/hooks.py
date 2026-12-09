@@ -28,7 +28,7 @@ add_to_apps_screen = [
 			"bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPC9zdmc+Cg=="
 		),
 		"title": app_title,
-		"route": "/app/diva-guard",
+		"route": "/desk/diva-guard",
 		"has_permission": "diva_guard.permissions.can_see_admin_apps",
 		"sequence_id": 3,
 	}

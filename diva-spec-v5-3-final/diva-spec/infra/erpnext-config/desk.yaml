@@ -539,7 +539,7 @@ workspaces:
     icon: shopping-bag
   - label: Diva Guard
     type: URL
-    url: /app/diva-guard
+    url: /desk/diva-guard
     icon: shield-check
   charts:
   - chart_name: Diva Sales Trend
@@ -821,11 +821,11 @@ workspaces:
     icon: package-search
   - label: Store Home
     type: URL
-    url: /app/diva-store
+    url: /desk/diva-store
     icon: store
   - label: Diva Guard
     type: URL
-    url: /app/diva-guard
+    url: /desk/diva-guard
     icon: shield-check
   charts:
   - chart_name: Diva Sales Trend
@@ -1047,11 +1047,11 @@ workspaces:
     icon: monitor
   - label: Store Home
     type: URL
-    url: /app/diva-store
+    url: /desk/diva-store
     icon: store
   - label: Diva Reports
     type: URL
-    url: /app/diva-reports
+    url: /desk/diva-reports
     icon: file-text
   charts:
   - chart_name: Diva Overrides by Status

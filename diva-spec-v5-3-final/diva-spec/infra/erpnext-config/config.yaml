@@ -2062,7 +2062,7 @@ records:
 
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
-  # switcher tile (custom_reports) opens /app/diva-store after login.
+  # switcher tile (custom_reports) opens /desk/diva-store after login.
   - doctype: User
     match: { username: ahmed_ramadan }
     create: false

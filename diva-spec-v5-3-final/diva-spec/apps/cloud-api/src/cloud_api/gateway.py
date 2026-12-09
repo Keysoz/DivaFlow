@@ -14,7 +14,11 @@ import httpx
 from fastapi import Depends
 
 from cloud_api.config import Settings, get_settings
-from cloud_api.schemas import GatewayChangesPage, GatewayHealthResponse
+from cloud_api.schemas import (
+    GatewayChangesPage,
+    GatewayHealthResponse,
+    GatewayLowStockPage,
+)
 
 
 class GatewayError(RuntimeError):
@@ -72,6 +76,11 @@ class GatewayClient:
             params["full"] = "true"
         payload = self._get("/gateway/changes", params=params)
         return GatewayChangesPage.model_validate(payload)
+
+    def low_stock(self) -> GatewayLowStockPage:
+        """Ask the store which sellable warehouses are below threshold (ENH-I-02)."""
+        payload = self._get("/gateway/low-stock")
+        return GatewayLowStockPage.model_validate(payload)
 
     def _get(self, path: str, params: dict[str, str | int] | None = None) -> object:
         try:

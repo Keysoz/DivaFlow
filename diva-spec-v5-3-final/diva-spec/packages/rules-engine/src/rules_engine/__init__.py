@@ -32,6 +32,18 @@ from rules_engine.link import (
     LinkTransition,
     next_link_state,
 )
+from rules_engine.low_stock import (
+    DEFAULT_THRESHOLD_DOZENS,
+    LowStockItem,
+    StockRow,
+    StockUomError,
+    build_low_stock_report,
+    select_warehouses,
+    should_alert,
+    stock_state,
+    threshold_in_stock_uom,
+    warehouse_matches,
+)
 from rules_engine.min_order import validate_min_order
 from rules_engine.moq import validate_moq
 from rules_engine.telegram import (
@@ -60,15 +72,20 @@ __all__ = [
     "CLOSE_AFTER_SUCCESSES",
     "COMMANDS",
     "COMMAND_ROLES",
+    "DEFAULT_THRESHOLD_DOZENS",
     "EDITION_LIMITS",
     "EDITIONS",
     "GRACE_DAYS",
     "LinkTransition",
+    "LowStockItem",
     "OPEN_AFTER_FAILURES",
     "PCS_PER_DOZEN",
     "ParsedCommand",
+    "StockRow",
+    "StockUomError",
     "TRIAL_DAYS",
     "UomError",
+    "build_low_stock_report",
     "can_run",
     "can_run_callback",
     "canonical_payload",
@@ -93,8 +110,13 @@ __all__ = [
     "is_whole_dozen",
     "pieces_to_dozen",
     "quantize_money",
+    "select_warehouses",
+    "should_alert",
+    "stock_state",
+    "threshold_in_stock_uom",
     "to_decimal",
     "validate_discount",
     "validate_min_order",
     "validate_moq",
+    "warehouse_matches",
 ]

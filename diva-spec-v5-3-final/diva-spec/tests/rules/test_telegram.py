@@ -57,3 +57,9 @@ def test_callback_actions_are_role_checked() -> None:
     assert can_run_callback("staff", "link:check") is False
     assert can_run_callback("owner", "link:delete") is False
     assert can_run_callback(None, "link:check") is False
+
+
+def test_stock_needs_a_manager_role() -> None:
+    assert can_run("owner", "/stock") is True
+    assert can_run("admin", "/stock") is True
+    assert can_run("staff", "/stock") is False

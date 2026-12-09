@@ -2,7 +2,18 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from cloud_api.db import Base
@@ -116,6 +127,29 @@ class LinkState(Base):
     last_failure_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class StockAlert(Base):
+    """Current low-stock state per item×warehouse, for alert cadence (ENH-I-02).
+
+    The row is the last known state, not a log: the state machine in
+    ``rules_engine.low_stock`` decides whether a new Telegram alert is due, and
+    ``last_alerted_at`` records when one actually left.
+    """
+
+    __tablename__ = "stock_alerts"
+    __table_args__ = (UniqueConstraint("item_code", "warehouse", name="uq_stock_alert_item_wh"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_code: Mapped[str] = mapped_column(String(140), index=True)
+    item_name: Mapped[str] = mapped_column(String(140), default="")
+    warehouse: Mapped[str] = mapped_column(String(140), index=True)
+    stock_uom: Mapped[str] = mapped_column(String(32), default="Nos")
+    state: Mapped[str] = mapped_column(String(16), default="low")
+    qty: Mapped[str] = mapped_column(String(32), default="0")
+    threshold: Mapped[str] = mapped_column(String(32), default="0")
+    last_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

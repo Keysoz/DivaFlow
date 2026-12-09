@@ -103,6 +103,52 @@ class GatewayHealthResponse(BaseModel):
     service: str = "diva-local-api"
 
 
+class GatewayWarehouseQty(BaseModel):
+    warehouse: str
+    qty: str
+
+
+class GatewayStockItem(BaseModel):
+    """One item×warehouse below threshold (mirrors local_api.models)."""
+
+    item_code: str
+    item_name: str
+    stock_uom: str
+    warehouse: str
+    qty: str
+    threshold: str
+    state: Literal["low", "out"]
+    other_warehouses: list[GatewayWarehouseQty] = Field(default_factory=list)
+
+
+class GatewayLowStockPage(BaseModel):
+    checked_at: str
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    skipped_uom_items: int = 0
+    items: list[GatewayStockItem] = Field(default_factory=list)
+
+
+class StockAlertOut(BaseModel):
+    item_code: str
+    item_name: str
+    warehouse: str
+    stock_uom: str
+    state: str
+    qty: str
+    threshold: str
+    updated_at: datetime
+    last_alerted_at: datetime | None
+
+
+class StockCheckOut(BaseModel):
+    checked_at: datetime
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    low: int = 0
+    alerted: int = 0
+
+
 class LinkStateOut(BaseModel):
     state: str
     consecutive_failures: int

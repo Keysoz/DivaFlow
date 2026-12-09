@@ -17,5 +17,13 @@
   "alert.link_closed": "⛔ انقطع الاتصال بالمخزن بعد ثلاث محاولات فاشلة. المبيعات الجديدة من التطبيق والبوت متوقفة حتى يعود الاتصال.",
   "alert.link_opened": "✅ عاد الاتصال بالمخزن بعد ثلاث محاولات ناجحة. استؤنفت المزامنة.",
   "alert.link_detail": "\nآخر تفصيل: {detail}",
+  "alert.stock_low": "⚠️ مخزون منخفض",
+  "alert.stock_line": "• {item} ({code}) — {warehouse}: {qty} {unit} (الحد الأدنى {threshold})",
+  "alert.stock_other": "المتوفر في المخازن الأخرى — {others}",
+  "alert.stock_more": "و{count} صنفًا آخر في صفحة المخزون.",
+  "unit.dozen": "دستة",
+  "unit.nos": "قطعة",
+  "bot.stock.header": "المخزون المنخفض: {count} صنفًا",
+  "bot.stock.empty": "كل المخازن فوق الحد الأدنى. لا يوجد نقص حاليًا.",
   "alert.test": "🔔 هذه رسالة تجربة من بوت ديفا. التنبيهات تعمل."
 }

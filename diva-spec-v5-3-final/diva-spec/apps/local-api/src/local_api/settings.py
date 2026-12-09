@@ -13,6 +13,7 @@ class Settings:
     username: str | None
     password: str | None
     api_token: str | None
+    low_stock_warehouses: tuple[str, ...] = ("Main Inventory", "Shop")
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -23,7 +24,15 @@ class Settings:
             username=os.environ.get("ERPNEXT_USER"),
             password=os.environ.get("ERPNEXT_PASSWORD"),
             api_token=os.environ.get("LOCAL_API_TOKEN"),
+            low_stock_warehouses=_warehouse_list(
+                os.environ.get("LOW_STOCK_WAREHOUSES", "Main Inventory,Shop")
+            ),
         )
+
+
+def _warehouse_list(raw: str) -> tuple[str, ...]:
+    """Split a comma-separated warehouse setting, dropping blanks."""
+    return tuple(part.strip() for part in raw.split(",") if part.strip())
 
 
 @lru_cache

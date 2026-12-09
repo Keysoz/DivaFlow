@@ -4,6 +4,9 @@ The only component that talks to ERPNext. Every endpoint except /health requires
 a bearer token; POS Next talks to ERPNext directly on the store LAN.
 """
 
+from datetime import UTC, datetime
+from decimal import Decimal
+
 from fastapi import Depends, FastAPI, HTTPException
 
 from erpnext_adapter import ErpNextClient
@@ -18,19 +21,27 @@ from local_api.models import (
     GatewayChanges,
     GatewayHealth,
     GatewayItem,
+    GatewayLowStock,
+    GatewayStockItem,
+    GatewayWarehouseQty,
     Health,
     ItemDetail,
     ItemResponse,
     ItemSummary,
     LabelResponse,
 )
+from local_api.settings import get_settings
 from rules_engine import (
     BarcodeError,
+    StockRow,
+    build_low_stock_report,
     is_valid_ean13,
     next_internal_ean13,
+    select_warehouses,
     validate_discount,
     validate_moq,
 )
+from rules_engine.low_stock import PiecesPerUnit
 
 app = FastAPI(title="Diva Local API")
 
@@ -90,6 +101,74 @@ def gateway_changes(
         cursor=newest or cursor,
         full=full,
         has_more=len(items) == limit,
+    )
+
+
+@app.get("/gateway/low-stock", dependencies=[Depends(require_token)])
+def gateway_low_stock(
+    warehouses: str | None = None,
+    client: ErpNextClient = Depends(get_client),
+) -> GatewayLowStock:
+    """Report every sellable warehouse below its low-stock threshold (ENH-I-02).
+
+    The threshold is 10 Dozens converted into each item's stock UOM, unless the
+    item carries its own ``Item Reorder`` level for that warehouse. Each
+    warehouse is judged on its own; the report also lists the sibling
+    warehouses so staff can move stock instead of re-ordering.
+    """
+    configured = (
+        [part.strip() for part in warehouses.split(",") if part.strip()]
+        if warehouses
+        else list(get_settings().low_stock_warehouses)
+    )
+    available = [str(row["name"]) for row in client.get_warehouses()]
+    matched, missing = select_warehouses(available, configured)
+    bins = client.get_bin_rows(matched) if matched else []
+    codes = sorted({str(row["item_code"]) for row in bins})
+    meta = client.get_item_stock_meta(codes)
+    overrides = client.get_reorder_levels(codes, matched) if matched else {}
+
+    rows: list[StockRow] = []
+    skipped: set[str] = set()
+    for row in bins:
+        item_code = str(row["item_code"])
+        info = meta.get(item_code, {})
+        stock_uom = str(info.get("stock_uom") or row.get("stock_uom") or "Nos")
+        if stock_uom not in PiecesPerUnit:
+            skipped.add(item_code)
+            continue
+        rows.append(
+            StockRow(
+                item_code=item_code,
+                item_name=str(info.get("item_name") or item_code),
+                stock_uom=stock_uom,
+                warehouse=str(row["warehouse"]),
+                qty=Decimal(str(row.get("actual_qty") or 0)),
+            )
+        )
+
+    report = build_low_stock_report(rows, overrides)
+    return GatewayLowStock(
+        checked_at=datetime.now(UTC).isoformat(),
+        warehouses=matched,
+        missing_warehouses=missing,
+        skipped_uom_items=len(skipped),
+        items=[
+            GatewayStockItem(
+                item_code=item.item_code,
+                item_name=item.item_name,
+                stock_uom=item.stock_uom,
+                warehouse=item.warehouse,
+                qty=str(item.qty),
+                threshold=str(item.threshold),
+                state=item.state,
+                other_warehouses=[
+                    GatewayWarehouseQty(warehouse=name, qty=str(qty))
+                    for name, qty in item.other_warehouses
+                ],
+            )
+            for item in report
+        ],
     )
 
 

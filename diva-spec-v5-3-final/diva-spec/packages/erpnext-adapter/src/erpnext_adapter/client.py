@@ -111,6 +111,83 @@ class ErpNextClient:
             return None
         return Decimal(str(rows[0]["price_list_rate"]))
 
+    def get_warehouses(self) -> list[dict[str, object]]:
+        """List enabled, non-group warehouses (a group holds no stock)."""
+        payload = self._get(
+            "/api/resource/Warehouse",
+            {
+                "filters": json.dumps([["is_group", "=", 0], ["disabled", "=", 0]]),
+                "fields": json.dumps(["name"]),
+                "limit_page_length": "0",
+            },
+        )
+        return cast(list[dict[str, object]], (payload or {}).get("data") or [])
+
+    def get_bin_rows(self, warehouses: list[str]) -> list[dict[str, object]]:
+        """Return every non-empty Bin row in the given warehouses (ENH-I-02).
+
+        ``Bin.actual_qty`` is in the item's stock UOM. A negative row is real
+        (an oversold item) and is returned too, so the caller can call it out.
+        """
+        if not warehouses:
+            return []
+        payload = self._get(
+            "/api/resource/Bin",
+            {
+                "filters": json.dumps([["warehouse", "in", warehouses], ["actual_qty", "!=", 0]]),
+                "fields": json.dumps(["item_code", "warehouse", "actual_qty", "stock_uom"]),
+                "limit_page_length": "0",
+            },
+        )
+        return cast(list[dict[str, object]], (payload or {}).get("data") or [])
+
+    def get_item_stock_meta(self, item_codes: list[str]) -> dict[str, dict[str, object]]:
+        """Return ``{item_code: {item_name, stock_uom}}`` for the given items."""
+        if not item_codes:
+            return {}
+        payload = self._get(
+            "/api/resource/Item",
+            {
+                "filters": json.dumps([["name", "in", item_codes]]),
+                "fields": json.dumps(["name", "item_name", "stock_uom"]),
+                "limit_page_length": "0",
+            },
+        )
+        rows = cast(list[dict[str, object]], (payload or {}).get("data") or [])
+        return {str(row["name"]): row for row in rows}
+
+    def get_reorder_levels(
+        self, item_codes: list[str], warehouses: list[str]
+    ) -> dict[tuple[str, str], Decimal]:
+        """Return per-item, per-warehouse reorder levels (item's stock UOM).
+
+        These are ERPNext's own ``Item Reorder`` rows, so the owner sets an
+        exception on the Item form without any custom field (DEC-29).
+        """
+        if not item_codes or not warehouses:
+            return {}
+        payload = self._get(
+            "/api/resource/Item Reorder",
+            {
+                "filters": json.dumps(
+                    [
+                        ["parenttype", "=", "Item"],
+                        ["parent", "in", item_codes],
+                        ["warehouse", "in", warehouses],
+                    ]
+                ),
+                "fields": json.dumps(["parent", "warehouse", "warehouse_reorder_level"]),
+                "limit_page_length": "0",
+            },
+        )
+        levels: dict[tuple[str, str], Decimal] = {}
+        for row in cast(list[dict[str, object]], (payload or {}).get("data") or []):
+            value = row.get("warehouse_reorder_level")
+            if value in (None, ""):
+                continue
+            levels[(str(row["parent"]), str(row["warehouse"]))] = Decimal(str(value))
+        return levels
+
     def get_bin(self, item_code: str, warehouse: str | None = None) -> dict[str, object]:
         filters = [["item_code", "=", item_code]]
         if warehouse:

@@ -24,6 +24,7 @@ from cloud_api.i18n import t
 from cloud_api.link import check_link, get_link_state
 from cloud_api.models import TelegramUpdateLog, TelegramUser, User
 from cloud_api.schemas import TelegramCallbackQuery, TelegramMessage, TelegramUpdate
+from cloud_api.stock import format_dozens, list_alerts
 from cloud_api.telegram_client import TelegramClient, TelegramError
 from rules_engine import COMMANDS, can_run, can_run_callback, parse_command, required_roles
 
@@ -102,6 +103,20 @@ def _link_text(db: Session, language: str) -> str:
     return text
 
 
+def _stock_text(db: Session, language: str) -> str:
+    """Summarise the cached low-stock state; the store owns the numbers."""
+    rows = list_alerts(db)
+    if not rows:
+        return t("bot.stock.empty", language)
+    header = t("bot.stock.header", language, count=len(rows))
+    lines = [
+        f"• {row.item_name} ({row.item_code}) — {row.warehouse}: "
+        f"{format_dozens(row.qty, row.stock_uom)} {t('unit.dozen', language)}"
+        for row in rows[:10]
+    ]
+    return header + "\n\n" + "\n".join(lines)
+
+
 def _link_keyboard(language: str) -> dict[str, object]:
     return {
         "inline_keyboard": [
@@ -165,6 +180,8 @@ def _handle_message(
         )
     elif parsed.name == "/link":
         body = _link_text(db, language)
+    elif parsed.name == "/stock":
+        body = _stock_text(db, language)
     else:  # a command registered in the policy without a handler is a code bug
         raise RuntimeError(f"command not implemented: {parsed.name}")
 

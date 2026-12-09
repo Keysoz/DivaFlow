@@ -191,6 +191,80 @@ and the translation parity. A live delivery needs the owner's bot token and
 chat id (pending). Alembic `0003_telegram` upgrades and downgrades cleanly on
 SQLite.
 
+**Running the bot on a laptop (DEC-120).** Telegrams deliver either by webhook
+or by polling, never both: `getUpdates` answers `409 Conflict` while a webhook
+is registered. A laptop has no public HTTPS URL, so development may set:
+
+```
+ENVIRONMENT=dev
+TELEGRAM_BOT_TOKEN=<token from @BotFather>
+TELEGRAM_POLLING_ENABLED=true
+TELEGRAM_OWNER_CHAT_ID=<your chat id>      # optional; link the owner instead
+```
+
+The poller deletes the webhook once at start and then long-polls. It is refused
+outside `dev`, needs a token, and refuses to start without one, so production
+stays webhook-only. A malformed update is logged and skipped, and the stored
+`update_id` still makes a redelivery safe.
+
+## Low-stock alerts (ENH-I-02)
+
+The owner wants to hear when a warehouse is running out, and to know where else
+the item still is. The split follows the architecture: **the store decides what
+is low** (it is the only component that reads ERPNext, and the threshold rule is
+shared), **the cloud decides whether to speak** (it owns the Telegram token).
+
+```
+GET /gateway/low-stock        local-api, service token
+POST /admin/stock/check       cloud, owner/admin: poll now
+GET  /admin/stock             cloud, owner/admin: current state
+```
+
+**The rule** (`rules_engine.low_stock`):
+
+- Every **sellable warehouse is judged on its own**, never as a combined total.
+  Only warehouses in `LOW_STOCK_WAREHOUSES` are read (default
+  `Main Inventory,Shop`), so Gallery, Returns and Defects and In Transit are
+  ignored. A name that matches no warehouse is reported as
+  `missing_warehouses`, not silently dropped.
+- The threshold is **10 Dozens**, converted into each item's own stock UOM:
+  120 for a `Nos` item, 10 for a `Dozen` item. `Bin.actual_qty` is kept in that
+  UOM, so the comparison stays exact. An item whose UOM is neither is skipped
+  and counted (`skipped_uom_items`) rather than guessed.
+- "Under" is strict: exactly 10 Dozens is not low, 0 or negative is **out**.
+- An item can carry its own exception through ERPNext's own **`Item Reorder`**
+  rows (`warehouse_reorder_level`, in the item's stock UOM), so no custom field
+  is needed (DEC-29).
+- A report includes the item's other sellable warehouses, so staff transfer
+  instead of re-ordering.
+
+**The cadence** is also a rule: alert on entering `low`/`out`, then at most once
+every 24 hours while it stays low, and stay silent on recovery (the row is
+deleted; a later dip alerts again). A failed send leaves `last_alerted_at`
+unset so the next run retries; a failed poll changes nothing.
+
+**Settings:**
+
+```
+STOCK_ALERTS_ENABLED=false          # cloud; requires STORE_GATEWAY_URL
+STOCK_ALERT_INTERVAL_MINUTES=15     # cloud poll interval
+LOW_STOCK_WAREHOUSES=Main Inventory,Shop   # local-api, comma separated
+```
+
+**Telegram.** `/stock` (owner/admin) prints the cached low-stock list; the
+automatic alert is one message listing up to ten items with their other
+warehouses, sent to the owner chat.
+
+**Evidence:** the rules are tested for Dozens/Nos conversion, the strict
+boundary, per-warehouse judgement, overrides, unsupported UOMs, warehouse
+matching and the alert cadence. The local endpoint is tested for the service
+token, warehouse selection, sibling stock, out-of-stock and overrides; the cloud
+side for first-run, silence, the daily repeat, worsening, recovery, a failed
+send, the admin roles and the HTTP client. Live on the dev ERPNext the endpoint
+returned `Stores - DSC` with `RD-123` at 100 Dozens (stock UOM Dozen) and no
+alert, which is the correct answer for a 10-Dozen threshold, and answered 401
+without the service token.
+
 ## Run locally
 
 ```

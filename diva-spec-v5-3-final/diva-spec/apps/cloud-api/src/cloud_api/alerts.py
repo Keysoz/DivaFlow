@@ -16,7 +16,7 @@ from cloud_api.i18n import DEFAULT_LANGUAGE, t
 from cloud_api.models import TelegramUser, User
 from cloud_api.telegram_client import TelegramClient, TelegramError
 
-ALERT_KINDS = frozenset({"link_closed", "link_opened", "test"})
+ALERT_KINDS = frozenset({"link_closed", "link_opened", "test", "stock_low"})
 
 
 def owner_chat_id(db: Session) -> str | None:
@@ -53,8 +53,13 @@ def alert_owner(
     *,
     detail: str | None = None,
     language: str | None = None,
+    text: str | None = None,
 ) -> bool:
-    """Send one alert to the owner; audit either way and never raise."""
+    """Send one alert to the owner; audit either way and never raise.
+
+    ``text`` replaces the catalogue body when the caller already built a
+    multi-line message (the low-stock digest, ENH-I-02).
+    """
     if kind not in ALERT_KINDS:
         raise ValueError(f"unknown alert kind: {kind}")
     chat = owner_chat_id(db)
@@ -71,11 +76,11 @@ def alert_owner(
         return False
 
     lang = language or owner_language(db)
-    text = t(f"alert.{kind}", lang)
+    body = text if text is not None else t(f"alert.{kind}", lang)
     if detail:
-        text += t("alert.link_detail", lang, detail=detail[:300])
+        body += t("alert.link_detail", lang, detail=detail[:300])
     try:
-        client.send_message(chat, text)
+        client.send_message(chat, body)
     except TelegramError as exc:
         record_audit(
             db,

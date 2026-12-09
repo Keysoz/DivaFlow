@@ -41,6 +41,36 @@ class GatewayChanges(BaseModel):
     has_more: bool = False
 
 
+class GatewayWarehouseQty(BaseModel):
+    """Stock of one item in one sellable warehouse (ENH-I-02)."""
+
+    warehouse: str
+    qty: str
+
+
+class GatewayStockItem(BaseModel):
+    """One item×warehouse below its threshold; quantities are exact strings."""
+
+    item_code: str
+    item_name: str
+    stock_uom: str
+    warehouse: str
+    qty: str
+    threshold: str
+    state: Literal["low", "out"]
+    other_warehouses: list[GatewayWarehouseQty] = Field(default_factory=list)
+
+
+class GatewayLowStock(BaseModel):
+    """The low-stock report the cloud poller turns into Telegram alerts."""
+
+    checked_at: str
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    skipped_uom_items: int = 0
+    items: list[GatewayStockItem] = Field(default_factory=list)
+
+
 class ItemResponse(BaseModel):
     item_code: str
     item_name: str

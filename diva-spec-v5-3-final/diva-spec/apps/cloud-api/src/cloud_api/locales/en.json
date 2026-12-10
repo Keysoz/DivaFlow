@@ -34,5 +34,12 @@
   "alert.license_trial": "⚠️ The trial ends in {days} days.\nEnd date: {date}",
   "alert.license_grace": "⏳ The licence has lapsed; the grace window ends in {days} days.\nEnd date: {date}",
   "alert.license_customer": "\nCustomer: {customer} — Edition: {edition}",
-  "alert.license_expiry": "⚠️ The licence expires in {days} days.\nExpiry date: {date}"
+  "alert.license_expiry": "⚠️ The licence expires in {days} days.\nExpiry date: {date}",
+  "alert.daily_summary": "📊 Daily summary for {date}",
+  "alert.daily_summary_sales": "Sales: {total} {currency}",
+  "alert.daily_summary_invoices": "Invoices: {count}",
+  "alert.daily_summary_returns": "Returns: {count} ({total} {currency})",
+  "alert.daily_summary_cash": "Cash collected: {total} {currency}",
+  "alert.daily_summary_low": "Low items: {count}",
+  "alert.daily_summary_out": "Out of stock: {count}"
 }

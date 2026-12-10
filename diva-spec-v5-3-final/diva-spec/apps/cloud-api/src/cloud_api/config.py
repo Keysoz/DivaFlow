@@ -38,6 +38,9 @@ class Settings(BaseSettings):
     large_document_alert_interval_minutes: int = 5
     license_alerts_enabled: bool = False
     license_alert_interval_hours: int = 24
+    daily_summary_enabled: bool = False
+    daily_summary_hour: int = 21
+    daily_summary_interval_minutes: int = 5
     telegram_bot_token: SecretStr = SecretStr("")
     telegram_webhook_secret: SecretStr = SecretStr("")
     telegram_webhook_url: str = ""

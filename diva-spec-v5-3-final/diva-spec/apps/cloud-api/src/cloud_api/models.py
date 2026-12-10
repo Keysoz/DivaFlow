@@ -211,6 +211,28 @@ class LicenseAlertState(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DailySummaryState(Base):
+    """The last daily summary that left, a singleton (DEC-126).
+
+    ``business_date`` is the Cairo trading date, so a restart after 21:00 does
+    not send the same day twice and a failed send can be retried.
+    """
+
+    __tablename__ = "daily_summary_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    business_date: Mapped[str] = mapped_column(String(16), default="")
+    currency: Mapped[str] = mapped_column(String(8), default="")
+    sales_total: Mapped[str] = mapped_column(String(32), default="0")
+    invoice_count: Mapped[int] = mapped_column(Integer, default=0)
+    return_count: Mapped[int] = mapped_column(Integer, default=0)
+    cash_collected: Mapped[str] = mapped_column(String(32), default="0")
+    low_stock_count: Mapped[int] = mapped_column(Integer, default=0)
+    out_of_stock_count: Mapped[int] = mapped_column(Integer, default=0)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class TelegramUser(Base):
     """A Telegram account linked to one cloud user (TASK-PUB-03).
 

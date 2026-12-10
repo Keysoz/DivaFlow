@@ -17,7 +17,15 @@ from cloud_api.models import TelegramUser, User
 from cloud_api.telegram_client import TelegramClient, TelegramError
 
 ALERT_KINDS = frozenset(
-    {"link_closed", "link_opened", "test", "stock_low", "large_document", "license_expiry"}
+    {
+        "link_closed",
+        "link_opened",
+        "test",
+        "stock_low",
+        "large_document",
+        "license_expiry",
+        "daily_summary",
+    }
 )
 
 

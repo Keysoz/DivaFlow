@@ -19,6 +19,7 @@ from local_api.models import (
     CounterRequest,
     CounterResponse,
     GatewayChanges,
+    GatewayDailySummary,
     GatewayHealth,
     GatewayItem,
     GatewayLargeDocument,
@@ -36,13 +37,18 @@ from local_api.models import (
 from local_api.settings import get_settings
 from rules_engine import (
     BarcodeError,
+    LowStockItem,
     StockRow,
     build_low_stock_report,
     is_valid_ean13,
     next_internal_ean13,
     select_warehouses,
+    summarise_day,
     validate_discount,
     validate_moq,
+)
+from rules_engine import (
+    business_date as cairo_business_date,
 )
 from rules_engine.low_stock import PiecesPerUnit
 
@@ -124,6 +130,35 @@ def gateway_low_stock(
         if warehouses
         else list(get_settings().low_stock_warehouses)
     )
+    matched, missing, skipped, report = _low_stock_report(client, configured)
+    return GatewayLowStock(
+        checked_at=datetime.now(UTC).isoformat(),
+        warehouses=matched,
+        missing_warehouses=missing,
+        skipped_uom_items=len(skipped),
+        items=[
+            GatewayStockItem(
+                item_code=item.item_code,
+                item_name=item.item_name,
+                stock_uom=item.stock_uom,
+                warehouse=item.warehouse,
+                qty=str(item.qty),
+                threshold=str(item.threshold),
+                state=item.state,
+                other_warehouses=[
+                    GatewayWarehouseQty(warehouse=name, qty=str(qty))
+                    for name, qty in item.other_warehouses
+                ],
+            )
+            for item in report
+        ],
+    )
+
+
+def _low_stock_report(
+    client: ErpNextClient, configured: list[str]
+) -> tuple[list[str], list[str], set[str], list[LowStockItem]]:
+    """Compute the low-stock report once, for the alert and the daily summary."""
     available = [str(row["name"]) for row in client.get_warehouses()]
     matched, missing = select_warehouses(available, configured)
     bins = client.get_bin_rows(matched) if matched else []
@@ -150,28 +185,42 @@ def gateway_low_stock(
             )
         )
 
-    report = build_low_stock_report(rows, overrides)
-    return GatewayLowStock(
-        checked_at=datetime.now(UTC).isoformat(),
+    return matched, missing, skipped, build_low_stock_report(rows, overrides)
+
+
+@app.get("/gateway/daily-summary", dependencies=[Depends(require_token)])
+def gateway_daily_summary(client: ErpNextClient = Depends(get_client)) -> GatewayDailySummary:
+    """One trading day's sales, cash and stock exceptions (DEC-126).
+
+    The day is the store's **Cairo** date, because a 23:30 sale belongs to that
+    day even though UTC has already rolled over. Amounts are summed by
+    ``rules_engine.daily_summary`` in ``Decimal`` and come from company-currency
+    ``base_*`` fields. Stock counts reuse the same low-stock report as the alert,
+    with the configured sellable warehouses.
+    """
+    moment = datetime.now(UTC)
+    day = cairo_business_date(moment).isoformat()
+    invoices = client.get_sales_invoices_for_date(day)
+    payments = client.get_customer_payments_for_date(day)
+    totals = summarise_day(invoices, payments)
+
+    matched, missing, skipped, report = _low_stock_report(
+        client, list(get_settings().low_stock_warehouses)
+    )
+    return GatewayDailySummary(
+        checked_at=moment.isoformat(),
+        business_date=day,
+        currency=client.get_company_currency(),
+        sales_total=str(totals.sales_total),
+        invoice_count=totals.invoice_count,
+        return_count=totals.return_count,
+        return_total=str(totals.return_total),
+        cash_collected=str(totals.cash_collected),
+        low_stock_count=sum(1 for item in report if item.state == "low"),
+        out_of_stock_count=sum(1 for item in report if item.state == "out"),
         warehouses=matched,
         missing_warehouses=missing,
         skipped_uom_items=len(skipped),
-        items=[
-            GatewayStockItem(
-                item_code=item.item_code,
-                item_name=item.item_name,
-                stock_uom=item.stock_uom,
-                warehouse=item.warehouse,
-                qty=str(item.qty),
-                threshold=str(item.threshold),
-                state=item.state,
-                other_warehouses=[
-                    GatewayWarehouseQty(warehouse=name, qty=str(qty))
-                    for name, qty in item.other_warehouses
-                ],
-            )
-            for item in report
-        ],
     )
 
 

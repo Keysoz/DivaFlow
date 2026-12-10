@@ -111,6 +111,21 @@ class ErpNextClient:
             return None
         return Decimal(str(rows[0]["price_list_rate"]))
 
+    def get_license_status(self) -> dict[str, object] | None:
+        """Read the store's licence status from ``diva_guard`` (DEC-124).
+
+        Returns ``None`` when the app is not installed (ERPNext answers 404), so
+        a store without licensing is reported as "not available" instead of
+        failing every poll.
+        """
+        payload = self._get("/api/method/diva_guard.api.get_license_status")
+        if payload is None:
+            return None
+        message = payload.get("message") if isinstance(payload, dict) else None
+        if not isinstance(message, dict):
+            raise ErpNextError("license status response has no message")
+        return cast(dict[str, object], message)
+
     def get_large_documents(
         self,
         doctype: str,

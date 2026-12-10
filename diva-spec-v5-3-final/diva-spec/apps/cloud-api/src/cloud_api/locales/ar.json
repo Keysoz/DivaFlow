@@ -30,5 +30,9 @@
   "alert.large_document_line": "• {doctype} {name} — {party}: {total} {currency} ({date})",
   "alert.large_document_more": "و{count} مستندًا آخر في صفحة المستندات.",
   "document.sales_invoice": "فاتورة بيع",
-  "document.purchase_receipt": "إيصال شراء"
+  "document.purchase_receipt": "إيصال شراء",
+  "alert.license_trial": "⚠️ الفترة التجريبية تنتهي خلال {days} يومًا.\nتاريخ الانتهاء: {date}",
+  "alert.license_grace": "⏳ الترخيص منتهٍ وفترة السماح تنتهي خلال {days} يومًا.\nتاريخ الانتهاء: {date}",
+  "alert.license_customer": "\nالعميل: {customer} — النسخة: {edition}",
+  "alert.license_expiry": "⚠️ الترخيص ينتهي خلال {days} يومًا.\nتاريخ الانتهاء: {date}"
 }

@@ -308,6 +308,52 @@ document, dedupe, a failed send, no Telegram, cursor advance, the admin roles,
 the HTTP client and Arabic/English text. Alembic `0005_document_alerts` upgrades
 and downgrades cleanly.
 
+## Licence expiry alerts (DEC-124)
+
+The owner asked to hear before a Diva licence or trial runs out. The decision
+(2026-12-10): **warn 30 days before the end, repeat at most once a week** while
+the licence stays in the window. The store keeps deciding, the cloud keeps
+speaking:
+
+- `rules_engine.licensing.should_warn_expiry` is the one predicate:
+  `WARNING_DAYS = 30`, `WARNING_REPEAT_DAYS = 7`. It warns only while the store
+  is still usable (`active`, `trial`, `grace`). A **lifetime** key never warns;
+  an already read-only licence (`subscription_expired`, `trial_expired`,
+  `invalid_key`, `clock_tamper`) is not "expiring" — the store already shows it.
+- `diva_guard` owns key verification and the trial/grace clock. `local-api`
+  serves `GET /gateway/license` behind the service token and only forwards that
+  snapshot. A store without `diva_guard` answers `available: false`, so the cloud
+  stays quiet instead of failing every poll.
+- The cloud stores the snapshot and the last warning in `license_alert_state`
+  (Alembic `0006_license_alerts`). It warns on the first poll inside the window,
+  then not again for seven days. A **failed send leaves `last_alerted_at`
+  unset**, so the next run retries. A **changed expiry date** (the owner renewed)
+  resets the warning cycle, so a renewal is never silenced by the old window.
+- Trial, paid-subscription and grace states have their own Arabic-first and
+  English messages, with the customer and edition appended when known.
+
+**Settings:**
+
+```
+LICENSE_ALERTS_ENABLED=false          # cloud; requires STORE_GATEWAY_URL
+LICENSE_ALERT_INTERVAL_HOURS=24       # cloud poll interval
+```
+
+**Endpoints:** `GET /admin/license` returns the last snapshot; `POST
+/admin/license/check` reads the store now and warns if due. Both are admin-only;
+every send is audited as `telegram.alert_sent` / `telegram.alert_failed`.
+
+**Evidence:** the rule tests cover the 30/31-day boundary, lifetime, read-only
+states, grace, the weekly repeat, a naive timestamp and a missing day count; the
+local endpoint is tested for the service token, a normal snapshot, a lifetime key
+and a store without the app; the cloud side for first warning, silence outside
+the window, lifetime, read-only, the weekly cadence, renewal reset, a failed send
+retry, no Telegram, a missing app, a gateway failure, the admin roles, the audit
+entry, the HTTP client and Arabic/English text. Alembic `0006_license_alerts`
+upgrades and downgrades cleanly. Live on the dev ERPNext the adapter returned
+`active`, `days_left: 726`, customer `احمج`, edition `pro` — far outside the
+30-day window, so no alert, which is the correct answer.
+
 ## Run locally
 
 ```

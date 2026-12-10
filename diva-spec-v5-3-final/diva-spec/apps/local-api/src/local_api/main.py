@@ -23,6 +23,7 @@ from local_api.models import (
     GatewayItem,
     GatewayLargeDocument,
     GatewayLargeDocuments,
+    GatewayLicense,
     GatewayLowStock,
     GatewayStockItem,
     GatewayWarehouseQty,
@@ -234,6 +235,58 @@ def gateway_large_documents(
             for doc in documents
         ],
     )
+
+
+@app.get("/gateway/license", dependencies=[Depends(require_token)])
+def gateway_license(client: ErpNextClient = Depends(get_client)) -> GatewayLicense:
+    """Report the store's licence state for the owner alert (DEC-124).
+
+    ``diva_guard`` owns verification and the trial/grace clock; this endpoint
+    only forwards the snapshot, so the cloud never re-derives licensing rules.
+    A store without the app reports ``available: false`` and the cloud stays
+    quiet.
+    """
+    checked_at = datetime.now(UTC).isoformat()
+    status = client.get_license_status()
+    if status is None:
+        return GatewayLicense(available=False, checked_at=checked_at)
+    return GatewayLicense(
+        checked_at=checked_at,
+        state=str(status.get("state") or ""),
+        reason=str(status.get("reason") or ""),
+        read_only=bool(status.get("read_only")),
+        in_grace=bool(status.get("in_grace")),
+        days_left=_optional_int(status.get("days_left")),
+        subscription_ends_on=_optional_text(status.get("subscription_ends_on")),
+        trial_ends_on=_optional_text(status.get("trial_ends_on")),
+        lifetime=bool(status.get("lifetime")),
+        customer=str(status.get("customer") or ""),
+        edition=str(status.get("edition") or ""),
+        license_id=str(status.get("license_id") or ""),
+        grace_days=_optional_int(status.get("grace_days")) or 0,
+    )
+
+
+def _optional_text(value: object) -> str | None:
+    text = str(value or "").strip()
+    return text or None
+
+
+def _optional_int(value: object) -> int | None:
+    """Read a number from the store without guessing at nonsense.
+
+    ``diva_guard`` sends JSON numbers, but a hand-edited response or a probe
+    could send ``"22"``. Anything that is not a whole number is reported as
+    missing so the cloud stays quiet instead of warning on a wrong day count.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    try:
+        return int(str(value))
+    except (TypeError, ValueError):
+        return None
 
 
 @app.get("/api/items/by-barcode/{barcode}", dependencies=[Depends(require_token)])

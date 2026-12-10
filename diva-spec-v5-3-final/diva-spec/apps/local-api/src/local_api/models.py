@@ -95,6 +95,30 @@ class GatewayLargeDocuments(BaseModel):
     documents: list[GatewayLargeDocument] = Field(default_factory=list)
 
 
+class GatewayLicense(BaseModel):
+    """The store's licence snapshot (DEC-124).
+
+    ``available`` is false when ``diva_guard`` is not installed; every other
+    field is then empty. The cloud only warns while the licence is still usable
+    (active, trial or grace), so it reads ``state`` and ``days_left``.
+    """
+
+    available: bool = True
+    checked_at: str
+    state: str = ""
+    reason: str = ""
+    read_only: bool = False
+    in_grace: bool = False
+    days_left: int | None = None
+    subscription_ends_on: str | None = None
+    trial_ends_on: str | None = None
+    lifetime: bool = False
+    customer: str = ""
+    edition: str = ""
+    license_id: str = ""
+    grace_days: int = 0
+
+
 class ItemResponse(BaseModel):
     item_code: str
     item_name: str

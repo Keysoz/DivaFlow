@@ -18,6 +18,7 @@ from cloud_api.schemas import (
     GatewayChangesPage,
     GatewayHealthResponse,
     GatewayLargeDocumentsPage,
+    GatewayLicense,
     GatewayLowStockPage,
 )
 
@@ -82,6 +83,11 @@ class GatewayClient:
         """Ask the store which sellable warehouses are below threshold (ENH-I-02)."""
         payload = self._get("/gateway/low-stock")
         return GatewayLowStockPage.model_validate(payload)
+
+    def license(self) -> GatewayLicense:
+        """Read the store's licence snapshot (DEC-124)."""
+        payload = self._get("/gateway/license")
+        return GatewayLicense.model_validate(payload)
 
     def large_documents(
         self,

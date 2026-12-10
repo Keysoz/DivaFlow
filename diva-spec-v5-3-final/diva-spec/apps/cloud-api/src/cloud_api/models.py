@@ -190,6 +190,27 @@ class AlertCursor(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class LicenseAlertState(Base):
+    """Last licence snapshot and warning time (DEC-124), a singleton.
+
+    The row is state, not a log: it lets the cloud warn inside the 30-day window
+    at most once a week, and reset the clock when the expiry date changes
+    because the owner renewed.
+    """
+
+    __tablename__ = "license_alert_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    available: Mapped[bool] = mapped_column(Boolean, default=True)
+    state: Mapped[str] = mapped_column(String(32), default="")
+    days_left: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    expires_on: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    customer: Mapped[str] = mapped_column(String(140), default="")
+    edition: Mapped[str] = mapped_column(String(32), default="")
+    last_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class TelegramUser(Base):
     """A Telegram account linked to one cloud user (TASK-PUB-03).
 

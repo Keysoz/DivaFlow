@@ -30,5 +30,9 @@
   "alert.large_document_line": "• {doctype} {name} — {party}: {total} {currency} ({date})",
   "alert.large_document_more": "and {count} more in the documents page.",
   "document.sales_invoice": "Sales Invoice",
-  "document.purchase_receipt": "Purchase Receipt"
+  "document.purchase_receipt": "Purchase Receipt",
+  "alert.license_trial": "⚠️ The trial ends in {days} days.\nEnd date: {date}",
+  "alert.license_grace": "⏳ The licence has lapsed; the grace window ends in {days} days.\nEnd date: {date}",
+  "alert.license_customer": "\nCustomer: {customer} — Edition: {edition}",
+  "alert.license_expiry": "⚠️ The licence expires in {days} days.\nExpiry date: {date}"
 }

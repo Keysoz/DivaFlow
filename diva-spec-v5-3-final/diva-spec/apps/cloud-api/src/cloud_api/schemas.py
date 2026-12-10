@@ -151,6 +151,44 @@ class GatewayLargeDocumentsPage(BaseModel):
     documents: list[GatewayLargeDocument] = Field(default_factory=list)
 
 
+class GatewayLicense(BaseModel):
+    """The store's licence snapshot (mirrors local_api.models)."""
+
+    available: bool = True
+    checked_at: str
+    state: str = ""
+    reason: str = ""
+    read_only: bool = False
+    in_grace: bool = False
+    days_left: int | None = None
+    subscription_ends_on: str | None = None
+    trial_ends_on: str | None = None
+    lifetime: bool = False
+    customer: str = ""
+    edition: str = ""
+    license_id: str = ""
+    grace_days: int = 0
+
+
+class LicenseAlertOut(BaseModel):
+    available: bool
+    state: str
+    days_left: int | None
+    expires_on: str | None
+    customer: str
+    edition: str
+    last_alerted_at: datetime | None
+    updated_at: datetime | None
+
+
+class LicenseCheckOut(BaseModel):
+    checked_at: datetime
+    available: bool = True
+    state: str = ""
+    days_left: int | None = None
+    alerted: int = 0
+
+
 class DocumentAlertOut(BaseModel):
     doctype: str
     name: str

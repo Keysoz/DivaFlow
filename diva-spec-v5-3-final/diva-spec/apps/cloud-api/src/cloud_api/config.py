@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     stock_alert_interval_minutes: int = 15
     large_document_alerts_enabled: bool = False
     large_document_alert_interval_minutes: int = 5
+    license_alerts_enabled: bool = False
+    license_alert_interval_hours: int = 24
     telegram_bot_token: SecretStr = SecretStr("")
     telegram_webhook_secret: SecretStr = SecretStr("")
     telegram_webhook_url: str = ""
@@ -81,6 +83,10 @@ class Settings(BaseSettings):
             raise RuntimeError(
                 "STORE_GATEWAY_URL must be set when LARGE_DOCUMENT_ALERTS_ENABLED is true"
             )
+        if self.license_alert_interval_hours < 1:
+            raise RuntimeError("LICENSE_ALERT_INTERVAL_HOURS must be positive")
+        if self.license_alerts_enabled and not self.store_gateway_url:
+            raise RuntimeError("STORE_GATEWAY_URL must be set when LICENSE_ALERTS_ENABLED is true")
         if self.telegram_timeout_seconds <= 0:
             raise RuntimeError("TELEGRAM_TIMEOUT_SECONDS must be positive")
         if self.telegram_polling_enabled:

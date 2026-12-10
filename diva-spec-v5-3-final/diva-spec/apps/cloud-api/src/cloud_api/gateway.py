@@ -16,6 +16,7 @@ from fastapi import Depends
 from cloud_api.config import Settings, get_settings
 from cloud_api.schemas import (
     GatewayChangesPage,
+    GatewayDailySummary,
     GatewayHealthResponse,
     GatewayLargeDocumentsPage,
     GatewayLicense,
@@ -83,6 +84,11 @@ class GatewayClient:
         """Ask the store which sellable warehouses are below threshold (ENH-I-02)."""
         payload = self._get("/gateway/low-stock")
         return GatewayLowStockPage.model_validate(payload)
+
+    def daily_summary(self) -> GatewayDailySummary:
+        """Read one trading day's numbers from the store (DEC-126)."""
+        payload = self._get("/gateway/daily-summary")
+        return GatewayDailySummary.model_validate(payload)
 
     def license(self) -> GatewayLicense:
         """Read the store's licence snapshot (DEC-124)."""

@@ -354,6 +354,59 @@ upgrades and downgrades cleanly. Live on the dev ERPNext the adapter returned
 `active`, `days_left: 726`, customer `احمج`, edition `pro` — far outside the
 30-day window, so no alert, which is the correct answer.
 
+## The 21:00 daily summary (DEC-126)
+
+The owner chose four numbers for the end-of-day message: **today's sales
+total, the invoice count, the cash collected, and how many items are low or
+out**. It arrives at **21:00 Africa/Cairo**. The store computes, the cloud
+schedules and speaks:
+
+- `rules_engine.daily_summary` owns the money and the calendar. It sums the
+  **Cairo** trading day in `Decimal` (`business_date`), never the UTC day, so a
+  23:30 sale belongs to that day. `sales_total` is net of credit notes; returns
+  are counted separately and subtracted. `cash_collected` is customer money
+  received minus customer refunds — supplier payments and internal transfers
+  are not counter cash.
+- `local-api` serves `GET /gateway/daily-summary` behind the service token:
+  submitted Sales Invoices and customer Payment Entries for the Cairo date,
+  company-currency `base_*` amounts, the company currency read from ERPNext,
+  and the low/out counts from the **same** low-stock report the alert uses (so
+  the two can never disagree). An amount that is not a number and an unknown
+  payment type are refused, not treated as zero.
+- `summary_due` sends **once per trading date at 21:00 Cairo**. A restart after
+  21:00 does not repeat a summary that already left, and a restart before 21:00
+  does not send yesterday's numbers. Before 21:00 the store is not polled.
+- `daily_summary_state` (Alembic `0007_daily_summary`) records the last numbers
+  and the last successful send. `business_date` is only advanced when the
+  message actually left, so a failed send is retried on the next tick.
+- Arabic-first and English text, with a returns line only when there were
+  returns. Amounts use two decimals and a thousands separator, not floats.
+
+**Settings:**
+
+```
+DAILY_SUMMARY_ENABLED=false          # cloud; requires STORE_GATEWAY_URL
+DAILY_SUMMARY_HOUR=21                # Cairo hour
+DAILY_SUMMARY_INTERVAL_MINUTES=5     # how often the due check runs
+```
+
+**Endpoints:** `GET /admin/daily-summary` returns the last summary that left;
+`POST /admin/daily-summary/check` runs the due check now. Both are admin-only;
+sends are audited as `telegram.alert_sent` / `telegram.alert_failed`.
+
+**Evidence:** rule tests cover the Cairo date across midnight, a naive moment,
+net-of-returns maths, customer refunds, an empty day, a boolean string return,
+a non-numeric amount, an unknown payment type, the 21:00 boundary, once per
+date and an impossible hour. The local endpoint is tested for the service
+token, the four numbers, the currency, the low/out counts and decimal strings.
+The cloud side is tested for no store call before 21:00, one send per date, the
+next day, a failed-send retry, no Telegram, a gateway failure, the admin roles,
+the audit entry, the HTTP client and Arabic/English text. Alembic
+`0007_daily_summary` upgrades and downgrades cleanly. Live on the dev ERPNext,
+2026-12-10 returned zero invoices, `EGP`, and zero totals; the 2026-12-05 query
+returned `ACC-SINV-2026-00001` at `550.0`, which is the correct invoice for that
+date.
+
 ## Run locally
 
 ```

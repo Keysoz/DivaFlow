@@ -170,6 +170,50 @@ class GatewayLicense(BaseModel):
     grace_days: int = 0
 
 
+class GatewayDailySummary(BaseModel):
+    """The store's one-day numbers (mirrors local_api.models)."""
+
+    checked_at: str
+    business_date: str
+    currency: str
+    sales_total: str
+    invoice_count: int
+    return_count: int
+    return_total: str
+    cash_collected: str
+    low_stock_count: int
+    out_of_stock_count: int
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    skipped_uom_items: int = 0
+
+
+class DailySummaryOut(BaseModel):
+    business_date: str | None
+    currency: str
+    sales_total: str
+    invoice_count: int
+    return_count: int
+    cash_collected: str
+    low_stock_count: int
+    out_of_stock_count: int
+    sent_at: datetime | None
+    updated_at: datetime | None
+
+
+class DailySummaryCheckOut(BaseModel):
+    checked_at: datetime
+    business_date: str
+    due: bool
+    sent: int = 0
+    currency: str = ""
+    sales_total: str = "0"
+    invoice_count: int = 0
+    cash_collected: str = "0"
+    low_stock_count: int = 0
+    out_of_stock_count: int = 0
+
+
 class LicenseAlertOut(BaseModel):
     available: bool
     state: str

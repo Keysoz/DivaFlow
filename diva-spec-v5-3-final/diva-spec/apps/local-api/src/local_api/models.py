@@ -71,6 +71,28 @@ class GatewayLowStock(BaseModel):
     items: list[GatewayStockItem] = Field(default_factory=list)
 
 
+class GatewayDailySummary(BaseModel):
+    """One trading day's numbers for the 21:00 owner message (DEC-126).
+
+    Money is a decimal string in company currency; ``low_stock_count`` and
+    ``out_of_stock_count`` count item×warehouse entries, not unique items.
+    """
+
+    checked_at: str
+    business_date: str
+    currency: str
+    sales_total: str
+    invoice_count: int
+    return_count: int
+    return_total: str
+    cash_collected: str
+    low_stock_count: int
+    out_of_stock_count: int
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    skipped_uom_items: int = 0
+
+
 class GatewayLargeDocument(BaseModel):
     """One submitted document above its threshold (DEC-123)."""
 

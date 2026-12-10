@@ -16,7 +16,7 @@ from cloud_api.i18n import DEFAULT_LANGUAGE, t
 from cloud_api.models import TelegramUser, User
 from cloud_api.telegram_client import TelegramClient, TelegramError
 
-ALERT_KINDS = frozenset({"link_closed", "link_opened", "test", "stock_low"})
+ALERT_KINDS = frozenset({"link_closed", "link_opened", "test", "stock_low", "large_document"})
 
 
 def owner_chat_id(db: Session) -> str | None:

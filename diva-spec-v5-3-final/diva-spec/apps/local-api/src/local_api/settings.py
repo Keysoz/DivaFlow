@@ -2,7 +2,14 @@
 
 import os
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import lru_cache
+
+from rules_engine.large_documents import (
+    DEFAULT_LARGE_PURCHASE_THRESHOLD,
+    DEFAULT_LARGE_SALE_THRESHOLD,
+    parse_threshold,
+)
 
 
 @dataclass(frozen=True)
@@ -14,6 +21,10 @@ class Settings:
     password: str | None
     api_token: str | None
     low_stock_warehouses: tuple[str, ...] = ("Main Inventory", "Shop")
+    # DEC-123: a submitted Sales Invoice above this alerts the owner; blank/zero
+    # disables it. Purchase Receipt stays off until the owner asks for it.
+    large_sale_threshold: Decimal | None = DEFAULT_LARGE_SALE_THRESHOLD
+    large_purchase_threshold: Decimal | None = DEFAULT_LARGE_PURCHASE_THRESHOLD
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -26,6 +37,12 @@ class Settings:
             api_token=os.environ.get("LOCAL_API_TOKEN"),
             low_stock_warehouses=_warehouse_list(
                 os.environ.get("LOW_STOCK_WAREHOUSES", "Main Inventory,Shop")
+            ),
+            large_sale_threshold=parse_threshold(
+                os.environ.get("LARGE_SALE_THRESHOLD", str(DEFAULT_LARGE_SALE_THRESHOLD))
+            ),
+            large_purchase_threshold=parse_threshold(
+                os.environ.get("LARGE_PURCHASE_THRESHOLD", "")
             ),
         )
 

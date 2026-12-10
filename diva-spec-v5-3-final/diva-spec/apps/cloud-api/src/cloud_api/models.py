@@ -153,6 +153,43 @@ class StockAlert(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DocumentAlert(Base):
+    """One large document already reported to the owner (DEC-123).
+
+    The row is a dedupe key, not a log of every submitted invoice: only
+    documents above the store's threshold are stored, and ``(doctype, name)`` is
+    unique so a re-poll can never alert twice. ``alerted_at`` records when the
+    message actually left.
+    """
+
+    __tablename__ = "document_alerts"
+    __table_args__ = (UniqueConstraint("doctype", "name", name="uq_document_alert_doc"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    doctype: Mapped[str] = mapped_column(String(64), index=True)
+    name: Mapped[str] = mapped_column(String(140), index=True)
+    party: Mapped[str] = mapped_column(String(140), default="")
+    party_name: Mapped[str] = mapped_column(String(140), default="")
+    total: Mapped[str] = mapped_column(String(32), default="0")
+    currency: Mapped[str] = mapped_column(String(8), default="EGP")
+    posting_date: Mapped[str] = mapped_column(String(16), default="")
+    posting_time: Mapped[str] = mapped_column(String(16), default="")
+    modified: Mapped[str] = mapped_column(String(64), default="")
+    alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AlertCursor(Base):
+    """Named feed cursor, e.g. the last large-document ``modified`` stamp (DEC-123)."""
+
+    __tablename__ = "alert_cursors"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    cursor: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class TelegramUser(Base):
     """A Telegram account linked to one cloud user (TASK-PUB-03).
 

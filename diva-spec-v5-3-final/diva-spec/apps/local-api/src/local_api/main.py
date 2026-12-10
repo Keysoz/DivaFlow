@@ -21,6 +21,8 @@ from local_api.models import (
     GatewayChanges,
     GatewayHealth,
     GatewayItem,
+    GatewayLargeDocument,
+    GatewayLargeDocuments,
     GatewayLowStock,
     GatewayStockItem,
     GatewayWarehouseQty,
@@ -168,6 +170,68 @@ def gateway_low_stock(
                 ],
             )
             for item in report
+        ],
+    )
+
+
+@app.get("/gateway/large-documents", dependencies=[Depends(require_token)])
+def gateway_large_documents(
+    doctype: str | None = None,
+    since: str | None = None,
+    limit: int = 200,
+    client: ErpNextClient = Depends(get_client),
+) -> GatewayLargeDocuments:
+    """Report submitted documents above their configured threshold (DEC-123).
+
+    Only ``Sales Invoice`` is on by default (``LARGE_SALE_THRESHOLD``, 50,000);
+    ``Purchase Receipt`` is wired but off until ``LARGE_PURCHASE_THRESHOLD`` is
+    set. The comparison is against ``base_grand_total`` in company currency.
+    ``doctype`` narrows the feed so the caller can keep one cursor per document
+    type; without ``since`` the newest rows are returned so it can seed without
+    alerting on history.
+    """
+    settings = get_settings()
+    rules = [
+        ("Sales Invoice", settings.large_sale_threshold),
+        ("Purchase Receipt", settings.large_purchase_threshold),
+    ]
+    thresholds = {name: str(limit_) for name, limit_ in rules if limit_ is not None}
+    if doctype is not None:
+        rules = [rule for rule in rules if rule[0] == doctype]
+    limit = max(1, min(limit, 500))
+    documents: list[dict[str, object]] = []
+    for name, threshold in rules:
+        if threshold is None:
+            continue
+        documents.extend(
+            client.get_large_documents(
+                name,
+                since=since,
+                threshold=threshold,
+                limit=limit,
+                newest_first=since is None,
+            )
+        )
+    documents.sort(key=lambda doc: (str(doc["modified"]), str(doc["doctype"]), str(doc["name"])))
+    cursor = max((str(doc["modified"]) for doc in documents), default=None)
+    return GatewayLargeDocuments(
+        checked_at=datetime.now(UTC).isoformat(),
+        since=since,
+        cursor=cursor,
+        thresholds=thresholds,
+        documents=[
+            GatewayLargeDocument(
+                doctype=str(doc["doctype"]),
+                name=str(doc["name"]),
+                party=str(doc.get("party") or ""),
+                party_name=str(doc.get("party_name") or ""),
+                total=str(doc["total"]),
+                currency=str(doc.get("currency") or "EGP"),
+                posting_date=str(doc.get("posting_date") or ""),
+                posting_time=str(doc.get("posting_time") or ""),
+                modified=str(doc.get("modified") or ""),
+            )
+            for doc in documents
         ],
     )
 

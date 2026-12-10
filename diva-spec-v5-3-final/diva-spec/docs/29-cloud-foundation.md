@@ -265,6 +265,49 @@ returned `Stores - DSC` with `RD-123` at 100 Dozens (stock UOM Dozen) and no
 alert, which is the correct answer for a 10-Dozen threshold, and answered 401
 without the service token.
 
+## Large-document alerts (DEC-123)
+
+The owner asked to hear when a single customer receipt crosses 50,000. That is
+**one rule, one document type**:
+
+- The watched document is the **Sales Invoice**, and the amount is
+  `base_grand_total` (company currency, so it does not move with exchange
+  rates). Purchase Receipt uses the same path but is **off by default**.
+- "Exceeds" is **strict**: exactly 50,000.00 does not alert. The predicate is
+  `rules_engine.large_documents.exceeds`, and the threshold parser refuses a
+  negative or unparsable amount instead of silently defaulting.
+- `local-api` serves `GET /gateway/large-documents` behind the service token and
+  returns a `modified` cursor. `doctype` narrows the feed so each document type
+  keeps its own cursor. Without `since` it returns the newest rows
+  (newest-first) so the cloud can seed.
+- The cloud only speaks. On its **first poll it seeds the cursor silently**, so
+  switching the feature on never dumps history into Telegram. Later polls ask
+  for rows newer than that feed's cursor, drop anything already in
+  `document_alerts` (unique on `(doctype, name)`), and advance the cursor only
+  after a message actually left. A failed send is retried on the next run; no Telegram token
+  means nothing is marked as reported.
+
+**Settings:**
+
+```
+LARGE_SALE_THRESHOLD=50000              # local-api; blank or 0 disables
+LARGE_PURCHASE_THRESHOLD=               # local-api; blank = off
+LARGE_DOCUMENT_ALERTS_ENABLED=false     # cloud; requires STORE_GATEWAY_URL
+LARGE_DOCUMENT_ALERT_INTERVAL_MINUTES=5 # cloud poll interval
+```
+
+**Endpoints:** `GET /admin/documents` lists what has been reported (newest
+first) and `POST /admin/documents/check` polls now. Both are admin-only and
+audited through the normal Telegram alert log.
+
+**Evidence:** `rules_engine` tests cover the strict boundary, blank/zero
+disabling, a negative and an unparsable threshold; the local endpoint is tested
+for the service token, the default sales-only rule, the purchase switch, the
+cursor and the newest-first seeding; the cloud side for silent seeding, a new
+document, dedupe, a failed send, no Telegram, cursor advance, the admin roles,
+the HTTP client and Arabic/English text. Alembic `0005_document_alerts` upgrades
+and downgrades cleanly.
+
 ## Run locally
 
 ```

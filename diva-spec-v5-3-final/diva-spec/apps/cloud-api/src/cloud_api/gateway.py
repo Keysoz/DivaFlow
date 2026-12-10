@@ -17,6 +17,7 @@ from cloud_api.config import Settings, get_settings
 from cloud_api.schemas import (
     GatewayChangesPage,
     GatewayHealthResponse,
+    GatewayLargeDocumentsPage,
     GatewayLowStockPage,
 )
 
@@ -81,6 +82,27 @@ class GatewayClient:
         """Ask the store which sellable warehouses are below threshold (ENH-I-02)."""
         payload = self._get("/gateway/low-stock")
         return GatewayLowStockPage.model_validate(payload)
+
+    def large_documents(
+        self,
+        *,
+        doctype: str | None = None,
+        since: str | None = None,
+        limit: int = 200,
+    ) -> GatewayLargeDocumentsPage:
+        """Fetch submitted documents above the store's threshold (DEC-123).
+
+        ``doctype`` narrows the feed so each document type keeps its own cursor.
+        ``since`` is that cursor; without it the store returns the newest rows so
+        the caller can seed without alerting on history.
+        """
+        params: dict[str, str | int] = {"limit": max(1, min(limit, 500))}
+        if doctype:
+            params["doctype"] = doctype
+        if since:
+            params["since"] = since
+        payload = self._get("/gateway/large-documents", params=params)
+        return GatewayLargeDocumentsPage.model_validate(payload)
 
     def _get(self, path: str, params: dict[str, str | int] | None = None) -> object:
         try:

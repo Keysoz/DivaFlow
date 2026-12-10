@@ -71,6 +71,30 @@ class GatewayLowStock(BaseModel):
     items: list[GatewayStockItem] = Field(default_factory=list)
 
 
+class GatewayLargeDocument(BaseModel):
+    """One submitted document above its threshold (DEC-123)."""
+
+    doctype: str
+    name: str
+    party: str = ""
+    party_name: str = ""
+    total: str
+    currency: str = "EGP"
+    posting_date: str = ""
+    posting_time: str = ""
+    modified: str = ""
+
+
+class GatewayLargeDocuments(BaseModel):
+    """The large-document feed; ``cursor`` is the newest ``modified`` seen."""
+
+    checked_at: str
+    since: str | None = None
+    cursor: str | None = None
+    thresholds: dict[str, str] = Field(default_factory=dict)
+    documents: list[GatewayLargeDocument] = Field(default_factory=list)
+
+
 class ItemResponse(BaseModel):
     item_code: str
     item_name: str

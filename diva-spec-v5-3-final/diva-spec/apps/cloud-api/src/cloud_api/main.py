@@ -14,8 +14,9 @@ from cloud_api.alerts import alert_owner, notify_link_change, owner_language
 from cloud_api.catalog import sync_tick
 from cloud_api.config import get_settings
 from cloud_api.db import Base, SessionLocal, engine
+from cloud_api.documents import check_documents
 from cloud_api.gateway import GatewayClient
-from cloud_api.routers import auth, catalog, health, stock, telegram
+from cloud_api.routers import auth, catalog, documents, health, stock, telegram
 from cloud_api.stock import check_stock
 from cloud_api.telegram_client import TelegramClient, TelegramError, build_telegram_client
 from cloud_api.telegram_polling import build_poll_tick, run_telegram_polling
@@ -72,6 +73,22 @@ def _stock_tick() -> None:
             client.close()
 
 
+def _documents_tick() -> None:
+    """Poll the store for documents above threshold and alert the owner (DEC-123)."""
+    client = _telegram_client_or_none()
+    try:
+        with SessionLocal() as db, _gateway_factory() as gateway:
+            send = (
+                (lambda text: alert_owner(db, client, "large_document", text=text))
+                if client is not None
+                else None
+            )
+            check_documents(db, gateway, language=owner_language(db), send=send)
+    finally:
+        if client is not None:
+            client.close()
+
+
 def _gateway_factory() -> GatewayClient:
     """A gateway client per poll iteration (only built when the URL is set)."""
     return GatewayClient(
@@ -113,6 +130,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     stop: asyncio.Event | None = None
     task: asyncio.Task[None] | None = None
     stock_task: asyncio.Task[None] | None = None
+    document_task: asyncio.Task[None] | None = None
     poller: asyncio.Task[None] | None = None
     if settings.link_watchdog_enabled and settings.store_gateway_url:
         stop = asyncio.Event()
@@ -133,9 +151,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 name="low stock",
             )
         )
+    if settings.large_document_alerts_enabled and settings.store_gateway_url:
+        document_task = asyncio.create_task(
+            run_periodic_loop(
+                interval=settings.large_document_alert_interval_minutes * 60,
+                tick=_documents_tick,
+                stop=asyncio.Event(),
+                name="large documents",
+            )
+        )
     if settings.telegram_polling_enabled:
         poller = asyncio.create_task(_run_poller())
     yield
+    if document_task is not None:
+        document_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await document_task
     if stock_task is not None:
         stock_task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -185,5 +216,6 @@ app.include_router(auth.router)
 app.include_router(auth.admin_router)
 app.include_router(catalog.router)
 app.include_router(stock.router)
+app.include_router(documents.router)
 app.include_router(telegram.router)
 app.include_router(telegram.admin_router)

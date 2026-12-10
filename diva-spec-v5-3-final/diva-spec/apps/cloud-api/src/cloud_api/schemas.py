@@ -129,6 +129,48 @@ class GatewayLowStockPage(BaseModel):
     items: list[GatewayStockItem] = Field(default_factory=list)
 
 
+class GatewayLargeDocument(BaseModel):
+    """One submitted document above its threshold (mirrors local_api.models)."""
+
+    doctype: str
+    name: str
+    party: str = ""
+    party_name: str = ""
+    total: str
+    currency: str = "EGP"
+    posting_date: str = ""
+    posting_time: str = ""
+    modified: str = ""
+
+
+class GatewayLargeDocumentsPage(BaseModel):
+    checked_at: str
+    since: str | None = None
+    cursor: str | None = None
+    thresholds: dict[str, str] = Field(default_factory=dict)
+    documents: list[GatewayLargeDocument] = Field(default_factory=list)
+
+
+class DocumentAlertOut(BaseModel):
+    doctype: str
+    name: str
+    party: str
+    party_name: str
+    total: str
+    currency: str
+    posting_date: str
+    posting_time: str
+    modified: str
+    alerted_at: datetime | None
+
+
+class LargeDocumentCheckOut(BaseModel):
+    checked_at: datetime
+    scanned: int = 0
+    alerted: int = 0
+    seeded: bool = False
+
+
 class StockAlertOut(BaseModel):
     item_code: str
     item_name: str

@@ -13,6 +13,14 @@ from rules_engine.discount import (
     effective_discount_percent,
     validate_discount,
 )
+from rules_engine.large_documents import (
+    DEFAULT_LARGE_PURCHASE_THRESHOLD,
+    DEFAULT_LARGE_SALE_THRESHOLD,
+    ThresholdError,
+    exceeds,
+    normalise,
+    parse_threshold,
+)
 from rules_engine.licensing import (
     EDITION_LIMITS,
     EDITIONS,
@@ -72,6 +80,8 @@ __all__ = [
     "CLOSE_AFTER_SUCCESSES",
     "COMMANDS",
     "COMMAND_ROLES",
+    "DEFAULT_LARGE_PURCHASE_THRESHOLD",
+    "DEFAULT_LARGE_SALE_THRESHOLD",
     "DEFAULT_THRESHOLD_DOZENS",
     "EDITION_LIMITS",
     "EDITIONS",
@@ -84,6 +94,7 @@ __all__ = [
     "StockRow",
     "StockUomError",
     "TRIAL_DAYS",
+    "ThresholdError",
     "UomError",
     "build_low_stock_report",
     "can_run",
@@ -94,7 +105,10 @@ __all__ = [
     "edition_limits",
     "encode_key",
     "evaluate_license",
+    "exceeds",
     "parse_date",
+    "parse_threshold",
+    "normalise",
     "validate_payload",
     "format_ean13",
     "generate_ean13",

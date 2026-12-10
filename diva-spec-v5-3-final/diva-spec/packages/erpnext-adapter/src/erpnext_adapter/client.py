@@ -111,6 +111,71 @@ class ErpNextClient:
             return None
         return Decimal(str(rows[0]["price_list_rate"]))
 
+    def get_large_documents(
+        self,
+        doctype: str,
+        *,
+        since: str | None,
+        threshold: Decimal,
+        limit: int = 200,
+        newest_first: bool = False,
+    ) -> list[dict[str, object]]:
+        """Return submitted documents whose company-currency total crosses a limit.
+
+        Only the two doctypes the alert rule knows are accepted; the party field
+        differs between them, so it is resolved here rather than guessed by the
+        caller. ``base_grand_total`` is in company currency, which is what the
+        threshold means.
+        """
+        party_fields = {
+            "Sales Invoice": ("customer", "customer_name"),
+            "Purchase Receipt": ("supplier", "supplier_name"),
+        }
+        if doctype not in party_fields:
+            raise ValueError(f"unsupported large-document doctype: {doctype}")
+        party, party_name = party_fields[doctype]
+        filters: list[list[object]] = [
+            ["docstatus", "=", 1],
+            ["base_grand_total", ">", str(threshold)],
+        ]
+        if since:
+            filters.append(["modified", ">", since])
+        payload = self._get(
+            f"/api/resource/{doctype}",
+            {
+                "filters": json.dumps(filters),
+                "fields": json.dumps(
+                    [
+                        "name",
+                        "base_grand_total",
+                        "currency",
+                        "posting_date",
+                        "posting_time",
+                        "modified",
+                        party,
+                        party_name,
+                    ]
+                ),
+                "limit_page_length": str(limit),
+                "order_by": f"modified {'desc' if newest_first else 'asc'}",
+            },
+        )
+        rows = cast(list[dict[str, object]], (payload or {}).get("data") or [])
+        return [
+            {
+                "doctype": doctype,
+                "name": str(row["name"]),
+                "total": str(row["base_grand_total"]),
+                "currency": str(row.get("currency") or "EGP"),
+                "posting_date": str(row.get("posting_date") or ""),
+                "posting_time": str(row.get("posting_time") or ""),
+                "modified": str(row.get("modified") or ""),
+                "party": str(row.get(party) or ""),
+                "party_name": str(row.get(party_name) or row.get(party) or ""),
+            }
+            for row in rows
+        ]
+
     def get_warehouses(self) -> list[dict[str, object]]:
         """List enabled, non-group warehouses (a group holds no stock)."""
         payload = self._get(

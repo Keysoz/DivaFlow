@@ -1,0 +1,759 @@
+<style>
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@page {
+    size: A4;
+    margin: 11mm 12mm 13mm;
+}
+
+:root {
+    --primary: #0f4c5c;
+    --primary-light: #eaf2f4;
+    --text: #263238;
+    --muted: #64748b;
+    --border: #dce4e8;
+    --surface: #f6f8f9;
+    --success: #247a52;
+    --danger: #b54747;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: "Diva Cairo", "Noto Naskh Arabic", "Cairo",
+                 "Segoe UI", Tahoma, sans-serif;
+    color: var(--text);
+    font-size: 9pt;
+    line-height: 1.5;
+    direction: rtl;
+    background: white;
+}
+
+.en {
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: block;
+    text-align: inherit;
+    font-size: 7pt;
+    color: var(--muted);
+    font-weight: 400;
+    line-height: 1.35;
+}
+
+.en-inline {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-size: 7pt;
+    color: var(--muted);
+}
+
+/* HEADER */
+
+.header {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    border-bottom: 2.5px solid var(--primary);
+    padding-bottom: 4mm;
+    margin-bottom: 5mm;
+}
+
+.identity,
+.title {
+    display: table-cell;
+    vertical-align: middle;
+    width: 50%;
+}
+
+.identity h1 {
+    font-size: 21pt;
+    font-weight: 700;
+    color: var(--primary);
+    margin: 0;
+    line-height: 1.3;
+}
+
+.identity .subtitle {
+    font-size: 8pt;
+    color: var(--muted);
+    margin-top: 1mm;
+}
+
+.title {
+    text-align: left;
+}
+
+.title h2 {
+    font-size: 16pt;
+    color: var(--primary);
+    margin: 0;
+    font-weight: 700;
+}
+
+.title .meta {
+    font-size: 8pt;
+    color: var(--muted);
+    margin-top: 1.5mm;
+}
+
+/* INFORMATION CARDS */
+
+.parties {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 3mm 0;
+    margin: 0 -3mm 5mm;
+}
+
+.box {
+    display: table-cell;
+    width: 50%;
+    vertical-align: top;
+    border: 1px solid var(--border);
+    border-radius: 2mm;
+    padding: 3mm 3.5mm;
+    background: #fff;
+}
+
+.box h3 {
+    color: var(--primary);
+    font-size: 9pt;
+    margin: 0 0 2mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1px solid var(--border);
+}
+
+.box .detail {
+    margin: 1mm 0;
+    font-size: 8.5pt;
+}
+
+.box strong {
+    color: var(--text);
+}
+
+/* SUMMARY CARDS */
+
+.summary {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 2mm 0;
+    margin-bottom: 5mm;
+}
+
+.summary-card {
+    display: table-cell;
+    border: 1px solid var(--border);
+    border-radius: 2mm;
+    padding: 2.5mm 3mm;
+    vertical-align: middle;
+}
+
+.summary-card .label {
+    font-size: 7.5pt;
+    color: var(--muted);
+}
+
+.summary-card .value {
+    font-size: 13pt;
+    font-weight: 700;
+    margin-top: 1mm;
+    direction: ltr;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.summary-card.balance {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: white;
+}
+
+.summary-card.balance .label,
+.summary-card.balance .value {
+    color: white;
+}
+
+.section-title {
+    color: var(--primary);
+    font-size: 10pt;
+    font-weight: 700;
+    margin: 5mm 0 2mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1px solid var(--border);
+}
+
+/* TRANSACTION TABLE */
+
+table.lines {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    margin-top: 2mm;
+    font-size: 8pt;
+}
+
+table.lines th,
+table.lines td {
+    padding: 2.2mm 1.5mm;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+    text-align: right;
+}
+
+table.lines thead {
+    display: table-header-group;
+}
+
+table.lines thead th {
+    background: var(--primary);
+    color: white;
+    font-size: 8pt;
+    font-weight: 700;
+}
+
+table.lines thead th .en {
+    color: #dce9ed;
+}
+
+table.lines tr {
+    page-break-inside: avoid;
+}
+
+table.lines tbody tr:nth-child(even) {
+    background: var(--surface);
+}
+
+table.lines td.num {
+    direction: ltr;
+    text-align: left !important;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+table.lines td.document {
+    direction: ltr;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+table.lines td.type {
+    font-weight: 700;
+    color: var(--primary);
+}
+
+table.lines td.credit {
+    color: var(--danger);
+}
+
+table.lines td.debit {
+    color: var(--success);
+}
+
+.status {
+    display: inline-block;
+    font-size: 7.5pt;
+    font-weight: 600;
+}
+
+/* TOTALS */
+
+.totals {
+    width: 80mm;
+    margin-right: auto;
+    margin-top: 4mm;
+}
+
+.totals table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.totals td {
+    padding: 2mm;
+    border-bottom: 1px solid var(--border);
+}
+
+.totals td.value {
+    direction: ltr;
+    text-align: left;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.totals tr.grand td {
+    border-top: 2px solid var(--primary);
+    border-bottom: 2px solid var(--primary);
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 11pt;
+}
+
+/* NOTES / QR */
+
+.note {
+    margin-top: 5mm;
+    padding: 2.5mm 3mm;
+    background: var(--surface);
+    border-right: 2px solid var(--primary);
+    color: var(--muted);
+    font-size: 7.5pt;
+}
+
+.qr-card {
+    width: 30mm;
+    margin-top: 4mm;
+    text-align: center;
+    border: 1px solid var(--border);
+    border-radius: 2mm;
+    padding: 2mm;
+    page-break-inside: avoid;
+}
+
+.qr-card svg {
+    width: 24mm !important;
+    height: 24mm !important;
+}
+
+.qr-card .cap {
+    font-size: 7pt;
+    color: var(--muted);
+    margin-top: 1mm;
+}
+
+/* FOOTER */
+
+.footer {
+    margin-top: 7mm;
+    padding-top: 2.5mm;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 8pt;
+    color: var(--primary);
+}
+
+.footer .en {
+    text-align: center;
+}
+
+.center {
+    text-align: center !important;
+}
+
+/* PRINT */
+
+@media print {
+    body {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .header,
+    .summary-card,
+    .box,
+    .note,
+    table.lines thead {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    table.lines tr,
+    .box,
+    .summary-card,
+    .qr-card {
+        page-break-inside: avoid;
+    }
+}
+</style>
+
+<body>
+
+{% var rows = data || [];
+var meta = rows.length ? rows[0] : {};
+var company = meta.company;
+var currency = meta.company_currency || "EGP";
+var company_tax_id = meta.company_tax_id;
+var from_date = meta.from_date;
+var to_date = meta.to_date;
+var doc = {
+	name: meta.party,
+	supplier_name: meta.party_name,
+	default_currency: meta.company_currency,
+	mobile_no: meta.party_phone,
+	phone: meta.party_phone,
+	country: meta.party_country || ""
+};
+var status_map = {
+	"Paid": "مدفوعة",
+	"Unpaid": "غير مدفوعة",
+	"Overdue": "متأخرة",
+	"Return": "مرتجع",
+	"Credit Note Issued": "إشعار دائن",
+	"Draft": "مسودة"
+};
+var invoices = [];
+var payments = [];
+var transactions = [];
+rows.forEach(function (row) {
+	if (row.docstatus !== 1) return;
+	if (row.section === "invoice" || row.section === "note") {
+		invoices.push({
+			name: row.document,
+			posting_date: row.posting_date,
+			grand_total: row.total,
+			outstanding_amount: row.outstanding,
+			status: row.status
+		});
+		transactions.push({ date: row.posting_date, name: row.document, type: "invoice", amount: flt(row.total || 0), status: row.status, method: "" });
+	} else if (row.section === "payment") {
+		payments.push({ name: row.document, posting_date: row.posting_date, paid_amount: Math.abs(flt(row.total || 0)), mode_of_payment: row.method });
+		transactions.push({ date: row.posting_date, name: row.document, type: "payment", amount: Math.abs(flt(row.total || 0)), status: "", method: row.method });
+	}
+});
+transactions.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+var total_invoiced = invoices.reduce(function (sum, inv) { return sum + flt(inv.grand_total || 0); }, 0);
+var total_outstanding = invoices.reduce(function (sum, inv) { return sum + flt(inv.outstanding_amount || 0); }, 0);
+var total_paid = payments.reduce(function (sum, pay) { return sum + flt(pay.paid_amount || 0); }, 0);
+function esc(value) {
+	return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
+}
+function whatsapp_link() {
+	var digits = String(meta.party_phone || "").replace(/\D/g, "");
+	if (!digits) return "";
+	if (digits.charAt(0) === "0") digits = "20" + digits.slice(1);
+	return "https://wa.me/" + digits;
+}
+var wa_link = whatsapp_link();
+var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
+	return '<a href="' + esc(url) + '" dir="ltr">' + esc(url) + "</a>";
+};
+%}
+
+<div class="header">
+
+    <div class="identity">
+        <h1>{{ company || "DIVA STORE" }}</h1>
+
+        <div class="subtitle">
+            تجارة وتوزيع إكسسوارات الحريمي بالجملة
+        </div>
+
+        <div class="subtitle">
+            WHOLESALE & DISTRIBUTION
+        </div>
+    </div>
+
+    <div class="title">
+        <h2>
+            كشف حساب مورد
+            <span class="en">SUPPLIER STATEMENT</span>
+        </h2>
+
+        <div class="meta">
+            تاريخ الإصدار /
+            <span dir="ltr">
+                {{ frappe.datetime.str_to_user(frappe.datetime.now_date(), "dd-MM-yyyy") }}
+            </span>
+        </div>
+
+        <div class="meta">
+            الفترة / Period:
+            <span dir="ltr">
+                {{ from_date || "البداية" }}
+                —
+                {{ to_date || "حتى الآن" }}
+            </span>
+        </div>
+    </div>
+
+</div>
+
+<!-- PARTIES -->
+
+<div class="parties">
+
+    <div class="box">
+        <h3>
+            بيانات المورد
+            <span class="en">SUPPLIER INFORMATION</span>
+        </h3>
+
+        <div class="detail">
+            <strong>{{ doc.supplier_name || doc.name }}</strong>
+        </div>
+
+        <div class="detail">
+            <span dir="ltr">{{ doc.name }}</span>
+        </div>
+
+        {% if (doc.mobile_no || doc.phone) { %}
+        <div class="detail" dir="ltr">
+            {{ doc.mobile_no || doc.phone }}
+        </div>
+        {% } %}
+
+        {% if (doc.country) { %}
+        <div class="detail">
+            {{ doc.country }}
+        </div>
+        {% } %}
+    </div>
+
+    <div class="box">
+        <h3>
+            بيانات الشركة
+            <span class="en">COMPANY INFORMATION</span>
+        </h3>
+
+        <div class="detail">
+            <strong>{{ company || "" }}</strong>
+        </div>
+
+        {% if (company_tax_id) { %}
+        <div class="detail">
+            الرقم الضريبي / Tax ID:
+            <span dir="ltr">{{ company_tax_id }}</span>
+        </div>
+        {% } %}
+
+        <div class="detail">
+            العملة / Currency:
+            <strong>{{ currency }}</strong>
+        </div>
+    </div>
+
+</div>
+
+<!-- SUMMARY -->
+
+<div class="summary">
+
+    <div class="summary-card">
+        <div class="label">
+            إجمالي الفواتير
+            <span class="en">TOTAL INVOICED</span>
+        </div>
+
+        <div class="value">
+            {{ format_currency(total_invoiced, currency) }}
+        </div>
+    </div>
+
+    <div class="summary-card">
+        <div class="label">
+            إجمالي المدفوع
+            <span class="en">TOTAL PAYMENTS</span>
+        </div>
+
+        <div class="value">
+            {{ format_currency(total_paid, currency) }}
+        </div>
+    </div>
+
+    <div class="summary-card balance">
+        <div class="label">
+            الرصيد المستحق
+            <span class="en">OUTSTANDING BALANCE</span>
+        </div>
+
+        <div class="value">
+            {{ format_currency(total_outstanding, currency) }}
+        </div>
+    </div>
+
+</div>
+
+<!-- TRANSACTIONS -->
+
+<div class="section-title">
+    حركة الحساب
+    <span class="en">ACCOUNT TRANSACTIONS</span>
+</div>
+
+<table class="lines">
+
+    <thead>
+        <tr>
+            <th style="width: 21mm">
+                التاريخ
+                <span class="en">DATE</span>
+            </th>
+
+            <th>
+                المستند
+                <span class="en">DOCUMENT</span>
+            </th>
+
+            <th style="width: 27mm">
+                الفواتير
+                <span class="en">INVOICES</span>
+            </th>
+
+            <th style="width: 27mm">
+                المدفوعات
+                <span class="en">PAYMENTS</span>
+            </th>
+
+            <th style="width: 26mm">
+                الحالة
+                <span class="en">STATUS</span>
+            </th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+        {% for (var ri = 0; ri < transactions.length; ri++) { var row = transactions[ri]; %}
+
+        <tr>
+
+            <td class="num">
+                {{ frappe.datetime.str_to_user(row.date, "dd-MM-yyyy") }}
+            </td>
+
+            <td class="document">
+                {% if (row.type == "invoice") { %}
+                    <span class="type">فاتورة شراء</span>
+                    <span class="en-inline">{{ row.name }}</span>
+                {% } else { %}
+                    <span class="type">دفعة مالية</span>
+                    <span class="en-inline">{{ row.name }}</span>
+                {% } %}
+            </td>
+
+            {% if (row.type == "invoice") { %}
+
+                <td class="num credit">
+                    {{ format_currency(row.amount, currency) }}
+                </td>
+
+                <td class="num">—</td>
+
+                <td class="center">
+                    <span class="status">
+                        {{ (status_map[row.status] || row.status) }}
+                    </span>
+                </td>
+
+            {% } else { %}
+
+                <td class="num">—</td>
+
+                <td class="num debit">
+                    {{ format_currency(row.amount, currency) }}
+                </td>
+
+                <td class="center">
+                    {{ row.method || "—" }}
+                </td>
+
+            {% } %}
+
+        </tr>
+
+        {% } %}
+
+        {% if (!transactions.length) { %}
+        <tr>
+            <td colspan="5" class="center">
+                لا توجد معاملات خلال الفترة المحددة.
+                <span class="en">No transactions found.</span>
+            </td>
+        </tr>
+        {% } %}
+
+    </tbody>
+
+</table>
+
+<!-- TOTALS -->
+
+<div class="totals">
+
+    <table>
+
+        <tr>
+            <td>
+                إجمالي الفواتير
+                <span class="en">Total Invoiced</span>
+            </td>
+
+            <td class="value">
+                {{ format_currency(total_invoiced, currency) }}
+            </td>
+        </tr>
+
+        <tr>
+            <td>
+                إجمالي المدفوعات
+                <span class="en">Total Payments</span>
+            </td>
+
+            <td class="value">
+                {{ format_currency(total_paid, currency) }}
+            </td>
+        </tr>
+
+        <tr class="grand">
+            <td>
+                الرصيد المستحق
+                <span class="en">Outstanding Balance</span>
+            </td>
+
+            <td class="value">
+                {{ format_currency(total_outstanding, currency) }}
+            </td>
+        </tr>
+
+    </table>
+
+</div>
+
+<!-- NOTES -->
+
+<div class="note">
+    هذا الكشف مستخرج آلياً من نظام Diva ERP ويعرض الفواتير
+    والدفعات المرحلة الخاصة بالمورد.
+
+    <span class="en">
+        This statement is automatically generated from Diva ERP
+        and includes submitted supplier invoices and payments.
+    </span>
+</div>
+
+<!-- WHATSAPP QR -->
+
+
+
+{% if (wa_link) { %}
+<div class="qr-card">
+    {{ qr_svg(wa_link) }}
+
+    <div class="cap">
+        تواصل معنا
+        <span class="en">CONTACT US</span>
+    </div>
+</div>
+{% } %}
+
+<!-- FOOTER -->
+
+<div class="footer">
+    شكراً لثقتكم وتعاملكم معنا
+
+    <span class="en">
+        THANK YOU FOR YOUR BUSINESS
+    </span>
+</div>
+
+

@@ -17,9 +17,14 @@ CUSTOMER_FACING = [
     "diva_sales_invoice_a4.html",
     "diva_receipt_80mm.html",
     "diva_payment_receipt.html",
+]
+# DEC-91 (amended): the statement formats live in custom_reports as Report
+# print formats; their WhatsApp card keeps the owner's CONTACT US caption.
+STATEMENT_FORMATS = [
     "diva_customer_statement.html",
     "diva_supplier_statement.html",
 ]
+STATEMENT_DIR = ROOT / "apps" / "custom_reports" / "custom_reports" / "print_format"
 INTERNAL = [
     "diva_purchase_invoice_a4.html",
     "diva_purchase_receipt_a4.html",
@@ -33,6 +38,14 @@ def test_customer_prints_show_the_message_us_qr() -> None:
         assert "whatsapp_link()" in html, name
         assert "qr_svg(wa_link)" in html, name
         assert "راسلنا" in html and "Message us" in html, name
+
+
+def test_statement_prints_keep_the_whatsapp_card() -> None:
+    for name in STATEMENT_FORMATS:
+        html = (STATEMENT_DIR / name).read_text(encoding="utf-8")
+        assert "whatsapp_link()" in html, name
+        assert "qr_svg(wa_link)" in html, name
+        assert "CONTACT US" in html, name
 
 
 def test_internal_prints_do_not_carry_the_message_us_qr() -> None:

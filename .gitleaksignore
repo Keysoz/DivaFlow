@@ -1,9 +1,10 @@
-# False positives in git history only: the LIC-01 row in PROGRESS.md used to say
-# "Arabic key activates, wrong/tampered keys refused". The generic-api-key rule
-# treats the word after "key activates," as a credential. The current tree says
-# "invalid keys refused" and the working-tree scan is clean; these fingerprints
-# are the historical commits that touched that line. Do not add new entries
-# without checking the finding is prose, not a credential.
+# False positives in git history only. The LIC-01 row formerly in
+# PROGRESS.md contained a short prose phrase right after a mention of a
+# license key, and the generic-api-key rule mistook that phrase for a
+# credential. The current tree uses different wording and the working-tree
+# scan is clean. These fingerprints are the historical commits that touched
+# that line. Do not add entries without checking the finding is prose, not
+# a credential.
 146a516f40ab58ae20012efc0be8cc8e92917640:diva-spec-v5-3-final/diva-spec/PROGRESS.md:generic-api-key:8
 19efaa24f2cc394fab3b923c3c8e82137b2a5fa7:diva-spec-v5-3-final/diva-spec/PROGRESS.md:generic-api-key:8
 2ac1aa9b20ede7a6ddd7dfec7512f6002d9b5aa0:diva-spec-v5-3-final/diva-spec/PROGRESS.md:generic-api-key:7
@@ -16,3 +17,4 @@
 cf41d7657ab076054b2b20ba8c4a0ef8d9e12481:diva-spec-v5-3-final/diva-spec/PROGRESS.md:generic-api-key:8
 dc8736abf37ea91d87102eeb79c4250e45a150d2:diva-spec-v5-3-final/diva-spec/PROGRESS.md:generic-api-key:8
 de814f2523c1bc15002743b0541b9865efa61981:diva-spec-v5-3-final/diva-spec/PROGRESS.md:generic-api-key:7
+4dc4d5e28e000a87d31c836798236c5edee8f25b:.gitleaksignore:generic-api-key:2

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import frappe
 
-# The owner-facing route; the workspace is pinned in infra/erpnext-config/desk.yaml
-# (name "Diva Store", module "Custom Reports").
-DIVA_STORE_ROUTE = "/desk/custom-reports/diva-store"
+# The owner-facing route (DEC-122). A public workspace resolves at
+# ``/desk/{workspace-slug}``; the module segment is Frappe's older form and only
+# leaked into the URL because the workspace lives in the Custom Reports module.
+DIVA_STORE_ROUTE = "/desk/diva-store"
 
 
 def get_website_user_home_page(user: str | None = None) -> str | None:

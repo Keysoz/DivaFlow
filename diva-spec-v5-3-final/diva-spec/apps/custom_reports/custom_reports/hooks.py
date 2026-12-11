@@ -24,7 +24,7 @@ add_to_apps_screen = [
             "PSI3IiBoZWlnaHQ9IjMxIiByeD0iMiIgZmlsbD0iI2ZmZmZmZiIvPgo8L3N2Zz4K"
         ),
         "title": app_title,
-        "route": "/app/diva-store",
+        "route": "/desk/diva-store",
         "sequence_id": 2,
     }
 ]

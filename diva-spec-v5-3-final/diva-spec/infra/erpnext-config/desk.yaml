@@ -442,6 +442,12 @@ workspaces:
   - type: shortcut
     shortcut_name: Diva Guard
     col: 3
+  - type: shortcut
+    shortcut_name: Settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Product Info Settings
+    col: 3
   - type: spacer
     col: 12
   - type: header
@@ -546,8 +552,16 @@ workspaces:
     icon: shopping-bag
   - label: Diva Guard
     type: URL
-    url: /app/diva-guard
+    url: /desk/diva-guard
     icon: shield-check
+  - label: Settings
+    type: URL
+    url: /desk/diva-store-settings
+    icon: settings
+  - label: Product Info Settings
+    type: URL
+    url: /desk/diva-product-info-settings
+    icon: package-search
   charts:
   - chart_name: Diva Sales Trend
     label: Sales Trend
@@ -781,6 +795,12 @@ workspaces:
   - type: shortcut
     shortcut_name: Diva Guard
     col: 3
+  - type: shortcut
+    shortcut_name: Settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Product Info Settings
+    col: 3
   - type: spacer
     col: 12
   - type: card
@@ -828,12 +848,20 @@ workspaces:
     icon: package-search
   - label: Store Home
     type: URL
-    url: /app/diva-store
+    url: /desk/diva-store
     icon: store
   - label: Diva Guard
     type: URL
-    url: /app/diva-guard
+    url: /desk/diva-guard
     icon: shield-check
+  - label: Settings
+    type: URL
+    url: /desk/diva-reports-settings
+    icon: settings
+  - label: Product Info Settings
+    type: URL
+    url: /desk/diva-product-info-settings
+    icon: package-search
   charts:
   - chart_name: Diva Sales Trend
     label: Sales Trend
@@ -996,6 +1024,12 @@ workspaces:
     shortcut_name: Guard Settings
     col: 3
   - type: shortcut
+    shortcut_name: License Settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Telegram Settings
+    col: 3
+  - type: shortcut
     shortcut_name: Product Rules
     col: 3
   - type: shortcut
@@ -1029,9 +1063,17 @@ workspaces:
     col: 4
   shortcuts:
   - label: Guard Settings
-    type: DocType
-    link_to: Diva Guard Settings
+    type: URL
+    url: /desk/diva-guard-config
     icon: settings
+  - label: License Settings
+    type: URL
+    url: /desk/diva-license-settings
+    icon: badge-check
+  - label: Telegram Settings
+    type: URL
+    url: /desk/diva-telegram-settings
+    icon: send
   - label: Product Rules
     type: DocType
     link_to: Diva Product Rule
@@ -1054,11 +1096,11 @@ workspaces:
     icon: monitor
   - label: Store Home
     type: URL
-    url: /app/diva-store
+    url: /desk/diva-store
     icon: store
   - label: Diva Reports
     type: URL
-    url: /app/diva-reports
+    url: /desk/diva-reports
     icon: file-text
   charts:
   - chart_name: Diva Overrides by Status

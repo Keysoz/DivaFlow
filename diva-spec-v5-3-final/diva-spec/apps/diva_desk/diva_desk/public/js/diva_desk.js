@@ -16,6 +16,9 @@
  *                    Print + a Share dropdown on submitted invoices.
  * Shortcuts        : F1 help, F2 party, F3 item, F8 pay, F9 print,
  *                    Ctrl+S save, Ctrl+Enter submit.
+ * Workspace tiles  : every shortcut on the Diva workspaces (Diva Store, Diva
+ *                    Reports, Diva Guard) opens in a new tab (DEC-122), so the
+ *                    dashboard stays behind it.
  * Search           : the Desk search bar (Ctrl+K) is extended by the
  *                    `awesomebar_search` hook in diva_guard.
  */
@@ -1270,6 +1273,35 @@
 	// ignores the shortcut's icon. Put the configured icon on each tile.
 	// ------------------------------------------------------------------
 	const workspace_icon_cache = {};
+
+	// DEC-122: the dashboard tiles open in a new tab, so the staff member can
+	// keep the dashboard behind the document. Frappe's shortcut widget calls
+	// `frappe.set_route`, which honours the documented `frappe.open_in_new_tab`
+	// flag (the same path as Ctrl+click); setting it in a capture listener runs
+	// before the widget's own click handler. URL shortcuts already call
+	// `window.open`, so the flag is cleared on the next tick and never leaks
+	// into the following navigation.
+	const NEW_TAB_WORKSPACES = new Set(["Diva Store", "Diva Reports", "Diva Guard"]);
+
+	function on_diva_workspace() {
+		const route = (frappe.get_route && frappe.get_route()) || [];
+		return route[0] === "Workspaces" && NEW_TAB_WORKSPACES.has(route[1]);
+	}
+
+	document.addEventListener(
+		"click",
+		function (event) {
+			if (!on_diva_workspace()) return;
+			const target = event.target;
+			if (!target || typeof target.closest !== "function") return;
+			if (!target.closest(".shortcut-widget-box")) return;
+			frappe.open_in_new_tab = true;
+			setTimeout(function () {
+				frappe.open_in_new_tab = false;
+			}, 0);
+		},
+		true
+	);
 
 	function decorate_workspace_shortcuts() {
 		if (!$(".shortcut-widget-box").length) return;

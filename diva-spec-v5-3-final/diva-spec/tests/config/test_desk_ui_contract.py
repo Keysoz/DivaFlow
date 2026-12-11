@@ -299,3 +299,23 @@ def test_purchase_invoice_lookup_is_read_only() -> None:
         assert forbidden not in body, forbidden
     # Only a draft or submitted invoice is returned, never a cancelled one.
     assert '"docstatus": ["<", 2]' in body
+
+
+def test_diva_workspace_tiles_open_in_a_new_tab() -> None:
+    """DEC-122: a tile on a Diva workspace keeps the dashboard open behind it.
+
+    The behaviour only exists in a browser; this pins the contract to Frappe's
+    documented `frappe.open_in_new_tab` flag (the Ctrl+click path) instead of
+    rebuilding the route a second time.
+    """
+    source = desk_js()
+
+    assert (
+        'const NEW_TAB_WORKSPACES = new Set(["Diva Store", "Diva Reports", "Diva Guard"]);'
+        in source
+    )
+    assert 'route[0] === "Workspaces" && NEW_TAB_WORKSPACES.has(route[1])' in source
+    assert 'target.closest(".shortcut-widget-box")' in source
+    assert "frappe.open_in_new_tab = true;" in source
+    # The flag must be cleared on the next tick or the next navigation leaks.
+    assert "frappe.open_in_new_tab = false;" in source

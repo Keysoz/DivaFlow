@@ -18,10 +18,15 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _desk_strings() -> set[str]:
-    text = (ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_desk.js").read_text(
-        encoding="utf-8"
-    )
-    return set(re.findall(r'__\(\s*"([^"]+)"', text)) | set(re.findall(r"__\(\s*'([^']+)'", text))
+    """Every string shown by the Diva Desk layer, including the settings pages."""
+    out: set[str] = set()
+    for path in (ROOT / "apps" / "diva_desk" / "diva_desk").rglob("*.js"):
+        if path.name.endswith(".min.js"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        out |= set(re.findall(r'__\(\s*"([^"]+)"', text))
+        out |= set(re.findall(r"__\(\s*'([^']+)'", text))
+    return out
 
 
 def _guard_strings() -> set[str]:

@@ -101,3 +101,41 @@ Back up before every change set. Apply configuration to staging first. Keep conf
 9. Standard reports agree with Control Room summaries.
 10. Restore a backup on a test environment; reapply configuration after a simulated upgrade.
 Record expected result, actual result, evidence and pass or fail for each.
+
+## 15. Per-app Desk settings pages (DEC-127)
+
+Each Diva app has one page under `/desk/` so staff do not hunt through DocTypes:
+
+| Page | App | What it shows |
+| --- | --- | --- |
+| `/desk/diva-guard-config` | Diva Guard | Eight editable non-secret settings |
+| `/desk/diva-license-settings` | Diva License | Read-only licence state, days left, customer, edition, expiry |
+| `/desk/diva-telegram-settings` | Telegram | Read-only link status and alert list |
+| `/desk/diva-store-settings` | Diva Store | Company, currency, warehouse and POS profile counts, links |
+| `/desk/diva-reports-settings` | Diva Reports | Report and print-format counts, link |
+| `/desk/diva-product-info-settings` | Product Info | Product-rule counts, links |
+
+The pages are standard `Page` records in the `diva_desk` module, drawn by one
+shared `diva_settings.js`, and fed by `diva_guard.app_settings`. Only a System
+Manager may load or save. Diva Guard's save writes only its allowlisted fields
+(`enabled`, `whatsapp_number`, `discount_cashier_limit_pct`,
+`discount_manager_limit_pct`, `enforce_moq`, `enforce_price_list`,
+`block_counter_credit`, `enforce_reserved_stock`); the manager PIN hash, salt and
+iteration count and the licence key are never returned, and unknown fields are
+ignored rather than written. Every save is recorded in Activity Log.
+
+The guard page is `diva-guard-config`, not `diva-guard-settings`: a Page and a
+DocType with the same slug collide, and the DocType wins the route. The other
+five slugs do not collide. All six are applied by the idempotent
+`infra/erpnext-config` run (`config.yaml` for Arabic translations, `desk.yaml`
+for the workspace shortcut tiles) and are linked from Diva Store, Diva Reports
+and Diva Guard.
+
+**Evidence (dev site, 2026-12-10):** `bench migrate` created all six Page
+records; `bench execute diva_guard.app_settings.get_app_settings_page` returned
+the expected facts for all six apps; the save path was exercised from the real
+Desk page (cashier limit 5 -> 6 -> 5) and the Activity Log recorded the change;
+a payload containing `manager_pin_hash` left the stored value `NULL`; all six
+pages rendered in Arabic RTL in Chromium through Playwright, with the read-only
+pill on the five status pages and no secret field visible.
+

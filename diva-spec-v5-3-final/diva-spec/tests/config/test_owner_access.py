@@ -76,14 +76,14 @@ def test_diva_store_has_the_two_entry_points() -> None:
     store = workspaces["Diva Store"]
     labels = {shortcut["label"]: shortcut for shortcut in store["shortcuts"]}
     assert labels["Open POS"]["url"] == "/pos/"
-    assert labels["Diva Guard"]["url"] == "/app/diva-guard"
+    assert labels["Diva Guard"]["url"] == "/desk/diva-guard"
 
 
 def test_non_admin_staff_land_on_diva_store_after_login() -> None:
     """DEC-106: the login home page is the Diva Store dashboard for every
     non-admin staff account; the Administrator keeps the standard Desk."""
     home = (ROOT / "apps" / "diva_guard" / "diva_guard" / "home.py").read_text(encoding="utf-8")
-    assert 'DIVA_STORE_ROUTE = "/desk/custom-reports/diva-store"' in home
+    assert 'DIVA_STORE_ROUTE = "/desk/diva-store"' in home
     assert 'user in ("Administrator", "Guest")' in home
     assert '"System Manager" in frappe.get_roles(user)' in home
     hooks = (ROOT / "apps" / "diva_guard" / "diva_guard" / "hooks.py").read_text(encoding="utf-8")
@@ -100,3 +100,39 @@ def test_the_user_record_does_not_override_the_login_hook() -> None:
         and record.get("match", {}).get("username") == "ahmed_ramadan"
     )
     assert row["set"]["default_workspace"] == ""
+
+
+def test_diva_workspace_urls_are_the_short_form() -> None:
+    """DEC-122: a public workspace resolves at /desk/{slug}.
+
+    The long `/desk/custom-reports/diva-store` form only appeared because the
+    workspace lives in the Custom Reports module; the short form is what Frappe's
+    own router resolves first and it is what the owner sees.
+    """
+    desk = _desk()
+    urls = [
+        shortcut["url"]
+        for workspace in desk["workspaces"]
+        for shortcut in workspace.get("shortcuts", [])
+        if shortcut.get("type") == "URL"
+    ]
+
+    assert "/desk/diva-store" in urls
+    assert "/desk/diva-guard" in urls
+    assert "/desk/diva-reports" in urls
+    assert not [url for url in urls if url.startswith("/app/")]
+    assert not [url for url in urls if "/custom-reports/" in url]
+
+
+def test_the_app_screen_routes_and_the_login_hook_use_the_short_form() -> None:
+    guard_hooks = (ROOT / "apps" / "diva_guard" / "diva_guard" / "hooks.py").read_text("utf-8")
+    reports_hooks = (ROOT / "apps" / "custom_reports" / "custom_reports" / "hooks.py").read_text(
+        "utf-8"
+    )
+    home = (ROOT / "apps" / "diva_guard" / "diva_guard" / "home.py").read_text("utf-8")
+
+    for source in (guard_hooks, reports_hooks, home):
+        assert "/desk/custom-reports/" not in source
+        assert '"/app/diva-' not in source
+    assert '"route": "/desk/diva-guard"' in guard_hooks
+    assert '"route": "/desk/diva-store"' in reports_hooks

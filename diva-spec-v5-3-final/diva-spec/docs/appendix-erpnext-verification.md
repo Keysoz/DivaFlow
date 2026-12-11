@@ -473,6 +473,11 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
 
 ## 34. Non-admin login landing (DEC-106, dev site)
 
+> **DEC-122 supersedes the URL form.** The short `/desk/diva-store` is now canonical (the
+> `/desk/custom-reports/diva-store` values recorded below resolve identically through the
+> module-scoped form). The hook, the app-screen routes and the `desk.yaml` shortcut URLs were
+> updated; the behaviour is unchanged.
+
 - **Hook:** `diva_guard.home.get_website_user_home_page` returns
   `/desk/custom-reports/diva-store` for every account that is not the Administrator and does
   not hold **System Manager**; it returns `None` for those two so they keep `/desk`. Wired as

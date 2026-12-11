@@ -545,6 +545,10 @@ table.ledger tr.period-total .credit {
     color: #525252;
     margin-top: 1mm;
 }
+
+.information--triple .info-card {
+    width: 33.33%;
+}
 </style>
 
 {% var rows = data || [];
@@ -562,7 +566,7 @@ var party_territory = meta.party_territory || "";
 var invalidRange = Boolean(from_date && to_date && String(from_date) > String(to_date));
 // Supplier GL terms: the Payable account is credit-normal, so the report's
 // opening balance (the amount owed to the supplier) is a GL credit balance.
-var opening_net = -flt(meta.opening_balance || 0);
+var opening_net = meta.combined ? flt(meta.opening_balance || 0) : -flt(meta.opening_balance || 0);
 var opening_debit = Math.max(opening_net, 0);
 var opening_credit = Math.max(-opening_net, 0);
 var opening_debit_balance = Math.max(opening_net, 0);
@@ -573,32 +577,60 @@ var transactions = [];
 var invoice_refs = [];
 var payment_refs = [];
 function seen(list, v) { return list.indexOf(v) !== -1; }
+function sideOf(row) { return row.party_side || meta.party_type; }
+var combined = Boolean(meta.combined);
+var primaryInfo = {
+	name: meta.party_name, id: meta.party, phone: meta.party_phone,
+	email: meta.party_email, address: meta.party_address,
+	territory: meta.party_territory, country: meta.party_country
+};
+var counterInfo = {
+	name: meta.counterparty_name, id: meta.counterparty, phone: meta.counterparty_phone,
+	email: meta.counterparty_email, address: meta.counterparty_address,
+	territory: meta.counterparty_territory, country: meta.counterparty_country
+};
+var customerInfo = meta.party_type === "Supplier" && combined ? counterInfo : primaryInfo;
+var supplierInfo = meta.party_type === "Supplier" ? primaryInfo : counterInfo;
+var custInvoiceRefs = [];
+var custPaymentRefs = [];
+var suppInvoiceRefs = [];
+var suppPaymentRefs = [];
 rows.forEach(function (row) {
 	if (row.docstatus !== 1) return;
+	var isCustomerSide = sideOf(row) === "Customer";
 	if (row.section === "invoice") {
-		var credit = flt(row.base_total || 0);
-		period_credit += credit;
+		var invDebit = isCustomerSide ? flt(row.base_total || 0) : 0;
+		var invCredit = isCustomerSide ? 0 : flt(row.base_total || 0);
+		period_debit += invDebit;
+		period_credit += invCredit;
 		transactions.push({
 			date: row.posting_date,
-			description: row.type_label || "Invoice",
-			voucher_type: "Purchase Invoice",
+			description: row.type_label || (isCustomerSide ? "Sale" : "Invoice"),
+			voucher_type: isCustomerSide ? "Sales Invoice" : "Purchase Invoice",
 			voucher_no: row.document,
-			debit: 0,
-			credit: credit
+			debit: invDebit,
+			credit: invCredit
 		});
 		if (row.document && !seen(invoice_refs, row.document)) invoice_refs.push(row.document);
+		var invRefs = isCustomerSide ? custInvoiceRefs : suppInvoiceRefs;
+		if (row.document && !seen(invRefs, row.document)) invRefs.push(row.document);
 	} else if (row.section === "note") {
-		var debit = Math.abs(flt(row.base_total || 0));
-		period_debit += debit;
+		var noteAmount = Math.abs(flt(row.base_total || 0));
+		var noteDebit = isCustomerSide ? 0 : noteAmount;
+		var noteCredit = isCustomerSide ? noteAmount : 0;
+		period_debit += noteDebit;
+		period_credit += noteCredit;
 		transactions.push({
 			date: row.posting_date,
-			description: row.type_label || "Debit Note",
-			voucher_type: "Purchase Invoice",
+			description: row.type_label || (isCustomerSide ? "Credit Note" : "Debit Note"),
+			voucher_type: isCustomerSide ? "Sales Invoice" : "Purchase Invoice",
 			voucher_no: row.document,
-			debit: debit,
-			credit: 0
+			debit: noteDebit,
+			credit: noteCredit
 		});
 		if (row.document && !seen(invoice_refs, row.document)) invoice_refs.push(row.document);
+		var noteRefs = isCustomerSide ? custInvoiceRefs : suppInvoiceRefs;
+		if (row.document && !seen(noteRefs, row.document)) noteRefs.push(row.document);
 	} else if (row.section === "payment") {
 		var amount = Math.abs(flt(row.base_total || 0));
 		var isDebit = row.direction_code === "out";
@@ -613,6 +645,8 @@ rows.forEach(function (row) {
 			credit: isDebit ? 0 : amount
 		});
 		if (row.document && !seen(payment_refs, row.document)) payment_refs.push(row.document);
+		var payRefs = isCustomerSide ? custPaymentRefs : suppPaymentRefs;
+		if (row.document && !seen(payRefs, row.document)) payRefs.push(row.document);
 	}
 });
 transactions.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -691,7 +725,7 @@ var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
 
     
 
-    <div class="information">
+    <div class="information{% if (combined) { %} information--triple{% } %}">
 
         <div class="info-card">
             <div class="info-heading">
@@ -702,32 +736,65 @@ var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
                 <div class="info-icon">●</div>
 
                 <div class="info-details">
-                    <strong>{{ supplier_name }}</strong>
+                    <strong>{{ supplierInfo.name }}</strong>
 
                     <div>
                         رقم المورد / Supplier ID:
-                        <span dir="ltr">{{ meta.party }}</span>
+                        <span dir="ltr">{{ supplierInfo.id }}</span>
                     </div>
 
-                    {% if (supplier_phone) { %}
-                    <div dir="ltr">{{ supplier_phone }}</div>
+                    {% if (supplierInfo.phone) { %}
+                    <div dir="ltr">{{ supplierInfo.phone }}</div>
                     {% } %}
 
-                    {% if (supplier_email) { %}
-                    <div dir="ltr">{{ supplier_email }}</div>
+                    {% if (supplierInfo.email) { %}
+                    <div dir="ltr">{{ supplierInfo.email }}</div>
                     {% } %}
 
-                    {% if (supplier_country) { %}
-                    <div>{{ supplier_country }}</div>
+                    {% if (supplierInfo.country) { %}
+                    <div>{{ supplierInfo.country }}</div>
                     {% } %}
 
-                    {% if (party_territory) { %}
-                    <div>{{ party_territory }}</div>
+                    {% if (supplierInfo.territory) { %}
+                    <div>{{ supplierInfo.territory }}</div>
                     {% } %}
                 </div>
             </div>
         </div>
 
+{% if (combined) { %}
+        <div class="info-card">
+            <div class="info-heading">
+                بيانات العميل / CUSTOMER INFORMATION
+            </div>
+
+            <div class="info-body">
+                <div class="info-icon">●</div>
+
+                <div class="info-details">
+                    <strong>{{ customerInfo.name }}</strong>
+
+                    <div>
+                        رقم العميل / Customer ID:
+                        <span dir="ltr">{{ customerInfo.id }}</span>
+                    </div>
+
+                    {% if (customerInfo.phone) { %}
+                    <div dir="ltr">{{ customerInfo.phone }}</div>
+                    {% } %}
+
+                    {% if (customerInfo.email) { %}
+                    <div dir="ltr">{{ customerInfo.email }}</div>
+                    {% } %}
+
+                    {% if (customerInfo.territory) { %}
+                    <div>{{ customerInfo.territory }}</div>
+                    {% } %}
+                </div>
+            </div>
+        </div>
+
+{% } %}
         <div class="info-card">
             <div class="info-heading">
                 بيانات الشركة / COMPANY INFORMATION

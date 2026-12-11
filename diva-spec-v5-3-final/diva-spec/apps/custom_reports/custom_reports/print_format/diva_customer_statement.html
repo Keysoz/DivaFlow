@@ -524,6 +524,10 @@ table.ledger tr.period-total .credit {
         page-break-inside: avoid;
     }
 }
+
+.information--triple .info-card {
+    width: 33.33%;
+}
 </style>
 
 {% var rows = data || [];
@@ -550,32 +554,60 @@ var transactions = [];
 var invoice_refs = [];
 var payment_refs = [];
 function seen(list, v) { return list.indexOf(v) !== -1; }
+function sideOf(row) { return row.party_side || meta.party_type; }
+var combined = Boolean(meta.combined);
+var primaryInfo = {
+	name: meta.party_name, id: meta.party, phone: meta.party_phone,
+	email: meta.party_email, address: meta.party_address,
+	territory: meta.party_territory, country: meta.party_country
+};
+var counterInfo = {
+	name: meta.counterparty_name, id: meta.counterparty, phone: meta.counterparty_phone,
+	email: meta.counterparty_email, address: meta.counterparty_address,
+	territory: meta.counterparty_territory, country: meta.counterparty_country
+};
+var customerInfo = meta.party_type === "Supplier" && combined ? counterInfo : primaryInfo;
+var supplierInfo = meta.party_type === "Supplier" ? primaryInfo : counterInfo;
+var custInvoiceRefs = [];
+var custPaymentRefs = [];
+var suppInvoiceRefs = [];
+var suppPaymentRefs = [];
 rows.forEach(function (row) {
 	if (row.docstatus !== 1) return;
+	var isSupplierSide = sideOf(row) === "Supplier";
 	if (row.section === "invoice") {
-		var debit = flt(row.base_total || 0);
-		period_debit += debit;
+		var invDebit = isSupplierSide ? 0 : flt(row.base_total || 0);
+		var invCredit = isSupplierSide ? flt(row.base_total || 0) : 0;
+		period_debit += invDebit;
+		period_credit += invCredit;
 		transactions.push({
 			date: row.posting_date,
-			description: row.type_label || "Invoice",
-			voucher_type: "Sales Invoice",
+			description: row.type_label || (isSupplierSide ? "Purchase" : "Invoice"),
+			voucher_type: isSupplierSide ? "Purchase Invoice" : "Sales Invoice",
 			voucher_no: row.document,
-			debit: debit,
-			credit: 0
+			debit: invDebit,
+			credit: invCredit
 		});
 		if (row.document && !seen(invoice_refs, row.document)) invoice_refs.push(row.document);
+		var invRefs = isSupplierSide ? suppInvoiceRefs : custInvoiceRefs;
+		if (row.document && !seen(invRefs, row.document)) invRefs.push(row.document);
 	} else if (row.section === "note") {
-		var credit = Math.abs(flt(row.base_total || 0));
-		period_credit += credit;
+		var noteAmount = Math.abs(flt(row.base_total || 0));
+		var noteDebit = isSupplierSide ? noteAmount : 0;
+		var noteCredit = isSupplierSide ? 0 : noteAmount;
+		period_debit += noteDebit;
+		period_credit += noteCredit;
 		transactions.push({
 			date: row.posting_date,
-			description: row.type_label || "Credit Note",
-			voucher_type: "Sales Invoice",
+			description: row.type_label || (isSupplierSide ? "Debit Note" : "Credit Note"),
+			voucher_type: isSupplierSide ? "Purchase Invoice" : "Sales Invoice",
 			voucher_no: row.document,
-			debit: 0,
-			credit: credit
+			debit: noteDebit,
+			credit: noteCredit
 		});
 		if (row.document && !seen(invoice_refs, row.document)) invoice_refs.push(row.document);
+		var noteRefs = isSupplierSide ? suppInvoiceRefs : custInvoiceRefs;
+		if (row.document && !seen(noteRefs, row.document)) noteRefs.push(row.document);
 	} else if (row.section === "payment") {
 		var amount = Math.abs(flt(row.base_total || 0));
 		var isDebit = row.direction_code === "out";
@@ -590,6 +622,8 @@ rows.forEach(function (row) {
 			credit: isDebit ? 0 : amount
 		});
 		if (row.document && !seen(payment_refs, row.document)) payment_refs.push(row.document);
+		var payRefs = isSupplierSide ? suppPaymentRefs : custPaymentRefs;
+		if (row.document && !seen(payRefs, row.document)) payRefs.push(row.document);
 	}
 });
 transactions.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
@@ -655,7 +689,7 @@ var closing_credit = Math.max(-closing_net, 0);
 
     
 
-    <div class="information">
+    <div class="information{% if (combined) { %} information--triple{% } %}">
 
         <div class="info-card">
             <div class="info-heading">
@@ -666,28 +700,65 @@ var closing_credit = Math.max(-closing_net, 0);
                 <div class="info-icon">●</div>
 
                 <div class="info-details">
-                    <strong>{{ customer_name }}</strong>
+                    <strong>{{ customerInfo.name }}</strong>
 
                     <div>
                         رقم العميل / Customer ID:
-                        <span dir="ltr">{{ meta.party }}</span>
+                        <span dir="ltr">{{ customerInfo.id }}</span>
                     </div>
 
-                    {% if (customer_phone) { %}
-                    <div dir="ltr">{{ customer_phone }}</div>
+                    {% if (customerInfo.phone) { %}
+                    <div dir="ltr">{{ customerInfo.phone }}</div>
                     {% } %}
 
-                    {% if (customer_email) { %}
-                    <div dir="ltr">{{ customer_email }}</div>
+                    {% if (customerInfo.email) { %}
+                    <div dir="ltr">{{ customerInfo.email }}</div>
                     {% } %}
 
-                    {% if (customer_territory) { %}
-                    <div>{{ customer_territory }}</div>
+                    {% if (customerInfo.territory) { %}
+                    <div>{{ customerInfo.territory }}</div>
                     {% } %}
                 </div>
             </div>
         </div>
 
+{% if (combined) { %}
+        <div class="info-card">
+            <div class="info-heading">
+                بيانات المورد / SUPPLIER INFORMATION
+            </div>
+
+            <div class="info-body">
+                <div class="info-icon">●</div>
+
+                <div class="info-details">
+                    <strong>{{ supplierInfo.name }}</strong>
+
+                    <div>
+                        رقم المورد / Supplier ID:
+                        <span dir="ltr">{{ supplierInfo.id }}</span>
+                    </div>
+
+                    {% if (supplierInfo.phone) { %}
+                    <div dir="ltr">{{ supplierInfo.phone }}</div>
+                    {% } %}
+
+                    {% if (supplierInfo.email) { %}
+                    <div dir="ltr">{{ supplierInfo.email }}</div>
+                    {% } %}
+
+                    {% if (supplierInfo.country) { %}
+                    <div>{{ supplierInfo.country }}</div>
+                    {% } %}
+
+                    {% if (supplierInfo.territory) { %}
+                    <div>{{ supplierInfo.territory }}</div>
+                    {% } %}
+                </div>
+            </div>
+        </div>
+
+{% } %}
         <div class="info-card">
             <div class="info-heading">
                 بيانات الشركة / COMPANY INFORMATION

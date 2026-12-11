@@ -44,6 +44,27 @@ def test_diva_statement_templates_are_js_report_templates() -> None:
         assert "var meta = rows.length ? rows[0] : {};" in html
 
 
+def test_customer_statement_uses_the_gl_ledger_design() -> None:
+    """DEC-91 (amended): the customer format is the GL-style ledger design.
+
+    Opening/period/closing debit-credit summary cards, a chronological
+    ledger with running debit/credit balances, and a final balance panel,
+    all fed by the GL-reconciled report rows in base currency.
+    """
+    html = (FORMAT_DIR / "diva_customer_statement.html").read_text(encoding="utf-8")
+    for marker in (
+        "TOTAL DEBIT",
+        "TOTAL CREDIT",
+        "PERIOD TOTAL",
+        "FINAL BALANCE SUMMARY",
+        "row.base_total",
+        "direction_code",
+        "t.debit_balance",
+        "opening_balance",
+    ):
+        assert marker in html, marker
+
+
 def test_install_syncs_both_diva_statement_formats() -> None:
     source = INSTALL_PY.read_text(encoding="utf-8")
     for name, filename in TEMPLATES.items():

@@ -116,8 +116,9 @@ def _party_meta(party_type: str, party: str) -> dict[str, str]:
         "customer_primary_address" if party_type == "Customer" else "supplier_primary_address"
     )
     fields = ["name", "tax_id", "mobile_no", "email_id", name_field, address_field]
-    if frappe.get_meta(party_type).has_field("country"):
-        fields.append("country")
+    for extra in ("country", "customer_group", "supplier_group", "territory"):
+        if extra not in fields and frappe.get_meta(party_type).has_field(extra):
+            fields.append(extra)
     doc = frappe.db.get_value(party_type, party, fields, as_dict=True) or frappe._dict()
     address, address_phone = _address_lines(doc.get(address_field))
     return {
@@ -128,6 +129,8 @@ def _party_meta(party_type: str, party: str) -> dict[str, str]:
         "party_email": doc.get("email_id") or "",
         "party_address": address,
         "party_country": doc.get("country") or "",
+        "party_group": doc.get("customer_group") or doc.get("supplier_group") or "",
+        "party_territory": doc.get("territory") or "",
     }
 
 

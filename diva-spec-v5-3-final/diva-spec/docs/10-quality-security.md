@@ -107,6 +107,7 @@ Record for every test: expected result, actual result, evidence, pass or fail. N
 | TEST-110 | Brand | Diva Ops and Control Room use only tokens (no hard-coded colors) and render in light/dark, RTL/LTR | integration | E |
 | TEST-111 | Brand | The POS Next CSS-variable override patch rebases on the pinned version and the counter matches the palette | manual | E |
 | TEST-112 | Brand | The ERPNext logo and app name are set by the config (0 changes on re-run); labels and receipts match the brand | manual | E |
+| TEST-113 | Ops | The Product Info page resolves a scanned barcode and a typed code/name, and shows code, name, group, EAN-13 image, product image, Dozen/Nos price, total stock and the warehouses | integration | E |
 | TEST-43 | Security | Webhook signatures verified; replayed webhook ignored | integration | all |
 | TEST-44 | Counter | A browser-supplied price or discount that differs from the price list or role limit is rejected by the server | integration | E |
 | TEST-45 | Counter | A counter invoice's payment appears in the ledger and the receivables report shows zero outstanding | integration | E |

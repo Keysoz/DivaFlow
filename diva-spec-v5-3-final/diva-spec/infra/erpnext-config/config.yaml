@@ -2106,12 +2106,6 @@ print_formats:
   - name: Diva Journal Entry A4
     doc_type: Journal Entry
     template: print_formats/diva_journal_entry_a4.html
-  - name: Diva Customer Statement
-    doc_type: Customer
-    template: print_formats/diva_customer_statement.html
-  - name: Diva Supplier Statement
-    doc_type: Supplier
-    template: print_formats/diva_supplier_statement.html
 
 records:
   # E-04: the Dozen UOM is a whole number (DEC-20); item group tree default (OPEN-13).

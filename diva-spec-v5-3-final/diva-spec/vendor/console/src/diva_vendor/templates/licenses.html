@@ -30,7 +30,7 @@
         <td>{{ row.customer_name }}</td>
         <td>{{ t('edition.' ~ row.edition) }}</td>
         <td class="mono small">{{ row.installation_id }}</td>
-        <td>{{ row.until }}</td>
+        <td>{{ term_label(row) }}</td>
         <td><span class="badge {{ row.state(today) }}">{{ state_label(row.state(today)) }}</span></td>
       </tr>
     {% endfor %}

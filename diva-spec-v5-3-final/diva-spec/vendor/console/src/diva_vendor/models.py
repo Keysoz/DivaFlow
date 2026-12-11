@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -79,6 +79,7 @@ class License(Base):
     edition: Mapped[str] = mapped_column(String(20))
     issued: Mapped[date] = mapped_column(Date)
     until: Mapped[date] = mapped_column(Date, index=True)
+    lifetime: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     grace_days: Mapped[int] = mapped_column(Integer, default=14)
     users: Mapped[int] = mapped_column(Integer, default=0)
     branches: Mapped[int] = mapped_column(Integer, default=0)
@@ -104,6 +105,8 @@ class License(Base):
     def state(self, today: date) -> str:
         if self.superseded_by is not None:
             return "superseded"
+        if self.lifetime:
+            return "active"
         if today <= self.until:
             return "active"
         if today <= self.until + timedelta(days=self.grace_days):

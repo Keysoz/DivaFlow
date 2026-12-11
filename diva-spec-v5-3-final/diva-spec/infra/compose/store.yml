@@ -6,6 +6,7 @@ services:
       context: ../../apps/local-api
     environment:
       ERPNEXT_URL: ${ERPNEXT_URL:-http://host.docker.internal:8080}
+      LOW_STOCK_WAREHOUSES: ${LOW_STOCK_WAREHOUSES:-Main Inventory,Shop}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

@@ -232,3 +232,66 @@ def test_license_rows_are_not_deleted_when_superseded(db: Database) -> None:
             )
         rows = session.scalars(select(License)).all()
         assert len(rows) == 3
+
+
+def test_lifetime_license_has_no_end_date_and_verifies(db: Database) -> None:
+    installation_pk = _installation(db)
+    private_key = generate_private_key()
+    with db.session() as session:
+        installation = session.get(Installation, installation_pk)
+        assert installation is not None
+        row = ledger.issue_license(
+            session,
+            installation=installation,
+            private_key=private_key,
+            edition="enterprise",
+            lifetime=True,
+            prefix="DIVA-EG",
+        )
+        assert row.lifetime is True
+        assert row.state(date(2099, 1, 1)) == "active"
+        assert ledger.verify_license(row, public_key_hex(private_key)) == (True, "")
+        payload = ledger.verify_key(
+            row.key_text,
+            public_key_hex(private_key),
+            required_installation_id=installation.installation_id,
+        )
+        assert payload["lifetime"] is True
+        assert payload["subscription_until"] is None
+
+
+def test_lifetime_reissue_stays_perpetual(db: Database) -> None:
+    installation_pk = _installation(db)
+    private_key = generate_private_key()
+    with db.session() as session:
+        installation = session.get(Installation, installation_pk)
+        assert installation is not None
+        first = ledger.issue_license(
+            session,
+            installation=installation,
+            private_key=private_key,
+            edition="pro",
+            lifetime=True,
+        )
+        second = ledger.reissue_license(session, license_row=first, private_key=private_key)
+        assert second.lifetime is True
+        assert second.state(date(2099, 1, 1)) == "active"
+        session.refresh(first)
+        assert first.superseded_by == second.id
+
+
+def test_lifetime_rejects_an_end_date(db: Database) -> None:
+    installation_pk = _installation(db)
+    private_key = generate_private_key()
+    with db.session() as session:
+        installation = session.get(Installation, installation_pk)
+        assert installation is not None
+        with pytest.raises(ledger.LedgerError, match="cannot have an end date"):
+            ledger.issue_license(
+                session,
+                installation=installation,
+                private_key=private_key,
+                edition="pro",
+                until=date(2027, 12, 4),
+                lifetime=True,
+            )

@@ -29,7 +29,7 @@
       <tr>
         <td><a href="/licenses/{{ item.id }}">{{ item.customer_name }}</a></td>
         <td class="mono">{{ item.license_id }}</td>
-        <td>{{ item.until }}</td>
+        <td>{{ term_label(item) }}</td>
         <td><span class="badge {{ item.state(today) }}">{{ state_label(item.state(today)) }}</span></td>
       </tr>
     {% endfor %}
@@ -56,7 +56,7 @@
         <td><a href="/licenses/{{ row.license.id }}">{{ row.license.license_id }}</a></td>
         <td>{{ row.license.customer_name }}</td>
         <td>{{ t('edition.' ~ row.license.edition) }}</td>
-        <td>{{ row.license.until }}</td>
+        <td>{{ term_label(row.license) }}</td>
       </tr>
     {% endfor %}
     </tbody>

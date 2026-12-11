@@ -365,27 +365,42 @@ function Enable-PersistentStartup {
         Write-Step "Warning: could not update $wslConfig. The store may stop when WSL idles."
     }
 
-    # Start the distro at logon so the systemd service brings the containers
-    # back after a reboot without the owner opening a terminal.
+    # Register a logon task rather than a Startup shortcut: the task restarts
+    # if it fails, can start after a missed schedule, and is visible in Task
+    # Scheduler. The distro's own diva-store.service then starts compose.
     try {
-        $startup = [Environment]::GetFolderPath("Startup")
-        $shortcutPath = Join-Path $startup "Diva Store.lnk"
-        $shell = New-Object -ComObject WScript.Shell
-        $shortcut = $shell.CreateShortcut($shortcutPath)
-        $shortcut.TargetPath = Join-Path $env:SystemRoot "System32\wsl.exe"
-        $shortcut.Arguments = "-d $script:Distro -u root -- true"
-        $shortcut.WorkingDirectory = Join-Path $env:SystemRoot "System32"
-        $shortcut.WindowStyle = 7
-        $shortcut.Description = "Start the Diva Store WSL distro and containers"
-        $shortcut.IconLocation = (Join-Path $env:SystemRoot "System32\wsl.exe") + ",0"
-        $shortcut.Save()
-        Write-Ok "Startup shortcut created."
+        $taskName = "Diva Store"
+        $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $action = New-ScheduledTaskAction `
+            -Execute (Join-Path $env:SystemRoot "System32\wsl.exe") `
+            -Argument "-d $script:Distro -u root -- true"
+        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
+        $settings = New-ScheduledTaskSettingsSet `
+            -AllowStartIfOnBatteries `
+            -DontStopIfGoingOnBatteries `
+            -ExecutionTimeLimit ([TimeSpan]::Zero) `
+            -RestartCount 999 `
+            -RestartInterval (New-TimeSpan -Minutes 1) `
+            -StartWhenAvailable
+        $task = New-ScheduledTask -Action $action -Trigger $trigger -Settings $settings `
+            -Description "Start the Diva Store WSL distro and containers"
+        Register-ScheduledTask -TaskName $taskName -InputObject $task -Force | Out-Null
+        Write-Ok "Startup task '$taskName' created."
     } catch {
-        Write-Step "Warning: could not create the startup shortcut: $($_.Exception.Message)"
+        Write-Step "Warning: could not create the startup task: $($_.Exception.Message)"
     }
+
+    # The rootfs enables this unit at build time; re-assert it after an import
+    # so an older image cannot leave the store down after a reboot.
+    Invoke-Wsl "systemctl enable diva-store.service" | Out-Null
+
+    # Remove the shortcut used by earlier installers.
+    $legacyShortcut = Join-Path ([Environment]::GetFolderPath("Startup")) "Diva Store.lnk"
+    Remove-Item -Path $legacyShortcut -Force -ErrorAction SilentlyContinue
 }
 
 function Remove-PersistentStartup {
+    Unregister-ScheduledTask -TaskName "Diva Store" -Confirm:$false -ErrorAction SilentlyContinue
     $shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Diva Store.lnk"
     Remove-Item -Path $shortcutPath -Force -ErrorAction SilentlyContinue
     # Leave .wslconfig in place: it may hold unrelated WSL settings the user set.
@@ -487,6 +502,22 @@ function Wait-ForSite {
     Fail "The site did not respond within 30 minutes. Check logs with: wsl -d $script:Distro -u root -- docker compose -f /opt/diva/store.prod.yml logs create-site"
 }
 
+function Repair-DeskLayout {
+    # A fresh install applies the desk layout from the setup wizard. An existing
+    # site keeps setup_complete=1, so the wizard never runs again and an upgrade
+    # would leave /desk/diva-store and /desk/diva-guard at 404. The helper skips
+    # an unconfigured site, prints its result, and is idempotent on a configured
+    # one. A non-zero exit means it could not run at all; that is reported but
+    # does not fail the install because the store itself is healthy.
+    Write-Step "Checking the Diva desk layout..."
+    $code = Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site diva.local execute diva_guard.setup.repair_desk_layout_if_configured"
+    if ($code -ne 0) {
+        Write-Step "Desk layout repair could not run (exit $code). See the backend log; apply_desk.py can be run from infra/erpnext-config."
+        return
+    }
+    Write-Ok "Desk layout check finished."
+}
+
 function Show-Credentials {
     $admin = Get-Content $script:AdminFile -ErrorAction SilentlyContinue
     if (-not $admin -and (Test-Path $script:EnvFile)) {
@@ -530,6 +561,7 @@ function Install-Diva {
     Build-Assets
     Start-Stack
     Wait-ForSite
+    Repair-DeskLayout
     Show-Credentials
     Open-Browser
 }
@@ -606,6 +638,12 @@ function Show-Status {
         return
     }
     Write-Host "  Distro: $script:Distro (installed)"
+    $task = Get-ScheduledTask -TaskName "Diva Store" -ErrorAction SilentlyContinue
+    if ($task) {
+        Write-Host "  Service: $($task.State)"
+    } else {
+        Write-Host "  Service: not registered"
+    }
     $code = Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml ps"
     if ($code -ne 0) {
         Write-Host "  Stack: not running"

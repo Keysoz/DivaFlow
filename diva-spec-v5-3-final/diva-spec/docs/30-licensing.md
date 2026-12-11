@@ -1,10 +1,10 @@
 # 30 Offline Licensing
 
 Commercial licensing for the on-premises Diva Store install (TASK-LIC-01). The
-store is sold with a **30-day trial**, then a paid **annual subscription**,
-activated with an **offline license key**. The customer site never needs the
-internet: the key is a JSON payload signed by the vendor and verified with a
-public key embedded in `diva_guard`.
+store is sold with a **30-day trial**, then a paid **annual subscription** or a
+**perpetual (lifetime) license**, activated with an **offline license key**.
+The customer site never needs the internet: the key is a JSON payload signed
+by the vendor and verified with a public key embedded in `diva_guard`.
 
 ## 1. Shape of the deal
 
@@ -12,6 +12,7 @@ public key embedded in `diva_guard`.
 |---|---|---|
 | Trial | 30 days from the first status read | Full Diva features |
 | Active | Until `subscription_until` | Full Diva features |
+| Perpetual | No end date (`lifetime: true`) | Full Diva features, never expires |
 | Grace | 14 days after expiry | Full Diva features, banner shown |
 | Lapsed | After grace | Diva features read-only, renewal page reachable |
 
@@ -72,7 +73,8 @@ Payload fields:
 | `edition` | string | `basic`, `pro`, `enterprise` |
 | `installation_id` | string | The target site's ID |
 | `issued` | ISO date | Issue date |
-| `subscription_until` | ISO date | End of the paid term (inclusive) |
+| `subscription_until` | ISO date or `null` | End of the paid term (inclusive); `null` only for a lifetime key |
+| `lifetime` | bool | `true` for a perpetual key; annual keys may omit it |
 | `grace_days` | int | Default 14 |
 | `limits` | object | `users`, `branches`, `terminals` (0 = unlimited) |
 | `features` | string[] | e.g. `pos`, `ops`, `labels`, `statements` |
@@ -122,11 +124,28 @@ Verify before sending (fails with exit code 1 on a tampered key):
 ```bash
 python scripts/diva-license.py verify \
   --key-file DIVA-EG-2027-0001.key \
-  --public-key 1a43cbcaa1512a4575d881411fb4b313f23711ef0905887b8e95549f37694790
+  --public-key a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787
 ```
 
 Renewals issue a new key for the same `installation_id`; the customer pastes
 it on `/diva-license`, which replaces the old key.
+
+Issue a perpetual (lifetime) key — omit `--until` and pass `--lifetime`:
+
+```bash
+python scripts/diva-license.py issue \
+  --private-key C:\DivaStore\license-private-key.pem \
+  --customer "شركة النور للتجارة" \
+  --installation-id 2fcc169a2641ce11dadd13d1ac674a7f \
+  --edition enterprise --lifetime \
+  --license-id DIVA-EG-2027-0002 \
+  --out DIVA-EG-2027-0002.key
+```
+
+The vendor console exposes the same option as a **Perpetual license (no end
+date)** checkbox on the installation page. A perpetual key reports
+`lifetime: true` and no `subscription_until`; the store treats it as active
+forever, with no grace clock.
 
 ## 6. Activation and storage
 
@@ -152,6 +171,7 @@ the pages and the gate: `state`, `reason`, `read_only`, `in_grace`,
 clock:
 
 * no key → trial (started on first read); after 30 days → `trial_expired`
+* key valid with `lifetime: true` → `active` with no end date
 * key valid and today ≤ `subscription_until` → `active`
 * expired but inside grace → `grace`
 * after grace → `subscription_expired`

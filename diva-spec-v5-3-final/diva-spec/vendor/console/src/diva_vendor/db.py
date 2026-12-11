@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -25,9 +27,9 @@ def _sqlite_pragmas(dbapi_connection: Any, _connection_record: Any) -> None:
 class Database:
     """One SQLite file per console instance.
 
-    ``create_all`` is used instead of migrations: the schema is small and the
-    ledger is append-only, so a future change can add a ``schema_version``
-    table without rewriting existing rows.
+    ``create_all`` creates a fresh schema. A tiny additive migration keeps an
+    existing ledger usable when a column is introduced (for example the
+    ``lifetime`` flag for perpetual keys).
     """
 
     def __init__(self, path: Path) -> None:
@@ -39,7 +41,24 @@ class Database:
         )
         event.listen(self.engine, "connect", _sqlite_pragmas)
         Base.metadata.create_all(self.engine)
+        self._migrate()
+        self._restrict_permissions()
         self._session_factory = sessionmaker(bind=self.engine, expire_on_commit=False, future=True)
+
+    def _migrate(self) -> None:
+        """Add columns introduced after the first ledger was created."""
+        with self.engine.begin() as connection:
+            columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(licenses)")}
+            if "lifetime" not in columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE licenses ADD COLUMN lifetime BOOLEAN NOT NULL DEFAULT 0"
+                )
+
+    def _restrict_permissions(self) -> None:
+        """Keep the ledger and its WAL files private to the vendor account."""
+        for suffix in ("", "-wal", "-shm"):
+            with contextlib.suppress(OSError):
+                os.chmod(self.path.with_name(self.path.name + suffix), 0o600)
 
     @contextmanager
     def session(self) -> Iterator[Session]:

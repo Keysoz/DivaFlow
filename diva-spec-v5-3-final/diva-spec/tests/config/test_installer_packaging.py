@@ -145,6 +145,22 @@ def test_prod_env_example_is_tracked_and_referenced() -> None:
     assert "!.env.prod.example" in gitignore
 
 
+def test_installer_repairs_the_desk_layout_on_an_existing_site() -> None:
+    """Upgrades keep setup_complete=1, so the wizard never re-applies the desk."""
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "function Repair-DeskLayout" in text
+    assert "repair_desk_layout_if_configured" in text
+    body = text[text.index("function Install-Diva {") : text.index("function Start-Diva {")]
+    assert body.index("Wait-ForSite") < body.index("Repair-DeskLayout")
+    assert body.index("Repair-DeskLayout") < body.index("Show-Credentials")
+
+
+def test_build_version_never_contains_a_path_separator() -> None:
+    """A namespaced tag (``backup/…``) would make the .exe name a directory."""
+    text = BUILD.read_text(encoding="utf-8")
+    assert 'VERSION="${VERSION//\\//-}"' in text
+
+
 def test_sfx_payload_contains_every_compose_image() -> None:
     text = BUILD.read_text(encoding="utf-8")
     assert "diva-store:latest" in text
@@ -171,6 +187,20 @@ def test_windows_installer_is_resumable_and_offline() -> None:
     assert "icacls.exe" in text
     assert "S-1-5-32-544" in text
     assert "S-1-5-18" in text
+
+
+def test_windows_startup_is_a_restarting_scheduled_task() -> None:
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "New-ScheduledTaskTrigger -AtLogOn" in text
+    assert "New-ScheduledTaskSettingsSet" in text
+    assert "-RestartCount 999" in text
+    assert "-RestartInterval (New-TimeSpan -Minutes 1)" in text
+    assert "Register-ScheduledTask -TaskName $taskName" in text
+    assert 'Unregister-ScheduledTask -TaskName "Diva Store"' in text
+    # Re-assert the in-distro unit after an import.
+    assert "systemctl enable diva-store.service" in text
+    # The old Startup shortcut must not come back.
+    assert "New-Object -ComObject WScript.Shell" not in text
 
 
 def test_setup_cmd_runs_the_powershell_installer() -> None:

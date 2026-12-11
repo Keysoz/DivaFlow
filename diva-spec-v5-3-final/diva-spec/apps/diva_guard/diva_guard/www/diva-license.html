@@ -27,7 +27,7 @@
 			min-height: 100vh;
 			background: var(--bg);
 			color: var(--text);
-			font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", Arial, sans-serif;
+			font-family: "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", "DejaVu Sans", Tahoma, Arial, sans-serif;
 			line-height: 1.5;
 			display: flex;
 			justify-content: center;
@@ -158,8 +158,13 @@
 					<dd>{{ status.get('license_id') or "—" }}</dd>
 				</div>
 				<div class="detail">
+					{% if status.get('lifetime') %}
+					<dt>{{ _("License term") }}</dt>
+					<dd>{{ _("Perpetual") }}</dd>
+					{% else %}
 					<dt>{{ _("Subscription until") }}</dt>
 					<dd>{{ status.get('subscription_ends_on') or "—" }}</dd>
+					{% endif %}
 				</div>
 				<div class="detail">
 					<dt>{{ _("Trial ends") }}</dt>

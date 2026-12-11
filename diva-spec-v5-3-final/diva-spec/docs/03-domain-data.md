@@ -22,7 +22,7 @@
 No custom fields in ERPNext (DEC-04). The order reference lives in the standard `po_no` field.
 
 ## 2. Core tables (cloud-api)
-`resellers`, `reseller_identities`, `conversations`, `messages`, `media_assets`, `carts`, `cart_lines`, `orders`, `order_lines`, `order_events`, `payment_proofs`, `payment_ledger`, `shipments`, `shipment_events`, `outbox`, `inbound_events`, `dead_letters`, `posts`, `post_targets`, `price_observations`, `settings_versions`, `audit_log`, `catalog_cache_*`.
+`resellers`, `reseller_identities`, `conversations`, `messages`, `media_assets`, `carts`, `cart_lines`, `orders`, `order_lines`, `order_events`, `payment_proofs`, `payment_ledger`, `shipments`, `shipment_events`, `outbox`, `inbound_events`, `dead_letters`, `posts`, `post_targets`, `price_observations`, `settings_versions`, `audit_log`, `catalog_items`, `catalog_state`, `link_state`, `stock_alerts`, `telegram_users`, `telegram_updates`.
 
 ## 3. Core tables (local-api)
 `override_audit` (mirror), `barcode_cache`, `label_jobs`, `sync_cursor`, `audit_log`. Held sales and shifts live in POSNext and ERPNext POS entries.

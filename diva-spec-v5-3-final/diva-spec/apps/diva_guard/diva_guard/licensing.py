@@ -30,7 +30,7 @@ from rules_engine import licensing as rules
 # The vendor public key is safe to ship; the matching private key is never in
 # the repository (see docs/30-licensing.md). Rotating the pair means issuing new
 # keys and rebuilding the image.
-PUBLIC_KEY_HEX = "1a43cbcaa1512a4575d881411fb4b313f23711ef0905887b8e95549f37694790"
+PUBLIC_KEY_HEX = "a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787"
 
 INSTALLATION_ID_KEY = "diva_installation_id"
 STATUS_CACHE_KEY = "diva_guard:license_status"
@@ -154,6 +154,8 @@ def _status_message(state: dict) -> str:
 	if reason in (rules.REASON_TRIAL, rules.REASON_NOT_STARTED):
 		return _("Trial: {0} days left").format(days)
 	if reason == rules.REASON_ACTIVE:
+		if state.get("lifetime"):
+			return _("Licensed to {0} (perpetual)").format(state.get("customer", ""))
 		return _("Licensed to {0} until {1}").format(
 			state.get("customer", ""), state.get("subscription_ends_on", "")
 		)
@@ -198,6 +200,7 @@ def _compute_status() -> dict:
 			"trial_ends_on": None,
 			"subscription_ends_on": None,
 			"clock_tamper": False,
+			"lifetime": False,
 			"key_present": False,
 			"key_valid": False,
 			"error": "licensing_not_installed",
@@ -232,6 +235,7 @@ def _compute_status() -> dict:
 		key_present=key_present,
 		key_valid=payload is not None,
 		clock_tamper=_clock_tamper(single),
+		lifetime=bool((payload or {}).get("lifetime", False)),
 	)
 	state.update(
 		installation_id=install,
@@ -341,6 +345,7 @@ def activate(key_text: str) -> dict:
 	single.edition = payload["edition"].title()
 	single.issued_on = payload["issued"]
 	single.subscription_until = payload["subscription_until"]
+	single.lifetime = 1 if payload.get("lifetime") else 0
 	single.grace_days = payload["grace_days"]
 	single.features_json = json.dumps(payload["features"], ensure_ascii=False, indent=1)
 	single.limits_json = json.dumps(payload["limits"], sort_keys=True, indent=1)

@@ -3,10 +3,13 @@
 The installer creates an empty ERPNext site, installs the Diva apps and calls
 :func:`prepare_first_run`. The web wizard then creates the Company with the
 owner's name and abbreviation, and :func:`apply_configuration` applies
-``infra/erpnext-config/config.yaml`` once the wizard has committed.
+``infra/erpnext-config/config.yaml`` and ``infra/erpnext-config/desk.yaml`` once
+the wizard has committed.
 
-The config is applied through the same REST script the rest of the project uses
-(``infra/erpnext-config/apply.py``), so no rule or setting is duplicated here.
+Both are applied through the same REST scripts the rest of the project uses
+(``apply.py`` and ``apply_desk.py``), so no rule or setting is duplicated here.
+The desk layout must be applied on a fresh install: without the Diva Store,
+Diva Reports and Diva Guard workspaces their desk routes 404.
 It runs in an RQ worker, not in the web request: a first apply takes minutes and
 the wizard must be able to show progress instead of timing out.
 """
@@ -24,6 +27,8 @@ CONFIG_STATUS_KEY = "diva_guard:config_status"
 CONFIG_STATUS_TTL_SECONDS = 7 * 24 * 3600
 DEFAULT_CONFIG = "/home/frappe/frappe-bench/infra/erpnext-config/config.yaml"
 DEFAULT_APPLY = "/home/frappe/frappe-bench/infra/erpnext-config/apply.py"
+DEFAULT_DESK_CONFIG = "/home/frappe/frappe-bench/infra/erpnext-config/desk.yaml"
+DEFAULT_DESK_APPLY = "/home/frappe/frappe-bench/infra/erpnext-config/apply_desk.py"
 DEFAULT_URL = "http://frontend:8080"
 
 
@@ -33,6 +38,14 @@ def _config_path() -> Path:
 
 def _apply_path() -> Path:
 	return Path(os.environ.get("DIVA_APPLY_PATH", DEFAULT_APPLY))
+
+
+def _desk_config_path() -> Path:
+	return Path(os.environ.get("DIVA_DESK_CONFIG_PATH", DEFAULT_DESK_CONFIG))
+
+
+def _desk_apply_path() -> Path:
+	return Path(os.environ.get("DIVA_DESK_APPLY_PATH", DEFAULT_DESK_APPLY))
 
 
 def _set_status(status: str, error: str = "") -> None:
@@ -169,27 +182,45 @@ def ensure_api_credentials() -> dict:
 	return {"status": "ok"}
 
 
-def apply_configuration(company: str, abbr: str) -> dict:
-	"""Apply ``config.yaml`` for the identity chosen in the wizard.
+def _run_script(
+	script: Path,
+	arguments: list[str],
+	env: dict[str, str],
+	timeout: int,
+	label: str,
+) -> tuple[subprocess.CompletedProcess[str] | None, str]:
+	"""Run one config script in the worker; return it and any failure message.
 
-	Run by an RQ worker after ``complete_setup`` commits. Idempotent: a retry
-	after a partial run only adds what is missing.
+	A timeout is recorded as a failure here so the wizard sees the state, and the
+	caller stops before applying the next step.
 	"""
-	config_path, apply_path = _config_path(), _apply_path()
-	if not config_path.is_file() or not apply_path.is_file():
-		message = f"Configuration files not found: {config_path}, {apply_path}"
+	try:
+		completed = subprocess.run(
+			[sys.executable, str(script), *arguments],
+			env=env,
+			capture_output=True,
+			text=True,
+			timeout=timeout,
+			check=False,
+		)
+	except subprocess.TimeoutExpired:
+		message = f"{label} timed out after {timeout // 60} minutes."
 		_set_status("failed", message)
 		frappe.log_error(title="Diva setup configuration", message=message)
-		return {"status": "failed", "error": message}
+		return None, message
+	return completed, ""
 
+
+def _apply_env() -> dict[str, str] | None:
+	"""Environment for the config scripts, or None when the API key is absent.
+
+	The scripts authenticate with the Administrator API key/secret stored in
+	``site_config.json``; the admin password is never passed or logged.
+	"""
 	api_key = frappe.conf.get("diva_api_key")
 	api_secret = frappe.conf.get("diva_api_secret")
 	if not (api_key and api_secret):
-		message = "Diva API credentials are missing; run diva_guard.setup.ensure_api_credentials."
-		_set_status("failed", message)
-		frappe.log_error(title="Diva setup configuration", message=message)
-		return {"status": "failed", "error": message}
-
+		return None
 	env = os.environ.copy()
 	env.update(
 		{
@@ -198,40 +229,80 @@ def apply_configuration(company: str, abbr: str) -> dict:
 			"ERPNEXT_API_SECRET": str(api_secret),
 		}
 	)
-	command = [
-		sys.executable,
-		str(apply_path),
-		"--config",
-		str(config_path),
-		"--apply",
-		"--strict",
-		"--company",
-		company,
-		"--abbr",
-		abbr,
+	return env
+
+
+def apply_configuration(company: str, abbr: str) -> dict:
+	"""Apply ``config.yaml`` then ``desk.yaml`` for the wizard's identity.
+
+	Run by an RQ worker after ``complete_setup`` commits. Idempotent: a retry
+	after a partial run only adds what is missing. The desk layout runs after the
+	config so the Diva Store, Diva Reports and Diva Guard workspaces exist on a
+	fresh install; their desk routes 404 without them.
+	"""
+	config_path, apply_path = _config_path(), _apply_path()
+	desk_config_path, desk_apply_path = _desk_config_path(), _desk_apply_path()
+	missing = [
+		str(path)
+		for path in (config_path, apply_path, desk_config_path, desk_apply_path)
+		if not path.is_file()
 	]
-	_set_status("running")
-	try:
-		completed = subprocess.run(
-			command,
-			env=env,
-			capture_output=True,
-			text=True,
-			timeout=1800,
-			check=False,
-		)
-	except subprocess.TimeoutExpired:
-		message = "Configuration timed out after 30 minutes."
+	if missing:
+		message = f"Configuration files not found: {', '.join(missing)}"
 		_set_status("failed", message)
 		frappe.log_error(title="Diva setup configuration", message=message)
 		return {"status": "failed", "error": message}
 
-	if completed.returncode != 0:
-		tail = (completed.stderr or completed.stdout or "").strip()[-4000:]
+	env = _apply_env()
+	if env is None:
+		message = "Diva API credentials are missing; run diva_guard.setup.ensure_api_credentials."
+		_set_status("failed", message)
+		frappe.log_error(title="Diva setup configuration", message=message)
+		return {"status": "failed", "error": message}
+	_set_status("running")
+
+	config_run, error = _run_script(
+		apply_path,
+		[
+			"--config",
+			str(config_path),
+			"--apply",
+			"--strict",
+			"--company",
+			company,
+			"--abbr",
+			abbr,
+		],
+		env,
+		1800,
+		"Configuration",
+	)
+	if config_run is None:
+		return {"status": "failed", "error": error}
+	if config_run.returncode != 0:
+		tail = (config_run.stderr or config_run.stdout or "").strip()[-4000:]
 		_set_status("failed", tail or "Configuration failed.")
 		frappe.log_error(
 			title="Diva setup configuration",
-			message=f"apply.py exited {completed.returncode}\n\n{tail}",
+			message=f"apply.py exited {config_run.returncode}\n\n{tail}",
+		)
+		return {"status": "failed", "error": tail}
+
+	desk_run, error = _run_script(
+		desk_apply_path,
+		["--config", str(desk_config_path), "--apply"],
+		env,
+		1800,
+		"Desk layout",
+	)
+	if desk_run is None:
+		return {"status": "failed", "error": error}
+	if desk_run.returncode != 0:
+		tail = (desk_run.stderr or desk_run.stdout or "").strip()[-4000:]
+		_set_status("failed", tail or "Desk layout failed.")
+		frappe.log_error(
+			title="Diva setup configuration",
+			message=f"apply_desk.py exited {desk_run.returncode}\n\n{tail}",
 		)
 		return {"status": "failed", "error": tail}
 
@@ -240,6 +311,54 @@ def apply_configuration(company: str, abbr: str) -> dict:
 		"Diva configuration applied for %s (%s): %s",
 		company,
 		abbr,
-		(completed.stdout or "").strip()[-2000:],
+		((config_run.stdout or "") + (desk_run.stdout or "")).strip()[-2000:],
 	)
+	return {"status": "ok"}
+
+
+def repair_desk_layout_if_configured() -> dict:
+	"""Apply the desk layout to an already-configured site (upgrade path).
+
+	A fresh install applies ``desk.yaml`` from the wizard, but
+	``apply_configuration`` never runs again once ``setup_complete`` is 1. A site
+	created by an older build would therefore keep returning 404 for
+	``/desk/diva-store`` and ``/desk/diva-guard`` after an upgrade. The Windows
+	installer calls this after the stack is up: it skips an unconfigured site
+	(the wizard will apply everything) and is idempotent on a configured one.
+	"""
+	if not frappe.db.get_single_value("System Settings", "setup_complete"):
+		return {"status": "skipped", "reason": "setup is not complete"}
+
+	desk_config_path, desk_apply_path = _desk_config_path(), _desk_apply_path()
+	missing = [str(path) for path in (desk_config_path, desk_apply_path) if not path.is_file()]
+	if missing:
+		message = f"Desk layout files not found: {', '.join(missing)}"
+		frappe.log_error(title="Diva desk repair", message=message)
+		return {"status": "failed", "error": message}
+
+	ensure_api_credentials()
+	env = _apply_env()
+	if env is None:
+		message = "Diva API credentials are missing; run diva_guard.setup.ensure_api_credentials."
+		frappe.log_error(title="Diva desk repair", message=message)
+		return {"status": "failed", "error": message}
+
+	desk_run, error = _run_script(
+		desk_apply_path,
+		["--config", str(desk_config_path), "--apply"],
+		env,
+		1800,
+		"Desk layout",
+	)
+	if desk_run is None:
+		return {"status": "failed", "error": error}
+	if desk_run.returncode != 0:
+		tail = (desk_run.stderr or desk_run.stdout or "").strip()[-4000:]
+		frappe.log_error(
+			title="Diva desk repair",
+			message=f"apply_desk.py exited {desk_run.returncode}\n\n{tail}",
+		)
+		return {"status": "failed", "error": tail}
+
+	frappe.logger("diva_guard").info("Diva desk layout repaired: %s", (desk_run.stdout or "").strip()[-2000:])
 	return {"status": "ok"}

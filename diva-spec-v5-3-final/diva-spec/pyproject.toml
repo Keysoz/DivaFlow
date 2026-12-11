@@ -10,10 +10,12 @@ members = [
 
 [dependency-groups]
 dev = [
+  "cryptography>=50.0.2",
   "httpx>=0.28",
   "mypy>=1.13",
   "pytest>=8.3",
   "pytest-cov>=6.0",
+  "requests>=2.34.2",
   "ruff>=0.8",
   "types-PyYAML>=6.0",
 ]

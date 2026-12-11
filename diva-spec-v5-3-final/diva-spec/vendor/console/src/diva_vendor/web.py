@@ -1,8 +1,10 @@
 """Local web UI for the Diva vendor console (VEN-01).
 
-Bound to ``127.0.0.1`` only. The console keeps the customer ledger, signs keys
-with the vendor private key and exports the one-line key file. It is not part of
-the store image and is never shipped to customers.
+Listens on ``127.0.0.1`` by default. The console keeps the customer ledger, signs
+keys with the vendor private key and exports the one-line key file. It is not part
+of the store image and is never shipped to customers. A vendor running it inside
+a VM can set ``host`` in ``config.json`` (or pass ``--host``) to open it from the
+host browser on a trusted network; the packaged service stays on loopback.
 """
 
 from __future__ import annotations

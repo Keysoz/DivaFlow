@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ t('customers.new') }}{% endblock %}
+{% block content %}
+<h1>{{ t('customers.new') }}</h1>
+<form method="post" action="/customers/new" class="stack panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="grid2">
+    <label>{{ t('customers.name_ar') }}<input name="name_ar" required autofocus></label>
+    <label>{{ t('customers.name_en') }}<input name="name_en"></label>
+  </div>
+  <div class="grid2">
+    <label>{{ t('customers.phone') }}<input name="phone" inputmode="tel"></label>
+    <label>{{ t('customers.email') }}<input name="email" type="email"></label>
+  </div>
+  <label>{{ t('customers.tax_id') }}<input name="tax_id"></label>
+  <label>{{ t('customers.address') }}<textarea name="address" rows="2"></textarea></label>
+  <label>{{ t('customers.notes') }}<textarea name="notes" rows="3"></textarea></label>
+  <div class="actions">
+    <button type="submit">{{ t('action.save') }}</button>
+    <a class="button secondary" href="/customers">{{ t('action.cancel') }}</a>
+  </div>
+</form>
+{% endblock %}

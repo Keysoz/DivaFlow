@@ -32,12 +32,24 @@ class Settings(BaseSettings):
     link_watchdog_enabled: bool = False
     link_check_interval_seconds: int = 15
     catalog_full_reconcile_hours: int = 24
+    stock_alerts_enabled: bool = False
+    stock_alert_interval_minutes: int = 15
+    large_document_alerts_enabled: bool = False
+    large_document_alert_interval_minutes: int = 5
+    license_alerts_enabled: bool = False
+    license_alert_interval_hours: int = 24
+    daily_summary_enabled: bool = False
+    daily_summary_hour: int = 21
+    daily_summary_interval_minutes: int = 5
     telegram_bot_token: SecretStr = SecretStr("")
     telegram_webhook_secret: SecretStr = SecretStr("")
     telegram_webhook_url: str = ""
     telegram_owner_chat_id: str = ""
     telegram_api_base_url: str = "https://api.telegram.org"
     telegram_timeout_seconds: float = 10.0
+    # Dev only: receive updates with getUpdates instead of a public webhook.
+    telegram_polling_enabled: bool = False
+    telegram_poll_timeout_seconds: int = 20
 
     def validate_for_runtime(self) -> None:
         if self.environment not in {"dev", "staging", "production"}:
@@ -64,8 +76,31 @@ class Settings(BaseSettings):
             raise RuntimeError("CATALOG_FULL_RECONCILE_HOURS must be positive")
         if self.link_watchdog_enabled and not self.store_gateway_url:
             raise RuntimeError("STORE_GATEWAY_URL must be set when LINK_WATCHDOG_ENABLED is true")
+        if self.stock_alert_interval_minutes < 1:
+            raise RuntimeError("STOCK_ALERT_INTERVAL_MINUTES must be positive")
+        if self.stock_alerts_enabled and not self.store_gateway_url:
+            raise RuntimeError("STORE_GATEWAY_URL must be set when STOCK_ALERTS_ENABLED is true")
+        if self.large_document_alert_interval_minutes < 1:
+            raise RuntimeError("LARGE_DOCUMENT_ALERT_INTERVAL_MINUTES must be positive")
+        if self.large_document_alerts_enabled and not self.store_gateway_url:
+            raise RuntimeError(
+                "STORE_GATEWAY_URL must be set when LARGE_DOCUMENT_ALERTS_ENABLED is true"
+            )
+        if self.license_alert_interval_hours < 1:
+            raise RuntimeError("LICENSE_ALERT_INTERVAL_HOURS must be positive")
+        if self.license_alerts_enabled and not self.store_gateway_url:
+            raise RuntimeError("STORE_GATEWAY_URL must be set when LICENSE_ALERTS_ENABLED is true")
         if self.telegram_timeout_seconds <= 0:
             raise RuntimeError("TELEGRAM_TIMEOUT_SECONDS must be positive")
+        if self.telegram_polling_enabled:
+            if self.environment != "dev":
+                raise RuntimeError(
+                    "TELEGRAM_POLLING_ENABLED is a development mode; production uses the webhook"
+                )
+            if not self.telegram_bot_token.get_secret_value():
+                raise RuntimeError("TELEGRAM_BOT_TOKEN must be set when polling is enabled")
+            if self.telegram_poll_timeout_seconds < 0:
+                raise RuntimeError("TELEGRAM_POLL_TIMEOUT_SECONDS must be zero or positive")
         secret = self.telegram_webhook_secret.get_secret_value()
         if secret and not WEBHOOK_SECRET_PATTERN.fullmatch(secret):
             raise RuntimeError(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Generator
 from dataclasses import dataclass, field
@@ -16,11 +17,20 @@ from cloud_api.alerts import ALERT_KINDS
 from cloud_api.config import Settings, get_settings
 from cloud_api.i18n import LANGUAGES, keys, language_for, t
 from cloud_api.link import record_link_health
-from cloud_api.models import AuditLog, LinkState, TelegramUpdateLog, TelegramUser, User
+from cloud_api.models import (
+    AuditLog,
+    LinkState,
+    StockAlert,
+    TelegramUpdateLog,
+    TelegramUser,
+    User,
+    utcnow,
+)
 from cloud_api.routers import telegram as telegram_router
 from cloud_api.schemas import GatewayHealthResponse
 from cloud_api.security import create_access_token
 from cloud_api.telegram_client import TelegramClient, TelegramError
+from cloud_api.telegram_polling import poll_once, run_telegram_polling
 from rules_engine import COMMAND_ROLES
 
 SECRET = "test-webhook-secret"
@@ -34,6 +44,14 @@ class FakeTelegram:
     webhooks: list[tuple[str, str]] = field(default_factory=list)
     deleted_webhooks: int = 0
     closed: int = 0
+    pending: list[list[dict[str, object]]] = field(default_factory=list)
+    offsets: list[int | None] = field(default_factory=list)
+
+    def get_updates(
+        self, *, offset: int | None = None, timeout: int = 25, limit: int = 50
+    ) -> list[dict[str, object]]:
+        self.offsets.append(offset)
+        return self.pending.pop(0) if self.pending else []
 
     def send_message(
         self,
@@ -224,6 +242,53 @@ class TestWebhook:
         client.post("/telegram/webhook", json=_update(6, 42, "/orders"), headers=HEADERS)
 
         assert "أمر غير معروف" in str(fake_telegram.messages[0]["text"])
+
+    def test_a_manager_reads_the_low_stock_list(
+        self, client: TestClient, db_session: Session, fake_telegram: FakeTelegram
+    ) -> None:
+        admin = _add_user(db_session, "admin@diva.example.com", "admin")
+        _link(db_session, admin, 43)
+        db_session.add(
+            StockAlert(
+                item_code="RD-123",
+                item_name="ASD",
+                warehouse="Main Inventory - DD",
+                stock_uom="Nos",
+                state="low",
+                qty="30",
+                threshold="120",
+                updated_at=utcnow(),
+            )
+        )
+        db_session.commit()
+
+        client.post("/telegram/webhook", json=_update(30, 43, "/stock"), headers=HEADERS)
+
+        message = fake_telegram.messages[0]
+        text = str(message["text"])
+        assert "ASD" in text
+        assert "Main Inventory - DD" in text
+        assert "2.5 دستة" in text
+
+    def test_an_empty_stock_list_says_so(
+        self, client: TestClient, db_session: Session, fake_telegram: FakeTelegram
+    ) -> None:
+        admin = _add_user(db_session, "admin@diva.example.com", "admin")
+        _link(db_session, admin, 43)
+
+        client.post("/telegram/webhook", json=_update(31, 43, "/stock"), headers=HEADERS)
+
+        assert str(fake_telegram.messages[0]["text"]) == t("bot.stock.empty")
+
+    def test_a_staff_user_cannot_read_the_stock(
+        self, client: TestClient, db_session: Session, fake_telegram: FakeTelegram
+    ) -> None:
+        staff = _add_user(db_session, "staff@diva.example.com", "staff")
+        _link(db_session, staff, 42)
+
+        client.post("/telegram/webhook", json=_update(32, 42, "/stock"), headers=HEADERS)
+
+        assert str(fake_telegram.messages[0]["text"]) == t("bot.denied")
 
     def test_a_retried_update_runs_only_once(
         self, client: TestClient, db_session: Session, fake_telegram: FakeTelegram
@@ -472,10 +537,17 @@ class TestTranslations:
             "bot.link.refresh",
             "bot.link.checked",
             "bot.link.failed",
+            "bot.stock.header",
+            "bot.stock.empty",
+            "alert.stock_low",
+            "alert.stock_line",
+            "alert.stock_other",
+            "alert.stock_more",
         }
         referenced |= {f"role.{role}" for role in ("owner", "admin", "staff")}
         referenced |= {f"alert.{kind}" for kind in ALERT_KINDS}
         referenced.add("alert.link_detail")
+        referenced |= {"unit.dozen", "unit.nos"}
         for language in LANGUAGES:
             present = keys(language)
             assert referenced <= present, referenced - present
@@ -491,6 +563,84 @@ class TestTranslations:
     def test_an_unknown_key_fails_loudly(self) -> None:
         with pytest.raises(KeyError):
             t("bot.does_not_exist")
+
+
+class TestPolling:
+    def test_poll_once_handles_a_batch_and_returns_the_next_offset(
+        self, db_session: Session, fake_telegram: FakeTelegram
+    ) -> None:
+        staff = _add_user(db_session, "staff@diva.example.com", "staff")
+        _link(db_session, staff, 42)
+        fake_telegram.pending.append([_update(10, 42, "/help"), _update(11, 42, "/whoami")])
+
+        next_offset = poll_once(db_session, fake_telegram, offset=None)  # type: ignore[arg-type]
+
+        assert next_offset == 12
+        assert len(fake_telegram.messages) == 2
+        assert fake_telegram.offsets == [None]
+
+    def test_poll_once_returns_none_when_nothing_arrived(
+        self, db_session: Session, fake_telegram: FakeTelegram
+    ) -> None:
+        assert poll_once(db_session, fake_telegram, offset=5) is None  # type: ignore[arg-type]
+
+    def test_poll_once_ignores_a_malformed_update_and_keeps_the_batch(
+        self, db_session: Session, fake_telegram: FakeTelegram
+    ) -> None:
+        staff = _add_user(db_session, "staff@diva.example.com", "staff")
+        _link(db_session, staff, 42)
+        fake_telegram.pending.append(
+            [
+                {"update_id": 20, "message": {"chat": {"id": 42}, "text": "/help"}},  # no from
+                _update(21, 42, "/help"),
+            ]
+        )
+
+        next_offset = poll_once(db_session, fake_telegram, offset=None)  # type: ignore[arg-type]
+
+        assert next_offset == 22
+        assert len(fake_telegram.messages) == 1
+
+    def test_polling_is_refused_outside_dev(self) -> None:
+        settings = Settings(
+            environment="production",
+            jwt_secret="x" * 40,
+            mfa_encryption_key="y" * 40,
+            bootstrap_token="z" * 20,
+            telegram_bot_token="123:abc",
+            telegram_webhook_secret="good_secret-1",
+            telegram_polling_enabled=True,
+        )
+        with pytest.raises(RuntimeError, match="development mode"):
+            settings.validate_for_runtime()
+
+    def test_polling_needs_a_token(self) -> None:
+        settings = Settings(environment="dev", telegram_polling_enabled=True)
+        with pytest.raises(RuntimeError, match="TELEGRAM_BOT_TOKEN"):
+            settings.validate_for_runtime()
+
+    def test_the_loop_deletes_the_webhook_before_polling(self) -> None:
+        fake = FakeTelegram()
+
+        async def scenario() -> None:
+            stop = asyncio.Event()
+            offsets: list[int | None] = []
+
+            def tick(offset: int | None) -> int | None:
+                offsets.append(offset)
+                stop.set()
+                return 99
+
+            await run_telegram_polling(
+                client=fake,  # type: ignore[arg-type]
+                tick=tick,
+                stop=stop,
+                poll_timeout=0,
+            )
+            assert offsets == [None]
+
+        asyncio.run(scenario())
+        assert fake.deleted_webhooks == 1
 
 
 class TestTelegramSettings:

@@ -103,6 +103,176 @@ class GatewayHealthResponse(BaseModel):
     service: str = "diva-local-api"
 
 
+class GatewayWarehouseQty(BaseModel):
+    warehouse: str
+    qty: str
+
+
+class GatewayStockItem(BaseModel):
+    """One item×warehouse below threshold (mirrors local_api.models)."""
+
+    item_code: str
+    item_name: str
+    stock_uom: str
+    warehouse: str
+    qty: str
+    threshold: str
+    state: Literal["low", "out"]
+    other_warehouses: list[GatewayWarehouseQty] = Field(default_factory=list)
+
+
+class GatewayLowStockPage(BaseModel):
+    checked_at: str
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    skipped_uom_items: int = 0
+    items: list[GatewayStockItem] = Field(default_factory=list)
+
+
+class GatewayLargeDocument(BaseModel):
+    """One submitted document above its threshold (mirrors local_api.models)."""
+
+    doctype: str
+    name: str
+    party: str = ""
+    party_name: str = ""
+    total: str
+    currency: str = "EGP"
+    posting_date: str = ""
+    posting_time: str = ""
+    modified: str = ""
+
+
+class GatewayLargeDocumentsPage(BaseModel):
+    checked_at: str
+    since: str | None = None
+    cursor: str | None = None
+    thresholds: dict[str, str] = Field(default_factory=dict)
+    documents: list[GatewayLargeDocument] = Field(default_factory=list)
+
+
+class GatewayLicense(BaseModel):
+    """The store's licence snapshot (mirrors local_api.models)."""
+
+    available: bool = True
+    checked_at: str
+    state: str = ""
+    reason: str = ""
+    read_only: bool = False
+    in_grace: bool = False
+    days_left: int | None = None
+    subscription_ends_on: str | None = None
+    trial_ends_on: str | None = None
+    lifetime: bool = False
+    customer: str = ""
+    edition: str = ""
+    license_id: str = ""
+    grace_days: int = 0
+
+
+class GatewayDailySummary(BaseModel):
+    """The store's one-day numbers (mirrors local_api.models)."""
+
+    checked_at: str
+    business_date: str
+    currency: str
+    sales_total: str
+    invoice_count: int
+    return_count: int
+    return_total: str
+    cash_collected: str
+    low_stock_count: int
+    out_of_stock_count: int
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    skipped_uom_items: int = 0
+
+
+class DailySummaryOut(BaseModel):
+    business_date: str | None
+    currency: str
+    sales_total: str
+    invoice_count: int
+    return_count: int
+    cash_collected: str
+    low_stock_count: int
+    out_of_stock_count: int
+    sent_at: datetime | None
+    updated_at: datetime | None
+
+
+class DailySummaryCheckOut(BaseModel):
+    checked_at: datetime
+    business_date: str
+    due: bool
+    sent: int = 0
+    currency: str = ""
+    sales_total: str = "0"
+    invoice_count: int = 0
+    cash_collected: str = "0"
+    low_stock_count: int = 0
+    out_of_stock_count: int = 0
+
+
+class LicenseAlertOut(BaseModel):
+    available: bool
+    state: str
+    days_left: int | None
+    expires_on: str | None
+    customer: str
+    edition: str
+    last_alerted_at: datetime | None
+    updated_at: datetime | None
+
+
+class LicenseCheckOut(BaseModel):
+    checked_at: datetime
+    available: bool = True
+    state: str = ""
+    days_left: int | None = None
+    alerted: int = 0
+
+
+class DocumentAlertOut(BaseModel):
+    doctype: str
+    name: str
+    party: str
+    party_name: str
+    total: str
+    currency: str
+    posting_date: str
+    posting_time: str
+    modified: str
+    alerted_at: datetime | None
+
+
+class LargeDocumentCheckOut(BaseModel):
+    checked_at: datetime
+    scanned: int = 0
+    alerted: int = 0
+    seeded: bool = False
+
+
+class StockAlertOut(BaseModel):
+    item_code: str
+    item_name: str
+    warehouse: str
+    stock_uom: str
+    state: str
+    qty: str
+    threshold: str
+    updated_at: datetime
+    last_alerted_at: datetime | None
+
+
+class StockCheckOut(BaseModel):
+    checked_at: datetime
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    low: int = 0
+    alerted: int = 0
+
+
 class LinkStateOut(BaseModel):
     state: str
     consecutive_failures: int

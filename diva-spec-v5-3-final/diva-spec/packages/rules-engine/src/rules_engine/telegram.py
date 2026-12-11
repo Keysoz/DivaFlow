@@ -24,6 +24,7 @@ COMMAND_ROLES: dict[str, frozenset[str]] = {
     "/help": ALL_ROLES,
     "/whoami": ALL_ROLES,
     "/link": MANAGER_ROLES,
+    "/stock": MANAGER_ROLES,
 }
 
 # Inline buttons carry an action in ``callback_data``.

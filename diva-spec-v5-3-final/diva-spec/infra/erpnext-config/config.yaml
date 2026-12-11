@@ -2060,6 +2060,198 @@ records:
     match: { language: ar, source_text: "The license was activated." }
     set: { translated_text: "تم تفعيل الترخيص." }
 
+  - doctype: Translation
+    match: { language: ar, source_text: "Cashier discount limit %" }
+    set: { translated_text: "حد خصم الكاشير %" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Manager discount limit %" }
+    set: { translated_text: "حد خصم المدير %" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enforce minimum quantity" }
+    set: { translated_text: "تفعيل الحد الأدنى للكمية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enforce price-list integrity" }
+    set: { translated_text: "تفعيل سلامة قائمة الأسعار" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Block counter credit and partial payment" }
+    set: { translated_text: "منع الآجل والدفع الجزئي في الكاشير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enforce available stock" }
+    set: { translated_text: "تفعيل التحقق من المخزون المتاح" }
+
+  - doctype: Translation
+    match: { language: ar, source_text: "Link status" }
+    set: { translated_text: "حالة الربط" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Bot token" }
+    set: { translated_text: "رمز البوت" }
+
+  - doctype: Translation
+    match: { language: ar, source_text: "Product Info Settings" }
+    set: { translated_text: "إعدادات معلومات المنتج" }
+  - doctype: Translation
+    match: { language: ar, source_text: "License Settings" }
+    set: { translated_text: "إعدادات الترخيص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Telegram Settings" }
+    set: { translated_text: "إعدادات تلجرام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Guard Settings" }
+    set: { translated_text: "إعدادات الحماية" }
+
+  # DEC-127: the six per-app Desk settings pages.
+  # Arabic first; a native review still owed (AGENTS.md localization rule).
+  - doctype: Translation
+    match: { language: ar, source_text: "Only a System Manager can change Diva settings." }
+    set: { translated_text: "لا يمكن تعديل إعدادات ديفا إلا بواسطة مدير النظام." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva Guard settings" }
+    set: { translated_text: "إعدادات حماية ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open workspace" }
+    set: { translated_text: "فتح مساحة العمل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The manager PIN and its approval hashes are never shown here." }
+    set: { translated_text: "لا يتم عرض رمز المدير أو بصمات الموافقة هنا أبدًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva License settings" }
+    set: { translated_text: "إعدادات ترخيص ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expires on" }
+    set: { translated_text: "ينتهي في" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Lifetime" }
+    set: { translated_text: "دائم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open activation page" }
+    set: { translated_text: "فتح صفحة التفعيل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The licence key is verified on this store and never leaves it." }
+    set: { translated_text: "يتم التحقق من مفتاح الترخيص على هذا المتجر ولا يغادره أبدًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Telegram settings" }
+    set: { translated_text: "إعدادات تلجرام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Managed by the cloud" }
+    set: { translated_text: "تُدار من السحابة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stored in the cloud, never in the store" }
+    set: { translated_text: "محفوظ في السحابة، وليس في المتجر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Alerts" }
+    set: { translated_text: "التنبيهات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Low stock, large invoices, licence expiry, daily 21:00 summary" }
+    set: { translated_text: "نقص المخزون، الفواتير الكبيرة، انتهاء الترخيص، الملخص اليومي 21:00" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open the Control Room on the cloud to check the Telegram link." }
+    set: { translated_text: "افتح غرفة التحكم على السحابة للتحقق من ربط تلجرام." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva Store settings" }
+    set: { translated_text: "إعدادات متجر ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Company" }
+    set: { translated_text: "الشركة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Not configured" }
+    set: { translated_text: "غير مُهيّأ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Currency" }
+    set: { translated_text: "العملة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Warehouses" }
+    set: { translated_text: "المستودعات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "POS Profiles" }
+    set: { translated_text: "ملفات نقاط البيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open POS" }
+    set: { translated_text: "فتح نقطة البيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Store operations are configured through ERPNext; this page shows what is active." }
+    set: { translated_text: "تُهيّأ عمليات المتجر عبر ERPNext؛ تعرض هذه الصفحة ما هو نشط." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva Reports settings" }
+    set: { translated_text: "إعدادات تقارير ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva reports" }
+    set: { translated_text: "تقارير ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Print formats" }
+    set: { translated_text: "قوالب الطباعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reports and print formats are data; edit them in the report builder." }
+    set: { translated_text: "التقارير وقوالب الطباعة بيانات؛ عدّلها من منشئ التقارير." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Product Info settings" }
+    set: { translated_text: "إعدادات معلومات المنتج" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Product rules" }
+    set: { translated_text: "قواعد المنتج" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Active rules" }
+    set: { translated_text: "القواعد النشطة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Published rules" }
+    set: { translated_text: "القواعد المنشورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open product rules" }
+    set: { translated_text: "فتح قواعد المنتج" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open shop page" }
+    set: { translated_text: "فتح صفحة المتجر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Prices, minimum quantities and publish state live in Diva Product Rule." }
+    set: { translated_text: "الأسعار والحد الأدنى للكميات وحالة النشر موجودة في قاعدة المنتج ديفا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Saved" }
+    set: { translated_text: "تم الحفظ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load settings." }
+    set: { translated_text: "تعذّر تحميل الإعدادات." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not save settings." }
+    set: { translated_text: "تعذّر حفظ الإعدادات." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Read-only" }
+    set: { translated_text: "للقراءة فقط" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unknown Diva app." }
+    set: { translated_text: "تطبيق ديفا غير معروف." }
+  - doctype: Translation
+    match: { language: ar, source_text: "This app has no editable settings." }
+    set: { translated_text: "لا توجد إعدادات قابلة للتعديل في هذا التطبيق." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The settings must be a mapping of fields." }
+    set: { translated_text: "يجب أن تكون الإعدادات خريطة من الحقول." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The discount limit must be between 0 and 100." }
+    set: { translated_text: "يجب أن يكون حد الخصم بين 0 و100." }
+  - doctype: Translation
+    match: { language: ar, source_text: "The WhatsApp number is too long." }
+    set: { translated_text: "رقم واتساب طويل جدًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva settings updated: {0}" }
+    set: { translated_text: "تم تحديث إعدادات ديفا: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Grace" }
+    set: { translated_text: "فترة السماح" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Clock tamper" }
+    set: { translated_text: "تلاعب بالساعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "State" }
+    set: { translated_text: "الحالة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Settings" }
+    set: { translated_text: "الإعدادات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Loading…" }
+    set: { translated_text: "جارٍ التحميل…" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open" }
+    set: { translated_text: "فتح" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /desk/diva-store after login.

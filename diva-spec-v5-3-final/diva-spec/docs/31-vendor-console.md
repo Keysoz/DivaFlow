@@ -15,7 +15,9 @@ The vendor console is a small local web application that keeps that ledger and
 signs keys with the same code as the CLI. It is a single-user tool on the
 seller's own PC:
 
-- bound to `127.0.0.1` only, no remote access and no cloud dependency;
+- listens on `127.0.0.1` by default, with no cloud dependency; a vendor who runs
+  it in a VM sets `"host": "0.0.0.0"` in `config.json` (or passes `--host`) to
+  open it from the host browser on a trusted network;
 - Arabic-first with an English toggle, like the store;
 - stores customers, installations, licenses, renewals and payments in SQLite;
 - never ships to customers and never enters the store image or installer.
@@ -71,11 +73,13 @@ uv run diva-vendor serve
 
 Open `http://127.0.0.1:8090`. `init` asks for a password of at least eight
 characters and writes `~/.local/share/diva-vendor/config.json`, `ledger.db` and
-`backups/`, with the directory at `0700` and the files at `0600`. Use `--home`
-for a different folder, `--export-dir` for exported keys, and `--force` only
-when deliberately replacing the password or paths. `DIVA_VENDOR_HOME`,
-`DIVA_VENDOR_PRIVATE_KEY` (or `DIVA_VENDOR_KEY`) and `DIVA_VENDOR_EXPORT_DIR`
-override the defaults.
+`backups/`, with the directory at `0700` and the files at `0600`. Set `"host"`
+and `"port"` in `config.json` (or pass `--host` / `--port`) to change the bind
+address; keep the default loopback unless the machine is on a trusted network.
+Use `--home` for a different folder, `--export-dir` for exported keys, and
+`--force` only when deliberately replacing the password or paths.
+`DIVA_VENDOR_HOME`, `DIVA_VENDOR_PRIVATE_KEY` (or `DIVA_VENDOR_KEY`) and
+`DIVA_VENDOR_EXPORT_DIR` override the defaults.
 
 For a permanent install, run the service installer as root. It creates the
 `diva-vendor` system account, copies the console to `/opt/diva-vendor`, puts

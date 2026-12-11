@@ -20,7 +20,7 @@ from __future__ import annotations
 import base64
 import json
 from collections.abc import Mapping
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 # Defaults agreed with the owner (TASK-LIC-01): a 30-day trial and a 14-day
@@ -28,6 +28,12 @@ from typing import Any
 # usable while the renewal key travels; after it, Diva features become read-only.
 TRIAL_DAYS = 30
 GRACE_DAYS = 14
+# Owner decision (DEC-124): warn 30 days before the licence or trial ends, then
+# repeat at most once a week while it stays in the warning window.
+WARNING_DAYS = 30
+WARNING_REPEAT_DAYS = 7
+# The states that still leave the store usable and are worth warning about.
+WARNING_STATES = ("active", "trial", "grace")
 
 EDITIONS = ("basic", "pro", "enterprise")
 
@@ -225,6 +231,34 @@ def validate_payload(
     # Preserve any additional vendor fields (for example notes) so a future
     # payload does not need a release, but only after the known ones are clean.
     return normalized
+
+
+def should_warn_expiry(
+    *,
+    state: str,
+    days_left: int | None,
+    lifetime: bool,
+    last_alerted_at: datetime | None,
+    now: datetime,
+    lead_days: int = WARNING_DAYS,
+    repeat_days: int = WARNING_REPEAT_DAYS,
+) -> bool:
+    """Whether an expiry warning is due (DEC-124).
+
+    Warn inside the ``lead_days`` window while the licence is still usable
+    (active, trial or grace), never for a lifetime key, and repeat at most once
+    every ``repeat_days``. An already read-only licence is not "expiring" — the
+    store is already showing it.
+    """
+    if lifetime or state not in WARNING_STATES:
+        return False
+    if days_left is None or days_left > lead_days:
+        return False
+    if last_alerted_at is None:
+        return True
+    last = last_alerted_at if last_alerted_at.tzinfo else last_alerted_at.replace(tzinfo=UTC)
+    moment = now if now.tzinfo else now.replace(tzinfo=UTC)
+    return moment - last >= timedelta(days=int(repeat_days))
 
 
 def evaluate_license(

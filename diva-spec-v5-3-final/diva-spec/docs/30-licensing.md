@@ -124,7 +124,7 @@ Verify before sending (fails with exit code 1 on a tampered key):
 ```bash
 python scripts/diva-license.py verify \
   --key-file DIVA-EG-2027-0001.key \
-  --public-key 1a43cbcaa1512a4575d881411fb4b313f23711ef0905887b8e95549f37694790
+  --public-key a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787
 ```
 
 Renewals issue a new key for the same `installation_id`; the customer pastes

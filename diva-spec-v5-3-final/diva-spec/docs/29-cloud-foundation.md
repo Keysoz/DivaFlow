@@ -265,6 +265,148 @@ returned `Stores - DSC` with `RD-123` at 100 Dozens (stock UOM Dozen) and no
 alert, which is the correct answer for a 10-Dozen threshold, and answered 401
 without the service token.
 
+## Large-document alerts (DEC-123)
+
+The owner asked to hear when a single customer receipt crosses 50,000. That is
+**one rule, one document type**:
+
+- The watched document is the **Sales Invoice**, and the amount is
+  `base_grand_total` (company currency, so it does not move with exchange
+  rates). Purchase Receipt uses the same path but is **off by default**.
+- "Exceeds" is **strict**: exactly 50,000.00 does not alert. The predicate is
+  `rules_engine.large_documents.exceeds`, and the threshold parser refuses a
+  negative or unparsable amount instead of silently defaulting.
+- `local-api` serves `GET /gateway/large-documents` behind the service token and
+  returns a `modified` cursor. `doctype` narrows the feed so each document type
+  keeps its own cursor. Without `since` it returns the newest rows
+  (newest-first) so the cloud can seed.
+- The cloud only speaks. On its **first poll it seeds the cursor silently**, so
+  switching the feature on never dumps history into Telegram. Later polls ask
+  for rows newer than that feed's cursor, drop anything already in
+  `document_alerts` (unique on `(doctype, name)`), and advance the cursor only
+  after a message actually left. A failed send is retried on the next run; no Telegram token
+  means nothing is marked as reported.
+
+**Settings:**
+
+```
+LARGE_SALE_THRESHOLD=50000              # local-api; blank or 0 disables
+LARGE_PURCHASE_THRESHOLD=               # local-api; blank = off
+LARGE_DOCUMENT_ALERTS_ENABLED=false     # cloud; requires STORE_GATEWAY_URL
+LARGE_DOCUMENT_ALERT_INTERVAL_MINUTES=5 # cloud poll interval
+```
+
+**Endpoints:** `GET /admin/documents` lists what has been reported (newest
+first) and `POST /admin/documents/check` polls now. Both are admin-only and
+audited through the normal Telegram alert log.
+
+**Evidence:** `rules_engine` tests cover the strict boundary, blank/zero
+disabling, a negative and an unparsable threshold; the local endpoint is tested
+for the service token, the default sales-only rule, the purchase switch, the
+cursor and the newest-first seeding; the cloud side for silent seeding, a new
+document, dedupe, a failed send, no Telegram, cursor advance, the admin roles,
+the HTTP client and Arabic/English text. Alembic `0005_document_alerts` upgrades
+and downgrades cleanly.
+
+## Licence expiry alerts (DEC-124)
+
+The owner asked to hear before a Diva licence or trial runs out. The decision
+(2026-12-10): **warn 30 days before the end, repeat at most once a week** while
+the licence stays in the window. The store keeps deciding, the cloud keeps
+speaking:
+
+- `rules_engine.licensing.should_warn_expiry` is the one predicate:
+  `WARNING_DAYS = 30`, `WARNING_REPEAT_DAYS = 7`. It warns only while the store
+  is still usable (`active`, `trial`, `grace`). A **lifetime** key never warns;
+  an already read-only licence (`subscription_expired`, `trial_expired`,
+  `invalid_key`, `clock_tamper`) is not "expiring" — the store already shows it.
+- `diva_guard` owns key verification and the trial/grace clock. `local-api`
+  serves `GET /gateway/license` behind the service token and only forwards that
+  snapshot. A store without `diva_guard` answers `available: false`, so the cloud
+  stays quiet instead of failing every poll.
+- The cloud stores the snapshot and the last warning in `license_alert_state`
+  (Alembic `0006_license_alerts`). It warns on the first poll inside the window,
+  then not again for seven days. A **failed send leaves `last_alerted_at`
+  unset**, so the next run retries. A **changed expiry date** (the owner renewed)
+  resets the warning cycle, so a renewal is never silenced by the old window.
+- Trial, paid-subscription and grace states have their own Arabic-first and
+  English messages, with the customer and edition appended when known.
+
+**Settings:**
+
+```
+LICENSE_ALERTS_ENABLED=false          # cloud; requires STORE_GATEWAY_URL
+LICENSE_ALERT_INTERVAL_HOURS=24       # cloud poll interval
+```
+
+**Endpoints:** `GET /admin/license` returns the last snapshot; `POST
+/admin/license/check` reads the store now and warns if due. Both are admin-only;
+every send is audited as `telegram.alert_sent` / `telegram.alert_failed`.
+
+**Evidence:** the rule tests cover the 30/31-day boundary, lifetime, read-only
+states, grace, the weekly repeat, a naive timestamp and a missing day count; the
+local endpoint is tested for the service token, a normal snapshot, a lifetime key
+and a store without the app; the cloud side for first warning, silence outside
+the window, lifetime, read-only, the weekly cadence, renewal reset, a failed send
+retry, no Telegram, a missing app, a gateway failure, the admin roles, the audit
+entry, the HTTP client and Arabic/English text. Alembic `0006_license_alerts`
+upgrades and downgrades cleanly. Live on the dev ERPNext the adapter returned
+`active`, `days_left: 726`, customer `احمج`, edition `pro` — far outside the
+30-day window, so no alert, which is the correct answer.
+
+## The 21:00 daily summary (DEC-126)
+
+The owner chose four numbers for the end-of-day message: **today's sales
+total, the invoice count, the cash collected, and how many items are low or
+out**. It arrives at **21:00 Africa/Cairo**. The store computes, the cloud
+schedules and speaks:
+
+- `rules_engine.daily_summary` owns the money and the calendar. It sums the
+  **Cairo** trading day in `Decimal` (`business_date`), never the UTC day, so a
+  23:30 sale belongs to that day. `sales_total` is net of credit notes; returns
+  are counted separately and subtracted. `cash_collected` is customer money
+  received minus customer refunds — supplier payments and internal transfers
+  are not counter cash.
+- `local-api` serves `GET /gateway/daily-summary` behind the service token:
+  submitted Sales Invoices and customer Payment Entries for the Cairo date,
+  company-currency `base_*` amounts, the company currency read from ERPNext,
+  and the low/out counts from the **same** low-stock report the alert uses (so
+  the two can never disagree). An amount that is not a number and an unknown
+  payment type are refused, not treated as zero.
+- `summary_due` sends **once per trading date at 21:00 Cairo**. A restart after
+  21:00 does not repeat a summary that already left, and a restart before 21:00
+  does not send yesterday's numbers. Before 21:00 the store is not polled.
+- `daily_summary_state` (Alembic `0007_daily_summary`) records the last numbers
+  and the last successful send. `business_date` is only advanced when the
+  message actually left, so a failed send is retried on the next tick.
+- Arabic-first and English text, with a returns line only when there were
+  returns. Amounts use two decimals and a thousands separator, not floats.
+
+**Settings:**
+
+```
+DAILY_SUMMARY_ENABLED=false          # cloud; requires STORE_GATEWAY_URL
+DAILY_SUMMARY_HOUR=21                # Cairo hour
+DAILY_SUMMARY_INTERVAL_MINUTES=5     # how often the due check runs
+```
+
+**Endpoints:** `GET /admin/daily-summary` returns the last summary that left;
+`POST /admin/daily-summary/check` runs the due check now. Both are admin-only;
+sends are audited as `telegram.alert_sent` / `telegram.alert_failed`.
+
+**Evidence:** rule tests cover the Cairo date across midnight, a naive moment,
+net-of-returns maths, customer refunds, an empty day, a boolean string return,
+a non-numeric amount, an unknown payment type, the 21:00 boundary, once per
+date and an impossible hour. The local endpoint is tested for the service
+token, the four numbers, the currency, the low/out counts and decimal strings.
+The cloud side is tested for no store call before 21:00, one send per date, the
+next day, a failed-send retry, no Telegram, a gateway failure, the admin roles,
+the audit entry, the HTTP client and Arabic/English text. Alembic
+`0007_daily_summary` upgrades and downgrades cleanly. Live on the dev ERPNext,
+2026-12-10 returned zero invoices, `EGP`, and zero totals; the 2026-12-05 query
+returned `ACC-SINV-2026-00001` at `550.0`, which is the correct invoice for that
+date.
+
 ## Run locally
 
 ```

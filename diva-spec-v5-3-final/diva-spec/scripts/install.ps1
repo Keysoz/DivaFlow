@@ -502,6 +502,22 @@ function Wait-ForSite {
     Fail "The site did not respond within 30 minutes. Check logs with: wsl -d $script:Distro -u root -- docker compose -f /opt/diva/store.prod.yml logs create-site"
 }
 
+function Repair-DeskLayout {
+    # A fresh install applies the desk layout from the setup wizard. An existing
+    # site keeps setup_complete=1, so the wizard never runs again and an upgrade
+    # would leave /desk/diva-store and /desk/diva-guard at 404. The helper skips
+    # an unconfigured site, prints its result, and is idempotent on a configured
+    # one. A non-zero exit means it could not run at all; that is reported but
+    # does not fail the install because the store itself is healthy.
+    Write-Step "Checking the Diva desk layout..."
+    $code = Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site diva.local execute diva_guard.setup.repair_desk_layout_if_configured"
+    if ($code -ne 0) {
+        Write-Step "Desk layout repair could not run (exit $code). See the backend log; apply_desk.py can be run from infra/erpnext-config."
+        return
+    }
+    Write-Ok "Desk layout check finished."
+}
+
 function Show-Credentials {
     $admin = Get-Content $script:AdminFile -ErrorAction SilentlyContinue
     if (-not $admin -and (Test-Path $script:EnvFile)) {
@@ -545,6 +561,7 @@ function Install-Diva {
     Build-Assets
     Start-Stack
     Wait-ForSite
+    Repair-DeskLayout
     Show-Credentials
     Open-Browser
 }

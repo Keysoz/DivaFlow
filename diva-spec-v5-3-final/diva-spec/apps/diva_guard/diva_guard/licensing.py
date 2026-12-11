@@ -30,7 +30,7 @@ from rules_engine import licensing as rules
 # The vendor public key is safe to ship; the matching private key is never in
 # the repository (see docs/30-licensing.md). Rotating the pair means issuing new
 # keys and rebuilding the image.
-PUBLIC_KEY_HEX = "1a43cbcaa1512a4575d881411fb4b313f23711ef0905887b8e95549f37694790"
+PUBLIC_KEY_HEX = "a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787"
 
 INSTALLATION_ID_KEY = "diva_installation_id"
 STATUS_CACHE_KEY = "diva_guard:license_status"

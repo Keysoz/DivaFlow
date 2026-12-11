@@ -71,6 +71,76 @@ class GatewayLowStock(BaseModel):
     items: list[GatewayStockItem] = Field(default_factory=list)
 
 
+class GatewayDailySummary(BaseModel):
+    """One trading day's numbers for the 21:00 owner message (DEC-126).
+
+    Money is a decimal string in company currency; ``low_stock_count`` and
+    ``out_of_stock_count`` count item×warehouse entries, not unique items.
+    """
+
+    checked_at: str
+    business_date: str
+    currency: str
+    sales_total: str
+    invoice_count: int
+    return_count: int
+    return_total: str
+    cash_collected: str
+    low_stock_count: int
+    out_of_stock_count: int
+    warehouses: list[str] = Field(default_factory=list)
+    missing_warehouses: list[str] = Field(default_factory=list)
+    skipped_uom_items: int = 0
+
+
+class GatewayLargeDocument(BaseModel):
+    """One submitted document above its threshold (DEC-123)."""
+
+    doctype: str
+    name: str
+    party: str = ""
+    party_name: str = ""
+    total: str
+    currency: str = "EGP"
+    posting_date: str = ""
+    posting_time: str = ""
+    modified: str = ""
+
+
+class GatewayLargeDocuments(BaseModel):
+    """The large-document feed; ``cursor`` is the newest ``modified`` seen."""
+
+    checked_at: str
+    since: str | None = None
+    cursor: str | None = None
+    thresholds: dict[str, str] = Field(default_factory=dict)
+    documents: list[GatewayLargeDocument] = Field(default_factory=list)
+
+
+class GatewayLicense(BaseModel):
+    """The store's licence snapshot (DEC-124).
+
+    ``available`` is false when ``diva_guard`` is not installed; every other
+    field is then empty. The cloud only warns while the licence is still usable
+    (active, trial or grace), so it reads ``state`` and ``days_left``.
+    """
+
+    available: bool = True
+    checked_at: str
+    state: str = ""
+    reason: str = ""
+    read_only: bool = False
+    in_grace: bool = False
+    days_left: int | None = None
+    subscription_ends_on: str | None = None
+    trial_ends_on: str | None = None
+    lifetime: bool = False
+    customer: str = ""
+    edition: str = ""
+    license_id: str = ""
+    grace_days: int = 0
+
+
 class ItemResponse(BaseModel):
     item_code: str
     item_name: str

@@ -422,6 +422,9 @@ workspaces:
     shortcut_name: Items
     col: 3
   - type: shortcut
+    shortcut_name: Product Info
+    col: 3
+  - type: shortcut
     shortcut_name: Customers
     col: 3
   - type: shortcut
@@ -513,6 +516,10 @@ workspaces:
     type: URL
     url: /pos/
     icon: shopping-cart
+  - label: Product Info
+    type: URL
+    url: /product_info
+    icon: search
   - label: Party Statement
     type: Report
     link_to: Party Statement
@@ -1150,3 +1157,13 @@ workspaces:
     link_type: DocType
     link_to: Customer
     icon: users
+
+# Append-only shortcuts for the standard ERPNext workspaces (the file above
+# declares Diva's own workspaces; these are merged into the stock ones).
+standard_shortcuts:
+- workspace: Stock
+  label: Product Info
+  type: URL
+  url: /product_info
+  icon: search
+  col: 3

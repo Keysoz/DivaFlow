@@ -28,6 +28,21 @@ DOCKERIGNORE = ROOT / ".dockerignore"
 def test_console_and_signer_packages_exist() -> None:
     assert (CONSOLE / "pyproject.toml").is_file()
     assert (CONSOLE / "src" / "diva_vendor" / "web.py").is_file()
+
+
+def test_console_keeps_loopback_by_default_and_documents_the_vm_override() -> None:
+    keys_text = KEYS.read_text(encoding="utf-8")
+    assert 'DEFAULT_HOST = "127.0.0.1"' in keys_text
+    assert 'DEFAULT_HOST = "0.0.0.0"' not in keys_text
+
+    config_text = (CONSOLE / "src" / "diva_vendor" / "config.py").read_text(encoding="utf-8")
+    assert 'raw.get("host")' in config_text
+    assert 'raw.get("port")' in config_text
+
+    css = (CONSOLE / "src" / "diva_vendor" / "static" / "app.css").read_text(encoding="utf-8")
+    assert '"Segoe UI"' in css
+    assert '"DejaVu Sans"' in css
+    assert '"sans-serif",' not in css
     assert (SIGNER / "pyproject.toml").is_file()
     assert (SIGNER / "src" / "licensing_signer" / "__init__.py").is_file()
     pyproject = (CONSOLE / "pyproject.toml").read_text(encoding="utf-8")

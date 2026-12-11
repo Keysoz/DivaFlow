@@ -19,12 +19,40 @@ PAYLOAD="$DIST/payload"
 # Set DIVA_VERSION to name a release explicitly (for example 0.1.0); otherwise
 # use the nearest tag plus the commit, so an installer is always traceable.
 VERSION="${DIVA_VERSION:-$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo 0.0.0)}"
+# Release tags are sometimes namespaced (for example backup/…), and a slash
+# would turn the artifact name into a path, so flatten the version string.
+VERSION="${VERSION//\//-}"
 REBUILD=0
 [[ "${1:-}" == "--rebuild" ]] && REBUILD=1
 
 for tool in docker 7z sha256sum; do
     command -v "$tool" >/dev/null || { echo "Missing tool: $tool" >&2; exit 1; }
 done
+
+# DEC-116 release gate: the development trust anchor must never ship. The dev
+# pair is self-consistent only for the diva.local dev site; a customer build
+# must carry the production public key (or a deliberate rotation with the real
+# vendor key). The store image ships the key embedded in diva_guard; its
+# agreement with the seller-side constant is enforced by a dedicated contract
+# test, so this gate reads only the customer-owned file.
+DEV_PUBLIC_KEY_HEX="a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787"
+GUARD_KEY="$(sed -n 's/^PUBLIC_KEY_HEX = "\([0-9a-f]*\)"/\1/p' \
+    "$ROOT/apps/diva_guard/diva_guard/licensing.py")"
+[[ -n "$GUARD_KEY" ]] || {
+    echo "Cannot read PUBLIC_KEY_HEX from apps/diva_guard/diva_guard/licensing.py." >&2
+    exit 1
+}
+[[ "${#GUARD_KEY}" -eq 64 ]] || {
+    echo "PUBLIC_KEY_HEX is not a 64-hex-char Ed25519 public key." >&2
+    exit 1
+}
+[[ "$GUARD_KEY" != "$DEV_PUBLIC_KEY_HEX" ]] || {
+    echo "REFUSING TO BUILD: the embedded public key is the DEC-116 development pair." >&2
+    echo "Restore the production pair (or rotate deliberately with the real vendor key) in" >&2
+    echo "apps/diva_guard/diva_guard/licensing.py, then rebuild diva-store:latest and" >&2
+    echo "reissue customer keys if the rotation is kept." >&2
+    exit 1
+}
 
 SFX="$ROOT/infra/sfx/7zSD.sfx"
 [[ -f "$SFX" ]] || { echo "Missing SFX module: $SFX" >&2; exit 1; }

@@ -11,6 +11,15 @@ class ErpNextError(RuntimeError):
     """An ERPNext call failed."""
 
 
+def _flag(value: object) -> int:
+    """Read an ERPNext checkbox as 0/1, including the string form from JSON."""
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int | float):
+        return 1 if value else 0
+    return 1 if str(value or "").strip().lower() in {"1", "true", "yes"} else 0
+
+
 class ErpNextClient:
     """Thin typed client over the ERPNext REST API (session or API-token auth)."""
 
@@ -111,6 +120,21 @@ class ErpNextClient:
             return None
         return Decimal(str(rows[0]["price_list_rate"]))
 
+    def get_license_status(self) -> dict[str, object] | None:
+        """Read the store's licence status from ``diva_guard`` (DEC-124).
+
+        Returns ``None`` when the app is not installed (ERPNext answers 404), so
+        a store without licensing is reported as "not available" instead of
+        failing every poll.
+        """
+        payload = self._get("/api/method/diva_guard.api.get_license_status")
+        if payload is None:
+            return None
+        message = payload.get("message") if isinstance(payload, dict) else None
+        if not isinstance(message, dict):
+            raise ErpNextError("license status response has no message")
+        return cast(dict[str, object], message)
+
     def get_large_documents(
         self,
         doctype: str,
@@ -175,6 +199,78 @@ class ErpNextClient:
             }
             for row in rows
         ]
+
+    def get_sales_invoices_for_date(self, posting_date: str) -> list[dict[str, object]]:
+        """Submitted Sales Invoices posted on one trading day (DEC-126).
+
+        The caller passes the store's Cairo date. Returns only the fields the
+        summary rule needs, so the amount stays ``base_grand_total`` in company
+        currency and is never re-rounded here.
+        """
+        payload = self._get(
+            "/api/resource/Sales Invoice",
+            {
+                "filters": json.dumps([["docstatus", "=", 1], ["posting_date", "=", posting_date]]),
+                "fields": json.dumps(["name", "base_grand_total", "is_return"]),
+                "limit_page_length": "0",
+            },
+        )
+        rows = cast(list[dict[str, object]], (payload or {}).get("data") or [])
+        return [
+            {
+                "name": str(row["name"]),
+                "base_grand_total": str(row.get("base_grand_total") or "0"),
+                "is_return": _flag(row.get("is_return")),
+            }
+            for row in rows
+        ]
+
+    def get_customer_payments_for_date(self, posting_date: str) -> list[dict[str, object]]:
+        """Submitted customer Payment Entries posted on one trading day (DEC-126).
+
+        Only customer money is counted: supplier payments and internal transfers
+        are not "cash collected" at the counter.
+        """
+        payload = self._get(
+            "/api/resource/Payment Entry",
+            {
+                "filters": json.dumps(
+                    [
+                        ["docstatus", "=", 1],
+                        ["posting_date", "=", posting_date],
+                        ["party_type", "=", "Customer"],
+                    ]
+                ),
+                "fields": json.dumps(["name", "payment_type", "base_paid_amount"]),
+                "limit_page_length": "0",
+            },
+        )
+        rows = cast(list[dict[str, object]], (payload or {}).get("data") or [])
+        return [
+            {
+                "name": str(row["name"]),
+                "payment_type": str(row.get("payment_type") or ""),
+                "base_paid_amount": str(row.get("base_paid_amount") or "0"),
+            }
+            for row in rows
+        ]
+
+    def get_company_currency(self) -> str:
+        """The company's default currency, used to label summary amounts."""
+        payload = self._get(
+            "/api/resource/Company",
+            {
+                "fields": json.dumps(["default_currency"]),
+                "limit_page_length": "1",
+            },
+        )
+        rows = cast(list[dict[str, object]], (payload or {}).get("data") or [])
+        if not rows:
+            raise ErpNextError("no Company found to read the default currency")
+        currency = str(rows[0].get("default_currency") or "").strip()
+        if not currency:
+            raise ErpNextError("Company has no default_currency")
+        return currency
 
     def get_warehouses(self) -> list[dict[str, object]]:
         """List enabled, non-group warehouses (a group holds no stock)."""

@@ -190,6 +190,49 @@ class AlertCursor(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class LicenseAlertState(Base):
+    """Last licence snapshot and warning time (DEC-124), a singleton.
+
+    The row is state, not a log: it lets the cloud warn inside the 30-day window
+    at most once a week, and reset the clock when the expiry date changes
+    because the owner renewed.
+    """
+
+    __tablename__ = "license_alert_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    available: Mapped[bool] = mapped_column(Boolean, default=True)
+    state: Mapped[str] = mapped_column(String(32), default="")
+    days_left: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    expires_on: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    customer: Mapped[str] = mapped_column(String(140), default="")
+    edition: Mapped[str] = mapped_column(String(32), default="")
+    last_alerted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DailySummaryState(Base):
+    """The last daily summary that left, a singleton (DEC-126).
+
+    ``business_date`` is the Cairo trading date, so a restart after 21:00 does
+    not send the same day twice and a failed send can be retried.
+    """
+
+    __tablename__ = "daily_summary_state"
+
+    id: Mapped[int] = mapped_column(primary_key=True, default=1)
+    business_date: Mapped[str] = mapped_column(String(16), default="")
+    currency: Mapped[str] = mapped_column(String(8), default="")
+    sales_total: Mapped[str] = mapped_column(String(32), default="0")
+    invoice_count: Mapped[int] = mapped_column(Integer, default=0)
+    return_count: Mapped[int] = mapped_column(Integer, default=0)
+    cash_collected: Mapped[str] = mapped_column(String(32), default="0")
+    low_stock_count: Mapped[int] = mapped_column(Integer, default=0)
+    out_of_stock_count: Mapped[int] = mapped_column(Integer, default=0)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class TelegramUser(Base):
     """A Telegram account linked to one cloud user (TASK-PUB-03).
 

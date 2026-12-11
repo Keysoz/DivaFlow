@@ -3,6 +3,8 @@
 Two kinds of report print format live here:
 
 * "Party Statement Print": the bespoke bilingual statement (ENH-E-01).
+* "Diva Customer Statement" / "Diva Supplier Statement": the owner-edited
+  per-party defaults for the Party Statement report (DEC-91 amendment).
 * One format named exactly like its report (for example "Trial Balance"), using
   the shared Diva template. Frappe falls back to a print format whose name
   equals the report name, so these formats are the default when the owner
@@ -33,6 +35,14 @@ REPORT_PRINT_FORMATS = {
     "Balance Sheet": "diva_report.html",
     "Stock Balance": "diva_report.html",
     "Stock Ledger": "diva_report.html",
+}
+
+# DEC-91 (amended): per-party-type defaults for the Party Statement report.
+# Created in the UI as DocType formats (Selling/Buying modules); syncing them
+# here re-registers these Diva-owned names as Report formats.
+STATEMENT_PRINT_FORMATS = {
+    "Diva Customer Statement": "diva_customer_statement.html",
+    "Diva Supplier Statement": "diva_supplier_statement.html",
 }
 
 
@@ -111,6 +121,21 @@ def sync_party_statement_print_format() -> None:
     _upsert_print_format(PRINT_FORMAT_NAME, _format_values(REPORT_NAME, html))
 
 
+def sync_diva_statement_print_formats() -> None:
+    """Register the Diva Customer/Supplier statement defaults (DEC-91)."""
+    if not frappe.db.exists("Report", REPORT_NAME):
+        return
+
+    for name, filename in STATEMENT_PRINT_FORMATS.items():
+        if frappe.db.exists("Print Format", name) and (
+            frappe.db.get_value("Print Format", name, "module") != "Custom Reports"
+        ):
+            # Created in the UI under Selling/Buying as DocType formats; these
+            # Diva-named formats are owned here at the owner's request.
+            frappe.db.set_value("Print Format", name, "module", "Custom Reports")
+        _upsert_print_format(name, _format_values(REPORT_NAME, _read_asset(filename)))
+
+
 def sync_report_print_formats() -> None:
     """Create the default Diva print template for the main reports (DEC-89)."""
     templates: dict[str, str] = {}
@@ -124,9 +149,11 @@ def sync_report_print_formats() -> None:
 
 def after_install() -> None:
     sync_party_statement_print_format()
+    sync_diva_statement_print_formats()
     sync_report_print_formats()
 
 
 def after_migrate() -> None:
     sync_party_statement_print_format()
+    sync_diva_statement_print_formats()
     sync_report_print_formats()

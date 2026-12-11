@@ -5,6 +5,20 @@
 
 (function () {
 const PARTY_STATEMENT_FORMAT = "Party Statement Print";
+const CUSTOMER_STATEMENT_FORMAT = "Diva Customer Statement";
+const SUPPLIER_STATEMENT_FORMAT = "Diva Supplier Statement";
+
+// DEC-91 (amended): the default print format follows the party type. A
+// combined same-name Customer/Supplier statement keeps the combined
+// Party Statement Print (it is the only format with both ledgers' layout).
+function statementPrintFormat(report) {
+	const values = report.get_filter_values ? report.get_filter_values() : {};
+	const rows = report.data || [];
+	if (values.combine && rows.length && rows[0].combined) {
+		return PARTY_STATEMENT_FORMAT;
+	}
+	return values.party_type === "Supplier" ? SUPPLIER_STATEMENT_FORMAT : CUSTOMER_STATEMENT_FORMAT;
+}
 
 // Pull the server's own explanation out of a failed xcall.
 function shareErrorMessage(error) {
@@ -52,7 +66,10 @@ frappe.query_reports["Party Statement"] = {
 			on_change: function () {
 				// A customer name is not a supplier name; clear the dependent field.
 				const report = frappe.query_report;
-				if (report) report.set_filter_value("party", "");
+				if (report) {
+					report.set_filter_value("party", "");
+					report.report_doc.default_print_format = statementPrintFormat(report);
+				}
 			},
 		},
 		{
@@ -98,6 +115,12 @@ frappe.query_reports["Party Statement"] = {
 			description: __(
 				"When a Customer and a Supplier share this name, show both ledgers as one net statement."
 			),
+			on_change: function () {
+				const report = frappe.query_report;
+				if (report) {
+					report.report_doc.default_print_format = statementPrintFormat(report);
+				}
+			},
 		},
 		{
 			fieldname: "letter_head",
@@ -114,13 +137,15 @@ frappe.query_reports["Party Statement"] = {
 		// v16 has no Report.default_print_format column, so the PDF dialog would
 		// otherwise fall back to the grid. Set it on the loaded report document
 		// (client-side only) and add a one-click print button.
-		report.report_doc.default_print_format = PARTY_STATEMENT_FORMAT;
+		report.report_doc.default_print_format = statementPrintFormat(report);
 
 		report.page.add_inner_button(__("Print Statement"), function () {
 			if (!report.data || !report.data.length) {
 				frappe.msgprint(__("There is nothing to print for the selected filters."));
 				return;
 			}
+			const printFormat = statementPrintFormat(report);
+			report.report_doc.default_print_format = printFormat;
 			const dialog = frappe.ui.get_print_settings(
 				false,
 				(settings) => report.print_report(settings),
@@ -128,7 +153,7 @@ frappe.query_reports["Party Statement"] = {
 				report.get_visible_columns(),
 				true,
 				__("Print Settings"),
-				PARTY_STATEMENT_FORMAT
+				printFormat
 			);
 			// The statement is designed for A4 portrait; v16's report print
 			// dialog defaults to landscape, so preselect portrait.

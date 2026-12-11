@@ -158,6 +158,7 @@ ERPNext 16 on a private VM with admin access; the store has stable LAN and mostl
 | Wrong units (dozen vs piece) | Stock errors | RULE-UOM, tests TEST-11 and TEST-12 |
 | Cosmetics expiry or claims | Compliance and returns | Batch and expiry, FEFO, AI claim guardrail |
 | Exposed legacy credentials | Account takeover | P0-01 rotation; Bitwarden plus quarterly rotation (`26`) |
+| Backup restore proven only on the same host | No proven recovery from a lost machine | Separate-VM proof (P0-09, owner); scheduled off-site backups and store-VM restore (TASK-E-17) |
 
 ## 5. Change log
 v5.3.24 (2026-12-04): local vendor console (DEC-114, VEN-01) — customers, installations, license issue/renew/reissue, payments, backups and Arabic/English UI at `vendor/console`, bound to 127.0.0.1; shared Ed25519 signing in `packages/licensing-signer` keeps the CLI and console keys identical; documented in `31-vendor-console.md`.
@@ -166,6 +167,7 @@ v5.3.21 (2026-11-24): production packaging begins — Windows host is Docker Eng
 v5.3.22 (2026-11-25): fresh-site provisioning and the offline installer pipeline recorded (DEC-111, DEC-112): the wizard creates the Company, a worker applies the config, and `scripts/build-installer.sh` produces the single 7-Zip SFX `.exe` with the Debian+Docker rootfs and all images.
 v5.3.20 (2026-11-20): Purchase Receipt submit opens its invoice (DEC-108) — the Desk routes to the draft Purchase Invoice created on submit through a read-only `diva_guard` lookup; the invoice is still reviewed and submitted by the owner, and a missing invoice or missing permission leaves the user on the receipt.
 v5.3.19 (2026-11-20): Supplier/Customer quick entry (DEC-107) — the dialog drops Email Id, ZIP/Postal Code and State/Province and pre-fills City `القاهرة` / Country `Egypt`, on both parties and in the quick entry only (client subclass in `diva_desk`); `Supplier.country` default corrected from the invalid `مصر` to the `Country` record `Egypt`.
+v5.3.19 (2026-10-31): Staff Product Info page (DEC-95, ENH-E-06) — scan a barcode or search a code/name and see code, name, group, EAN-13 image, product image, Dozen/Nos price, total stock and the warehouses; a Desk shortcut opens it.
 v5.3.18 (2026-10-30): Brand and design tokens (DEC-92 to DEC-94) — "Diva Navy and Gold" palette and `packages/ui` tokens with a WCAG AA contrast test, local fonts, ERPNext Desk stock with the logo and app name set by config; BRAND-01 to BRAND-05 and TEST-108 to TEST-112 added.
 v5.3.17 (2026-10-30): Combined Customer/Supplier Party Statement (DEC-91): same-name counterpart merged into one net statement with sales, purchases, payments in/out and a combined GL cross-check; print format Type column and combined summary.
 v5.3.16 (2026-10-30): Desk cleanup (ENH-E-05 follow-up) — EGP as the system currency (fixes the INR -> EGP exchange-rate error), item creation moved to the Item module (standard quick entry from PR/SI, Diva dialog with opening-stock reconciliation on the Item list), automatic internal EAN-13 for new stock items, PR follow-up documents as drafts (manual submit), SI custom Print button removed, Tab edits the item row inline with the row editor only on the pin icon, row editor simplified (DEC-90).
@@ -179,6 +181,7 @@ v5.3.9 (2026-10-27): Phase E started on the dev stack (DEC-71); E-00 recorded (n
 v5.3.8 (2026-10-27): owner confirmed the credential rotation and the n8n webhook check; Arabic review done (OPEN-17 closed); POS Next baseline approved (DEC-70); P0 gate status recorded (`appendix-p0-exit-gate.md`).
 v5.3.6 (2026-10-27): E-14b — 11-patch POS Next set applied (defects, `qty*barcode`, offline); baseline approved (DEC-70).
 v5.3.7 (2026-10-27): P0-03 automated browser checks — RTL verified, offline failure confirmed, UOM/qty UI defects and the `get_receivable_accounts` bug recorded.
+v5.3.6 (2026-10-27): P0-09 backup/restore rehearsal (same-host) recorded; risk register entry added.
 v5.3.5 (2026-10-27): POS Next pinned to `v2.0.0` and the smoke subset re-run on it (21 fields, no F-keys, service-worker scope gap); DEC-68 updated.
 v5.3.4 (2026-10-27): ENH-S-02 — Bitwarden chosen as the secrets manager (DEC-69); rotation schedule in `26`.
 v5.3.3 (2026-10-26): POS Next fit test partial result (provisional go, DEC-68); `14` verify/unknown cells answered; owner authorised synthetic data on the dev site and deferred hardware; uninstall rehearsal done; hardware/visual checks pending.

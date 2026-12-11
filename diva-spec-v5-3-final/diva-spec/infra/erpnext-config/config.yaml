@@ -1120,6 +1120,8 @@ property_setters:
     value: 1
   - doctype: Item
     fieldname: customs_tariff_number
+    property: hidden
+    value: 1
   # DEC-90: simplify the item row editor. Keep the entry fields (code, name,
   # qty, UOM, rate, amount, warehouse, batch/serial, accounts) and hide the
   # tax, discount, weight, manufacture, reference and deferred sections.

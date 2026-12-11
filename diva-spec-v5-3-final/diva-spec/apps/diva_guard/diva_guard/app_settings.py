@@ -166,7 +166,7 @@ def _store_settings_page() -> dict:
 		"facts": facts,
 		"links": [
 			_link("Open workspace", "/desk/diva-store"),
-			_link("Open POS", "/desk/pos"),
+			_link("Open POS", "/pos"),
 		],
 		"note": _("Store operations are configured through ERPNext; this page shows what is active."),
 	}
@@ -205,7 +205,7 @@ def _product_info_settings_page() -> dict:
 		],
 		"links": [
 			_link("Open product rules", "/desk/diva-product-rule"),
-			_link("Open shop page", "/product-info"),
+			_link("Open shop page", "/product_info"),
 		],
 		"note": _("Prices, minimum quantities and publish state live in Diva Product Rule."),
 	}

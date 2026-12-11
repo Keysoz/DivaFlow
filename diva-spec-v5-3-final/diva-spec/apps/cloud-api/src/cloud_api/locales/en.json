@@ -1,0 +1,21 @@
+{
+  "bot.start": "Hello {name}. This is the Diva admin bot.\nType /help to see the available commands.",
+  "bot.help": "Available commands:\n{commands}\n\nA command runs only if your Diva account role allows it.",
+  "bot.whoami": "Account: {email}\nRole: {role}",
+  "role.owner": "Owner",
+  "role.admin": "Admin",
+  "role.staff": "Staff",
+  "bot.denied": "This command needs a higher role. Ask the owner.",
+  "bot.unknown_command": "Unknown command. Type /help to see the available commands.",
+  "bot.link.online": "Store link: online ✅",
+  "bot.link.offline": "Store link: offline ⛔",
+  "bot.link.unknown": "Store link: unknown ⏳",
+  "bot.link.detail": "Last detail: {detail}",
+  "bot.link.refresh": "Refresh status",
+  "bot.link.checked": "Link checked.",
+  "bot.link.failed": "Could not check the link: {detail}",
+  "alert.link_closed": "⛔ The store link went down after three failed attempts. New orders from the app and the bot are paused until it returns.",
+  "alert.link_opened": "✅ The store link is back after three successful attempts. Syncing resumed.",
+  "alert.link_detail": "\nLast detail: {detail}",
+  "alert.test": "🔔 This is a test message from the Diva bot. Alerts are working."
+}

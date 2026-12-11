@@ -15,6 +15,9 @@ from local_api.models import (
     BarcodeRequest,
     CounterRequest,
     CounterResponse,
+    GatewayChanges,
+    GatewayHealth,
+    GatewayItem,
     Health,
     ItemDetail,
     ItemResponse,
@@ -36,6 +39,58 @@ app = FastAPI(title="Diva Local API")
 def health() -> Health:
     """Report that the service is up."""
     return Health(status="ok")
+
+
+@app.get("/gateway/health", dependencies=[Depends(require_token)])
+def gateway_health() -> GatewayHealth:
+    """Liveness for the cloud link watchdog (TASK-PUB-02)."""
+    return GatewayHealth()
+
+
+def _gateway_item(row: dict[str, object]) -> GatewayItem:
+    code = str(row.get("item_code") or row.get("name") or "")
+    return GatewayItem(
+        item_code=code,
+        item_name=str(row.get("item_name") or code),
+        item_group=str(row.get("item_group") or ""),
+        stock_uom=str(row.get("stock_uom") or "Nos"),
+        is_stock_item=bool(row.get("is_stock_item", 1)),
+        has_batch_no=bool(row.get("has_batch_no", 0)),
+        has_serial_no=bool(row.get("has_serial_no", 0)),
+        description=str(row.get("description") or ""),
+        image=str(row["image"]) if row.get("image") else None,
+        modified=str(row["modified"]) if row.get("modified") else None,
+    )
+
+
+@app.get("/gateway/changes", dependencies=[Depends(require_token)])
+def gateway_changes(
+    cursor: str | None = None,
+    full: bool = False,
+    offset: int = 0,
+    limit: int = 200,
+    client: ErpNextClient = Depends(get_client),
+) -> GatewayChanges:
+    """Feed the cloud catalog cache (TASK-PUB-02).
+
+    ``full=1`` pages every active item by name for the nightly reconcile;
+    otherwise only items modified after ``cursor`` are returned. The next cursor
+    is the newest ``modified`` value seen, so it is opaque to the caller.
+    """
+    limit = max(1, min(limit, 500))
+    offset = max(0, offset)
+    if full:
+        rows = client.get_items_page(limit=limit, offset=offset)
+    else:
+        rows = client.get_items_changed_since(cursor, limit=limit)
+    items = [_gateway_item(row) for row in rows]
+    newest = max((item.modified for item in items if item.modified), default=None)
+    return GatewayChanges(
+        items=items,
+        cursor=newest or cursor,
+        full=full,
+        has_more=len(items) == limit,
+    )
 
 
 @app.get("/api/items/by-barcode/{barcode}", dependencies=[Depends(require_token)])

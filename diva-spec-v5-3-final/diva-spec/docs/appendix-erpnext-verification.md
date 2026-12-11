@@ -555,3 +555,10 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
   `PINV-26-11-00009`) were cancelled/deleted; `LEFT_PIS 0`, `LEFT_PRS 0`.
 - **Checks:** `make lint` clean; `make test` **263 passed, 4 skipped**; config re-run
   `0 change(s), 581 no-op/missing`.
+
+## 37. Simplified Item form (E-04 / DEC-99, dev site)
+
+- `apply.py` applied the **34 new Item property setters**; a second run reported **0 changes** (idempotent). Item meta now has **38 hidden fields**: the 34 setters plus four that were already hidden (`attributes`, `customer_code`, `naming_series`, `total_projected_qty`).
+- Kept and verified visible: `item_code`, `item_name`, `item_group`, `stock_uom`, `uoms`, `purchase_uom`, `sales_uom`, `standard_rate`, `opening_stock`, `is_stock_item`, `is_sales_item`, `is_purchase_item`, `disabled`, `custom_barcode`, `barcodes`, `image`, `description`, `reorder_levels`, `supplier_items`, `customer_items`, `valuation_rate`, `valuation_method`, `item_defaults`, `has_variants`, `variant_of`, `attributes`, `has_batch_no`, `create_new_batch`, `batch_number_series`, `has_expiry_date`, `shelf_life_in_days`.
+- Headless Chromium on a disposable Item: only **Details, Inventory, Accounting, UOM, Purchasing, Sales, Pricing, Connections** tabs render (Manufacturing, Quality and Tax gone); `has_serial_no`, `warranty_period`, `weight_per_unit`, `grant_commission`, `allow_negative_stock`, `end_of_life` are absent; barcodes, batch fields and the reorder table stay; the quick entry still shows its seven fields — **24/24 browser checks pass**.
+- `tests/config/test_item_form_simplification.py`: **3 pytest unit tests** (hidden list, the full kept list, batches/variants stay).

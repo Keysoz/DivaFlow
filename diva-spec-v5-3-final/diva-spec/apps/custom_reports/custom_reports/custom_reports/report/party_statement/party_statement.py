@@ -710,6 +710,7 @@ def execute(filters=None):
         "letter_head_header": _letter_head_header(filters.get("letter_head"), company),
     }
     if counterpart:
+        counterparty_meta = _party_meta(other_type, party)
         meta.update(
             {
                 "sales_total": _q(sales_total),
@@ -718,6 +719,14 @@ def execute(filters=None):
                 "paid_out_total": _q(paid_out),
                 "counterparty_type": other_type,
                 "counterparty": party,
+                "counterparty_name": counterparty_meta.get("party_name") or party,
+                "counterparty_address": counterparty_meta.get("party_address") or "",
+                "counterparty_phone": counterparty_meta.get("party_phone") or "",
+                "counterparty_email": counterparty_meta.get("party_email") or "",
+                "counterparty_tax_id": counterparty_meta.get("party_tax_id") or "",
+                "counterparty_country": counterparty_meta.get("party_country") or "",
+                "counterparty_group": counterparty_meta.get("party_group") or "",
+                "counterparty_territory": counterparty_meta.get("party_territory") or "",
                 "net_receivable": _q(closing) if closing > 0 else 0.0,
                 "net_payable": _q(-closing) if closing < 0 else 0.0,
             }

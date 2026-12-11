@@ -9,14 +9,11 @@ const CUSTOMER_STATEMENT_FORMAT = "Diva Customer Statement";
 const SUPPLIER_STATEMENT_FORMAT = "Diva Supplier Statement";
 
 // DEC-91 (amended): the default print format follows the party type. A
-// combined same-name Customer/Supplier statement keeps the combined
-// Party Statement Print (it is the only format with both ledgers' layout).
+// combined same-name Customer/Supplier statement prints with the party
+// type's Diva format, which now carries both parties' info cards and the
+// merged ledger; Party Statement Print remains manually selectable.
 function statementPrintFormat(report) {
 	const values = report.get_filter_values ? report.get_filter_values() : {};
-	const rows = report.data || [];
-	if (values.combine && rows.length && rows[0].combined) {
-		return PARTY_STATEMENT_FORMAT;
-	}
 	return values.party_type === "Supplier" ? SUPPLIER_STATEMENT_FORMAT : CUSTOMER_STATEMENT_FORMAT;
 }
 

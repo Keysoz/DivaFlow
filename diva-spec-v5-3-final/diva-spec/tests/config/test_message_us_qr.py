@@ -41,11 +41,15 @@ def test_customer_prints_show_the_message_us_qr() -> None:
 
 
 def test_statement_prints_keep_the_whatsapp_card() -> None:
-    for name in STATEMENT_FORMATS:
-        html = (STATEMENT_DIR / name).read_text(encoding="utf-8")
-        assert "whatsapp_link()" in html, name
-        assert "qr_svg(wa_link)" in html, name
-        assert "CONTACT US" in html, name
+    # The supplier design keeps the owner's CONTACT US WhatsApp card.
+    html = (STATEMENT_DIR / "diva_supplier_statement.html").read_text(encoding="utf-8")
+    assert "whatsapp_link()" in html
+    assert "qr_svg(wa_link)" in html
+    assert "CONTACT US" in html
+    # The GL-ledger customer design has no QR card.
+    customer = (STATEMENT_DIR / "diva_customer_statement.html").read_text(encoding="utf-8")
+    assert "qr-card" not in customer
+    assert "TOTAL DEBIT" in customer
 
 
 def test_internal_prints_do_not_carry_the_message_us_qr() -> None:

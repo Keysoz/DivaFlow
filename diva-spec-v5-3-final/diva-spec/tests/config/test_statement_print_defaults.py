@@ -65,6 +65,30 @@ def test_customer_statement_uses_the_gl_ledger_design() -> None:
         assert marker in html, marker
 
 
+def test_supplier_statement_uses_the_same_gl_ledger_design() -> None:
+    """DEC-91 (amended): the supplier format mirrors the customer GL design.
+
+    Same ledger layout with supplier information instead of customer
+    information, GL signs inverted for the credit-normal Payable account
+    (invoices credit, payments debit), and the WhatsApp card retained.
+    """
+    html = (FORMAT_DIR / "diva_supplier_statement.html").read_text(encoding="utf-8")
+    for marker in (
+        "SUPPLIER STATEMENT",
+        "كشف حساب مورد",
+        "TOTAL DEBIT",
+        "PERIOD TOTAL",
+        "FINAL BALANCE SUMMARY",
+        "Purchase Invoice",
+        "direction_code",
+        "t.debit_balance",
+        "qr-card",
+    ):
+        assert marker in html, marker
+    assert "كشف حساب عميل" not in html
+    assert "CUSTOMER STATEMENT" not in html
+
+
 def test_install_syncs_both_diva_statement_formats() -> None:
     source = INSTALL_PY.read_text(encoding="utf-8")
     for name, filename in TEMPLATES.items():

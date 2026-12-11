@@ -410,6 +410,38 @@ workspaces:
   indicator_color: green
   content:
   - type: header
+    text: <span class="h4"><b>Shortcuts</b></span>
+    col: 12
+  - type: shortcut
+    shortcut_name: Open POS
+    col: 3
+  - type: shortcut
+    shortcut_name: Party Statement
+    col: 3
+  - type: shortcut
+    shortcut_name: Items
+    col: 3
+  - type: shortcut
+    shortcut_name: Customers
+    col: 3
+  - type: shortcut
+    shortcut_name: Suppliers
+    col: 3
+  - type: shortcut
+    shortcut_name: Sales Invoices
+    col: 3
+  - type: shortcut
+    shortcut_name: New Sales Invoice
+    col: 3
+  - type: shortcut
+    shortcut_name: Purchase Invoice
+    col: 3
+  - type: shortcut
+    shortcut_name: Diva Guard
+    col: 3
+  - type: spacer
+    col: 12
+  - type: header
     text: <span class="h4"><b>Store at a glance</b></span>
     col: 12
   - type: number_card
@@ -458,35 +490,6 @@ workspaces:
     col: 12
   - type: spacer
     col: 12
-  - type: header
-    text: <span class="h4"><b>Shortcuts</b></span>
-    col: 12
-  - type: shortcut
-    shortcut_name: Open POS
-    col: 3
-  - type: shortcut
-    shortcut_name: Party Statement
-    col: 3
-  - type: shortcut
-    shortcut_name: Items
-    col: 3
-  - type: shortcut
-    shortcut_name: Customers
-    col: 3
-  - type: shortcut
-    shortcut_name: Suppliers
-    col: 3
-  - type: shortcut
-    shortcut_name: New Sales Invoice
-    col: 3
-  - type: shortcut
-    shortcut_name: Purchase Invoice
-    col: 3
-  - type: shortcut
-    shortcut_name: Diva Guard
-    col: 3
-  - type: spacer
-    col: 12
   - type: card
     card_name: Reports
     col: 4
@@ -521,6 +524,10 @@ workspaces:
     type: DocType
     link_to: Supplier
     icon: truck
+  - label: Sales Invoices
+    type: DocType
+    link_to: Sales Invoice
+    icon: file-text
   - label: New Sales Invoice
     type: DocType
     link_to: Sales Invoice
@@ -947,6 +954,16 @@ workspaces:
   sequence_id: 2.5
   icon: shield-check
   indicator_color: orange
+  # DEC-104: reachable from the Diva Store tile; managers only (the same set as
+  # diva_guard.permissions.GUARD_ROLES).
+  roles:
+  - role: System Manager
+  - role: Sales Manager
+  - role: Sales Master Manager
+  - role: Purchase Manager
+  - role: Stock Manager
+  - role: Accounts Manager
+  - role: Accounts User
   content:
   - type: header
     text: <span class="h4"><b>Counter controls</b></span>

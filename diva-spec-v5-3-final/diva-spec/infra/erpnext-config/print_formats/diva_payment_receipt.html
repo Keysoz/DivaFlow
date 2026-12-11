@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.name }}</title>
+<style>
+  /* Cairo (SIL OFL 1.1) bundled locally: no font CDN at the store. */
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @page { size: A5 landscape; margin: 8mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Diva Cairo", "Noto Naskh Arabic", "Cairo", "Segoe UI", Tahoma, sans-serif; color: #16232b; font-size: 10pt; line-height: 1.5; }
+  .en { direction: ltr; unicode-bidi: isolate; text-align: inherit; font-size: 8pt; color: #6b7c86; display: block; }
+  .muted { color: #6b7c86; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8mm; padding-bottom: 4mm; border-bottom: 1px solid #d9e2e6; }
+  .brand { display: flex; gap: 3mm; align-items: center; }
+  .logo, .monogram { width: 15mm; height: 15mm; border-radius: 3mm; object-fit: contain; }
+  .monogram { display: flex; align-items: center; justify-content: center; background: #0f4c5c; color: #fff; font-size: 14pt; font-weight: 700; }
+  .brand h1 { margin: 0; font-size: 14pt; color: #0f4c5c; }
+  .brand .meta { font-size: 8pt; color: #6b7c86; }
+  .doc-title { text-align: left; }
+  .doc-title h2 { margin: 0; font-size: 14pt; color: #0f4c5c; }
+  .doc-title .number { font-size: 10pt; font-weight: 700; direction: ltr; }
+  .doc-title .date { font-size: 8.5pt; color: #6b7c86; }
+  .grid { display: flex; gap: 5mm; margin: 4mm 0; }
+  .box { flex: 1; border: 1px solid #d9e2e6; border-radius: 3mm; padding: 3mm 3.5mm; }
+  .box h3 { margin: 0 0 1mm; font-size: 9pt; color: #0f4c5c; }
+  .box .line { font-size: 8.8pt; margin: 0.4mm 0; }
+  table.refs { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+  table.refs th, table.refs td { border-bottom: 1px solid #e3eaed; padding: 1.6mm 1.5mm; text-align: right !important; font-size: 8.8pt; }
+  table.refs th { color: #6b7c86; font-weight: 500; }
+  .num { text-align: left !important; direction: ltr; white-space: nowrap; }
+  .amount-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; margin-top: 4mm; }
+  .amount table { width: 75mm; border-collapse: collapse; }
+  .amount td { padding: 1.5mm 2mm; border-bottom: 1px solid #e3eaed; }
+  .amount td.value { text-align: left !important; direction: ltr; white-space: nowrap; }
+  .amount tr.grand td { border-top: 2px solid #0f4c5c; font-weight: 700; font-size: 12pt; color: #0f4c5c; }
+  .qr-card { width: 28mm; text-align: center; border: 1px solid #d9e2e6; border-radius: 3mm; padding: 2mm 1.5mm; }
+  .qr-card svg { width: 22mm !important; height: 22mm !important; }
+  .qr-card .cap { font-size: 7pt; color: #6b7c86; }
+  .footer { margin-top: 4mm; padding-top: 2mm; border-top: 1px solid #d9e2e6; display: flex; justify-content: space-between; font-size: 8pt; color: #6b7c86; }
+</style>
+</head>
+<body>
+{% set company = doc.company %}
+{% set logo = frappe.db.get_value("Company", company, "company_logo") %}
+{% set qr_text = "Diva|Payment Entry|" ~ doc.name ~ "|" ~ doc.get_formatted("paid_amount") ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ (doc.party_name or doc.party or "") %}
+{% set wa_link = whatsapp_link() %}
+<div class="header">
+  <div class="brand">
+    {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% else %}<div class="monogram">{{ company[:2] }}</div>{% endif %}
+    <div><h1>{{ company }}</h1><div class="meta">سند دفع<span class="en">Payment Receipt</span></div></div>
+  </div>
+  <div class="doc-title">
+    {% if doc.payment_type == "Receive" %}<h2>سند قبض<span class="en">Payment Receipt</span></h2>{% else %}<h2>سند صرف<span class="en">Payment Voucher</span></h2>{% endif %}
+    <div class="number">{{ doc.name }}</div>
+    <div class="date">التاريخ / Date · <span dir="ltr">{{ doc.get_formatted("posting_date") }}</span></div>
+  </div>
+</div>
+
+<div class="chip-row" style="display:flex;gap:3mm;margin:4mm 0;flex-wrap:wrap">
+  <div class="chip" style="background:#f2f7f8;border:1px solid #d9e2e6;border-radius:2mm;padding:2mm 3mm;font-size:8.5pt">العملة / Currency · <strong dir="ltr">{{ doc.paid_from_account_currency or "EGP" }}</strong></div>
+  <div class="chip" style="background:#f2f7f8;border:1px solid #d9e2e6;border-radius:2mm;padding:2mm 3mm;font-size:8.5pt">الحالة / Status · <strong>{{ doc.status }}</strong></div>
+</div>
+
+<div class="grid">
+  <div class="box">
+    <h3>الطرف<span class="en">Party</span></h3>
+    <div class="line"><strong>{{ doc.party_name or doc.party }}</strong></div>
+    <div class="line muted">{{ doc.party_type }}</div>
+  </div>
+  <div class="box">
+    <h3>طريقة الدفع<span class="en">Payment method</span></h3>
+    <div class="line">{{ doc.mode_of_payment or "—" }}</div>
+    {% if doc.reference_no %}<div class="line">المرجع / Ref · <span dir="ltr">{{ doc.reference_no }}</span></div>{% endif %}
+    {% if doc.reference_date %}<div class="line">تاريخ المرجع / Ref date · <span dir="ltr">{{ doc.get_formatted("reference_date") }}</span></div>{% endif %}
+  </div>
+</div>
+
+{% if doc.references %}
+<table class="refs">
+  <thead><tr><th>المستند<span class="en">Document</span></th><th>النوع<span class="en">Type</span></th><th class="num">المخصص<span class="en">Allocated</span></th><th class="num">المتبقي<span class="en">Outstanding</span></th></tr></thead>
+  <tbody>
+    {% for row in doc.references %}
+    <tr><td dir="ltr">{{ row.reference_name }}</td><td>{{ row.reference_doctype }}</td><td class="num">{{ frappe.utils.fmt_money(row.allocated_amount, currency=doc.paid_from_account_currency or "EGP") }}</td><td class="num">{{ frappe.utils.fmt_money(row.outstanding_amount, currency=doc.paid_from_account_currency or "EGP") }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<div class="amount-row">
+  <div class="amount">
+    <table>
+      <tr class="grand"><td>المبلغ<span class="en">Amount</span></td><td class="value">{{ doc.get_formatted("paid_amount") }}</td></tr>
+      {% if doc.unallocated_amount %}<tr><td>غير مخصص<span class="en">Unallocated</span></td><td class="value">{{ doc.get_formatted("unallocated_amount") }}</td></tr>{% endif %}
+    </table>
+  </div>
+  <div class="qr-card">{{ qr_svg(qr_text) }}<div class="cap">امسح للتحقق<span class="en">Scan to verify</span></div></div>
+  {% if wa_link %}<div class="qr-card">{{ qr_svg(wa_link) }}<div class="cap">راسلنا<span class="en">Message us</span></div></div>{% endif %}
+</div>
+
+<div class="footer"><div>شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة Diva<span class="en">Issued by Diva</span></div></div>
+</body>
+</html>

@@ -1,0 +1,207 @@
+<style>
+  /* Cairo (SIL OFL 1.1) bundled locally: no font CDN at the store. */
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+	.diva-report {
+		font-family: "Diva Cairo", "Inter", "Cairo", "Segoe UI", Arial, sans-serif;
+		font-size: 9.6pt;
+		line-height: 1.3;
+		color: #1a1a1a;
+	}
+	.diva-report .muted { color: #666; font-size: 8.4pt; }
+	.diva-report .head { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+	.diva-report .head td { vertical-align: top; padding: 0; }
+	.diva-report .company-name { font-size: 13pt; font-weight: 700; }
+	.diva-report .doc-title {
+		font-size: 16pt;
+		font-weight: 700;
+		letter-spacing: 0.3pt;
+		text-align: right;
+	}
+	.diva-report .rule { border-top: 1.2pt solid #1a1a1a; margin: 6px 0 8px; }
+	.diva-report .filters {
+		width: 100%;
+		border-collapse: collapse;
+		margin-bottom: 10px;
+		background: #fafafa;
+		border: 0.6pt solid #d0d0d0;
+	}
+	.diva-report .filters td { padding: 5px 8px; font-size: 8.6pt; }
+	.diva-report table.grid {
+		width: auto;
+		min-width: 100%;
+		border-collapse: collapse;
+		table-layout: auto;
+		margin-bottom: 6px;
+	}
+	.diva-report table.grid th {
+		background: #f0f0f0;
+		border-bottom: 0.9pt solid #1a1a1a;
+		padding: 5px 6px;
+		text-align: left;
+		font-size: 8.2pt;
+		text-transform: uppercase;
+		letter-spacing: 0.2pt;
+		white-space: normal;
+	}
+	.diva-report table.grid td {
+		border-bottom: 0.4pt solid #e2e2e2;
+		padding: 3px 5px;
+		vertical-align: top;
+	}
+	.diva-report table.grid tr:nth-child(even) td { background: #fcfcfc; }
+	.diva-report .num { text-align: right; font-variant-numeric: tabular-nums; }
+	.diva-report table.grid td.num { white-space: nowrap; }
+	.diva-report .total td {
+		font-weight: 700;
+		border-top: 0.9pt solid #1a1a1a;
+		background: #f6f6f6;
+	}
+	.diva-report .group td { font-weight: 700; background: #f6f6f6; }
+	.diva-report .empty { padding: 14px; text-align: center; color: #666; }
+	.diva-report .signatures { width: 100%; border-collapse: collapse; margin-top: 22px; }
+	.diva-report .signatures td { text-align: center; padding-top: 16px; font-size: 8.4pt; color: #444; }
+	.diva-report .sign-line { border-top: 0.6pt solid #999; width: 70%; margin: 0 auto 4px; }
+	.diva-report .footer {
+		margin-top: 10px;
+		border-top: 0.5pt solid #ccc;
+		padding-top: 4px;
+		font-size: 7.8pt;
+		color: #666;
+		display: flex;
+		justify-content: space-between;
+	}
+	@media print { .diva-report { font-size: 9pt; } }
+</style>
+
+{%
+	var rows = data || [];
+	var cols = (columns || []).filter(function (column) {
+		return column && column.fieldname && !column.hidden && column.fieldtype !== "Section Break";
+	});
+	var company = (filters && filters.company) || frappe.defaults.get_default("company") || "";
+	var firstWithCurrency = rows.find(function (row) {
+		return row && row.currency;
+	});
+	var currency =
+		(filters && filters.currency) ||
+		(firstWithCurrency && firstWithCurrency.currency) ||
+		(frappe.boot.sysdefaults && frappe.boot.sysdefaults.currency) ||
+		"EGP";
+	var printed = frappe.datetime.str_to_user(frappe.datetime.now_datetime());
+	var visibleFilters = [];
+	Object.keys(filters || {}).forEach(function (key) {
+		var value = filters[key];
+		var empty = value === null || value === undefined || value === "" ||
+			(Array.isArray(value) && !value.length);
+		if (empty || key === "company") return;
+		visibleFilters.push([key, Array.isArray(value) ? value.join(", ") : String(value)]);
+	});
+
+	function esc(value) {
+		return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
+	}
+	function isNumberColumn(column) {
+		return ["Currency", "Float", "Int", "Percent"].indexOf(column.fieldtype) !== -1;
+	}
+	function cell(column, row) {
+		var value = row[column.fieldname];
+		if (value === null || value === undefined || value === "") return "";
+		if (value === '"Total"' || value === "'Total'") value = "Total";
+		if (column.fieldtype === "Currency") {
+			var option = column.options;
+			var code = option && option !== "currency" ? option : row.currency || currency;
+			return format_currency(value, code);
+		}
+		if (column.fieldtype === "Float" || column.fieldtype === "Int" || column.fieldtype === "Percent") {
+			return frappe.format(value, { fieldtype: column.fieldtype });
+		}
+		if (column.fieldtype === "Date" || column.fieldtype === "Datetime") {
+			return frappe.datetime.str_to_user(value);
+		}
+		if (column.fieldtype === "Check") return value ? "✓" : "";
+		return esc(value);
+	}
+	function rowClass(row) {
+		if (row.is_total_row) return "total";
+		if (row.is_group || row.bold) return "group";
+		return "";
+	}
+	var labelFor = function (key) {
+		if (report && typeof report.get_filter === "function") {
+			var filter = report.get_filter(key);
+			if (filter && filter.df && filter.df.label) return __(filter.df.label);
+		}
+		var column = (columns || []).find(function (candidate) {
+			return candidate.fieldname === key;
+		});
+		var text = (column && (column.label || key)) || key;
+		return __(text);
+	};
+%}
+
+<div class="diva-report">
+	<table class="head">
+		<tr>
+			<td>
+				<div class="company-name" dir="auto">{{ esc(company) }}</div>
+				<div class="muted">{{ __("Printed") }}: {{ printed }}</div>
+			</td>
+			<td>
+				<div class="doc-title" dir="auto">{{ __(title || "Report") }}</div>
+				<div class="muted" style="text-align:right">{{ rows.length }} {{ __("rows") }}</div>
+			</td>
+		</tr>
+	</table>
+	<div class="rule"></div>
+
+	{% if (visibleFilters.length) { %}
+	<table class="filters">
+		<tr>
+			{% for (var f = 0; f < visibleFilters.length; f++) { %}
+			<td><span class="muted">{{ labelFor(visibleFilters[f][0]) }}:</span> {{ esc(visibleFilters[f][1]) }}</td>
+			{% } %}
+		</tr>
+	</table>
+	{% } %}
+
+	{% if (!rows.length) { %}
+	<div class="empty">{{ __("No data for the selected filters.") }}</div>
+	{% } else { %}
+	<table class="grid">
+		<thead>
+			<tr>
+				{% for (var h = 0; h < cols.length; h++) { %}
+				<th class="{{ isNumberColumn(cols[h]) ? 'num' : '' }}">{{ __(cols[h].label || cols[h].fieldname) }}</th>
+				{% } %}
+			</tr>
+		</thead>
+		<tbody>
+			{% for (var r = 0; r < rows.length; r++) { %}
+			<tr class="{{ rowClass(rows[r]) }}">
+				{% for (var k = 0; k < cols.length; k++) { %}
+				<td
+					class="{{ isNumberColumn(cols[k]) ? 'num' : '' }}"
+					{% if (rows[r].indent) { %}style="padding-left: {{ 6 + rows[r].indent * 12 }}px"{% } %}
+				>{{ cell(cols[k], rows[r]) }}</td>
+				{% } %}
+			</tr>
+			{% } %}
+		</tbody>
+	</table>
+	{% } %}
+
+	<table class="signatures">
+		<tr>
+			<td><div class="sign-line"></div>{{ __("Prepared by") }}</td>
+			<td><div class="sign-line"></div>{{ __("Reviewed by") }}</td>
+			<td><div class="sign-line"></div>{{ __("Authorized by") }}</td>
+		</tr>
+	</table>
+
+	<div class="footer">
+		<div>{{ esc(company) }}</div>
+		<div>{{ __("Page {0}", ['<span class="page"></span>', '<span class="topage"></span>']) }}</div>
+	</div>
+</div>

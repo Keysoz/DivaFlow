@@ -1,0 +1,796 @@
+"""Idempotent ERPNext configuration (TASK-E-03, E-04, E-05, E-02, E-16).
+
+Applies a declarative config (property setters, single-doctype settings,
+records and workspace visibility) through the ERPNext REST API, with a dry-run
+diff by default. Re-running must change nothing (idempotent). Configuration is
+stored as data; no core code is touched.
+
+Usage (credentials from the environment, never hard-coded):
+  ERPNEXT_URL=... ERPNEXT_API_KEY=... ERPNEXT_API_SECRET=... \
+    python3 infra/erpnext-config/apply.py --config infra/erpnext-config/config.yaml [--apply]
+  ERPNEXT_URL=... ERPNEXT_USER=... ERPNEXT_PASSWORD=... (session login fallback)
+"""
+
+import argparse
+import hashlib
+import http.cookiejar
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+
+@dataclass
+class Action:
+    kind: str
+    target: str
+    action: str
+    current: Any = None
+    desired: Any = None
+
+
+def _normalize(value: Any) -> str:
+    if isinstance(value, bool):
+        return "1" if value else "0"
+    return str(value)
+
+
+def plan_property_setters(
+    entries: list[dict[str, Any]], existing: dict[tuple[str, str, str], str]
+) -> list[Action]:
+    actions: list[Action] = []
+    for entry in entries:
+        key = (entry["doctype"], entry["fieldname"], entry["property"])
+        target = ".".join(key)
+        desired = _normalize(entry["value"])
+        if key not in existing:
+            actions.append(Action("property_setter", target, "create", None, desired))
+        elif _normalize(existing[key]) != desired:
+            actions.append(Action("property_setter", target, "update", existing[key], desired))
+        else:
+            actions.append(Action("property_setter", target, "noop", existing[key], desired))
+    return actions
+
+
+def plan_workspaces(entries: list[dict[str, Any]], existing: dict[str, str]) -> list[Action]:
+    actions: list[Action] = []
+    for entry in entries:
+        name = entry["name"]
+        desired = _normalize(entry.get("hidden", True))
+        if name not in existing:
+            actions.append(Action("workspace", name, "missing", None, desired))
+        elif _normalize(existing[name]) != desired:
+            actions.append(Action("workspace", name, "update", existing[name], desired))
+        else:
+            actions.append(Action("workspace", name, "noop", existing[name], desired))
+    return actions
+
+
+def plan_singles(
+    entries: list[dict[str, Any]], existing: dict[tuple[str, str], str]
+) -> list[Action]:
+    actions: list[Action] = []
+    for entry in entries:
+        key = (entry["doctype"], entry["field"])
+        target = f"{key[0]}.{key[1]}"
+        desired = _normalize(entry["value"])
+        if key not in existing:
+            actions.append(Action("single", target, "create", None, desired))
+        elif _normalize(existing[key]) != desired:
+            actions.append(Action("single", target, "update", existing[key], desired))
+        else:
+            actions.append(Action("single", target, "noop", existing[key], desired))
+    return actions
+
+
+PERMISSION_FLAGS = (
+    "read",
+    "write",
+    "create",
+    "select",
+    "delete",
+    "submit",
+    "cancel",
+    "amend",
+    "print",
+    "email",
+    "report",
+    "import",
+    "export",
+    "share",
+)
+
+# Rows owned by the POS Next app; never overwrite them, even if a future
+# vendor release also ships a standard DocPerm row for the same role.
+VENDOR_ONLY_ROLES = frozenset({"POSNext Cashier", "Nexus POS Manager"})
+
+
+def _perm_key(row: dict[str, Any]) -> tuple[str, str, int]:
+    return (str(row["parent"]), str(row["role"]), int(row.get("permlevel") or 0))
+
+
+def plan_permission_mirrors(
+    standard: dict[tuple[str, str, int], dict[str, Any]],
+    custom: dict[tuple[str, str, int], dict[str, Any]],
+) -> list[Action]:
+    """Re-create standard DocPerm rows that Custom DocPerm rows have shadowed.
+
+    Installing POS Next writes Custom DocPerm rows. Frappe then ignores the
+    standard DocPerm table for those doctypes, so every role without a custom
+    row loses access (TASK-E-16 / DEC-72). Mirroring the standard rows restores
+    ERPNext's documented role baseline; vendor-only roles (POSNext Cashier,
+    Nexus POS Manager) have no standard row and are left untouched.
+    """
+    actions: list[Action] = []
+    for key, row in standard.items():
+        if key[1] in VENDOR_ONLY_ROLES:
+            continue
+        target = "::".join([key[0], key[1], str(key[2])])
+        wanted = {flag: int(row.get(flag) or 0) for flag in PERMISSION_FLAGS}
+        if key not in custom:
+            actions.append(Action("docperm", target, "create", None, wanted))
+            continue
+        current = {flag: int(custom[key].get(flag) or 0) for flag in PERMISSION_FLAGS}
+        if current != wanted:
+            actions.append(
+                Action(
+                    "docperm",
+                    target,
+                    "update",
+                    {"name": custom[key].get("name"), **current},
+                    wanted,
+                )
+            )
+        else:
+            actions.append(Action("docperm", target, "noop", current, wanted))
+    return actions
+
+
+CUSTOM_FIELD_FIELDS = (
+    "label",
+    "fieldtype",
+    "insert_after",
+    "allow_in_quick_entry",
+    "no_copy",
+    "description",
+    "options",
+    "reqd",
+    "read_only",
+    "hidden",
+)
+
+
+def plan_custom_fields(
+    entries: list[dict[str, Any]], existing: dict[tuple[str, str], dict[str, Any]]
+) -> list[Action]:
+    actions: list[Action] = []
+    for entry in entries:
+        key = (str(entry["dt"]), str(entry["fieldname"]))
+        target = f"{key[0]}::{key[1]}"
+        desired = {name: entry[name] for name in CUSTOM_FIELD_FIELDS if name in entry}
+        if key not in existing:
+            actions.append(Action("custom_field", target, "create", None, desired))
+            continue
+        current = existing[key]
+        if any(
+            _normalize(current.get(name)) != _normalize(value) for name, value in desired.items()
+        ):
+            actions.append(
+                Action(
+                    "custom_field",
+                    target,
+                    "update",
+                    {"name": current.get("name"), **_summary(desired)},
+                    desired,
+                )
+            )
+        else:
+            actions.append(Action("custom_field", target, "noop", _summary(desired), desired))
+    return actions
+
+
+def _record_key(entry: dict[str, Any]) -> str:
+    doctype = str(entry["doctype"])
+    return doctype + "::" + json.dumps(entry["match"], sort_keys=True)
+
+
+PRINT_FORMAT_FIELDS = (
+    "doc_type",
+    "print_format_type",
+    "standard",
+    "custom_format",
+    "default_print_language",
+    "disabled",
+)
+
+
+def _html_digest(html: str) -> str:
+    return hashlib.sha256(html.strip().encode("utf-8")).hexdigest()
+
+
+def plan_print_formats(
+    entries: list[dict[str, Any]], existing: dict[str, dict[str, Any]]
+) -> list[Action]:
+    actions: list[Action] = []
+    for entry in entries:
+        name = str(entry["name"])
+        desired = {
+            "doc_type": entry["doc_type"],
+            "print_format_type": "Jinja",
+            "standard": "No",
+            "custom_format": 1,
+            "default_print_language": "ar",
+            "disabled": 0,
+            "html": entry["html"],
+            "_html_sha": _html_digest(entry["html"]),
+        }
+        if name not in existing:
+            actions.append(Action("print_format", name, "create", None, desired))
+            continue
+        current = existing[name]
+        changed = (
+            any(
+                _normalize(current.get(field_name)) != _normalize(desired[field_name])
+                for field_name in PRINT_FORMAT_FIELDS
+            )
+            or _html_digest(current.get("html") or "") != desired["_html_sha"]
+        )
+        shown = {"name": current.get("name"), **_summary(desired)}
+        if changed:
+            actions.append(Action("print_format", name, "update", shown, desired))
+        else:
+            actions.append(Action("print_format", name, "noop", shown, desired))
+    return actions
+
+
+def _summary(values: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in values.items() if key not in {"_html_sha", "html"}}
+
+
+def plan_records(
+    entries: list[dict[str, Any]], existing: dict[str, dict[str, Any]]
+) -> list[Action]:
+    actions: list[Action] = []
+    for entry in entries:
+        key = _record_key(entry)
+        desired = {k: _normalize(v) for k, v in entry["set"].items()}
+        if key not in existing:
+            if not entry.get("create", True):
+                # create: false — the pipeline only updates records that already
+                # exist (e.g. a named staff user); a missing record is left alone.
+                actions.append(
+                    Action(
+                        "record:" + entry["doctype"],
+                        key,
+                        "noop",
+                        None,
+                        {"_note": "missing; create: false -> skipped"},
+                    )
+                )
+                continue
+            actions.append(Action("record:" + entry["doctype"], key, "create", None, desired))
+            continue
+        current = existing[key]
+        if any(_normalize(current.get(k)) != v for k, v in desired.items()):
+            actions.append(Action("record:" + entry["doctype"], key, "update", current, desired))
+        else:
+            actions.append(Action("record:" + entry["doctype"], key, "noop", current, desired))
+    return actions
+
+
+class ApiError(RuntimeError):
+    def __init__(self, message: str, code: int) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass
+class Client:
+    base: str
+    headers: dict[str, str] = field(default_factory=dict)
+    opener: urllib.request.OpenerDirector = field(init=False)
+
+    def __post_init__(self) -> None:
+        cooker = http.cookiejar.CookieJar()
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cooker))
+
+    def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
+        data = None
+        headers = dict(self.headers)
+        if payload is not None:
+            data = json.dumps(payload).encode()
+            headers["Content-Type"] = "application/json"
+        request = urllib.request.Request(
+            self.base + path, data=data, headers=headers, method=method
+        )
+        try:
+            with self.opener.open(request) as response:
+                return json.loads(response.read() or b"{}")
+        except urllib.error.HTTPError as exc:
+            message = f"{method} {path} failed: {exc.code} {exc.read()[:200]!r}"
+            raise ApiError(message, exc.code) from exc
+
+    def get(self, path: str) -> Any:
+        return self._request("GET", path)
+
+    def put(self, path: str, payload: dict[str, Any]) -> Any:
+        return self._request("PUT", path, payload)
+
+    def post(self, path: str, payload: dict[str, Any]) -> Any:
+        return self._request("POST", path, payload)
+
+
+def _quoted(value: str) -> str:
+    return urllib.parse.quote(value)
+
+
+def _query(filters: list[list[Any]], fields: list[str]) -> str:
+    return "?filters=" + _quoted(json.dumps(filters)) + "&fields=" + _quoted(json.dumps(fields))
+
+
+def fetch_existing_property_setters(
+    client: Client, entries: list[dict[str, Any]]
+) -> dict[tuple[str, str, str], str]:
+    existing: dict[tuple[str, str, str], str] = {}
+    for entry in entries:
+        filters = [
+            ["doc_type", "=", entry["doctype"]],
+            ["field_name", "=", entry["fieldname"]],
+            ["property", "=", entry["property"]],
+        ]
+        rows = client.get(
+            "/api/resource/" + _quoted("Property Setter") + _query(filters, ["name", "value"])
+        )["data"]
+        if rows:
+            existing[(entry["doctype"], entry["fieldname"], entry["property"])] = (
+                rows[0].get("value") or ""
+            )
+    return existing
+
+
+def fetch_existing_workspaces(client: Client, names: list[str]) -> dict[str, str]:
+    existing: dict[str, str] = {}
+    for name in names:
+        try:
+            data = client.get("/api/resource/Workspace/" + _quoted(name))["data"]
+        except ApiError as exc:
+            if exc.code != 404:
+                raise
+            continue
+        existing[name] = _normalize(data.get("is_hidden", 0))
+    return existing
+
+
+def fetch_existing_singles(
+    client: Client, entries: list[dict[str, Any]]
+) -> dict[tuple[str, str], str]:
+    existing: dict[tuple[str, str], str] = {}
+    for entry in entries:
+        doctype = entry["doctype"]
+        data = client.get("/api/resource/" + _quoted(doctype) + "/" + _quoted(doctype))["data"]
+        existing[(doctype, entry["field"])] = data.get(entry["field"])
+    return existing
+
+
+def fetch_existing_custom_fields(
+    client: Client, entries: list[dict[str, Any]]
+) -> dict[tuple[str, str], dict[str, Any]]:
+    existing: dict[tuple[str, str], dict[str, Any]] = {}
+    for entry in entries:
+        filters = [["dt", "=", entry["dt"]], ["fieldname", "=", entry["fieldname"]]]
+        rows = client.get(
+            "/api/resource/"
+            + _quoted("Custom Field")
+            + _query(filters, ["name", *CUSTOM_FIELD_FIELDS])
+            + "&limit_page_length=0"
+        )["data"]
+        if rows:
+            existing[(str(entry["dt"]), str(entry["fieldname"]))] = rows[0]
+    return existing
+
+
+def fetch_existing_records(
+    client: Client, entries: list[dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    existing: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        doctype = entry["doctype"]
+        filters = [[k, "=", v] for k, v in entry["match"].items()]
+        fields = ["name", *entry["match"].keys(), *entry["set"].keys()]
+        rows = client.get("/api/resource/" + _quoted(doctype) + _query(filters, fields))["data"]
+        if rows:
+            existing[_record_key(entry)] = rows[0]
+    return existing
+
+
+def fetch_user_roles(client: Client, entries: list[dict[str, Any]]) -> dict[str, Any]:
+    """The "roles" child rows of each named user, or None when the user is absent.
+
+    The config names staff by USERNAME: the shop staff log in by username on
+    every site while the docname may be an email there. Resolve by username
+    first and fall back to the docname; the resolved docname travels back with
+    the roles because the update must target it."""
+
+    out: dict[str, Any] = {}
+    for entry in entries:
+        user = str(entry["user"])
+        out[user] = _user_document(client, user)
+    return out
+
+
+def _user_document(client: Client, user: str) -> dict[str, Any] | None:
+    """A User document resolved by username or docname, with its roles."""
+    filters = [["username", "=", user]]
+    rows = client.get("/api/resource/User" + _query(filters, ["name"]))["data"]
+    docname = str(rows[0]["name"]) if rows else user
+    try:
+        doc = client.get("/api/resource/User/" + _quoted(docname))["data"]
+    except ApiError as exc:
+        if exc.code != 404:
+            raise
+        return None
+    return {"__docname__": str(doc["name"]), "roles": list(doc.get("roles") or [])}
+
+
+def plan_user_roles(entries: list[dict[str, Any]], existing: dict[str, Any]) -> list[Action]:
+    """Additive role seeding (DEC-104): add missing roles, never remove any."""
+    actions: list[Action] = []
+    for entry in entries:
+        user = str(entry["user"])
+        wanted = sorted({_normalize(role) for role in entry["roles"]})
+        row = existing.get(user)
+        if row is None:
+            actions.append(
+                Action("user_roles", user, "noop", None, {"_note": "user missing -> skipped"})
+            )
+            continue
+        docname = str(row["__docname__"])
+        current_rows = list(row["roles"])
+        current = {str(line["role"]) for line in current_rows}
+        missing = [role for role in wanted if role not in current]
+        summary = {"name": docname, "roles": wanted}
+        actions.append(
+            Action(
+                "user_roles",
+                docname,
+                "update" if missing else "noop",
+                {"roles": current_rows},
+                summary,
+            )
+        )
+    return actions
+
+
+def fetch_standard_permissions(
+    client: Client, doctypes: list[str]
+) -> dict[tuple[str, str, int], dict[str, Any]]:
+    if not doctypes:
+        return {}
+    fields = ["parent", "role", "permlevel", *PERMISSION_FLAGS]
+    filters = [["parent", "in", doctypes]]
+    rows = client.get(
+        "/api/resource/" + _quoted("DocPerm") + _query(filters, fields) + "&limit_page_length=0"
+    )["data"]
+    return {_perm_key(row): row for row in rows}
+
+
+def fetch_custom_permissions(
+    client: Client, doctypes: list[str]
+) -> dict[tuple[str, str, int], dict[str, Any]]:
+    if not doctypes:
+        return {}
+    filters = [["parent", "in", doctypes]]
+    rows = client.get(
+        "/api/resource/"
+        + _quoted("Custom DocPerm")
+        + _query(filters, ["name", "parent", "role", "permlevel", *PERMISSION_FLAGS])
+        + "&limit_page_length=0"
+    )["data"]
+    return {_perm_key(row): row for row in rows}
+
+
+def fetch_existing_print_formats(client: Client, names: list[str]) -> dict[str, dict[str, Any]]:
+    existing: dict[str, dict[str, Any]] = {}
+    for name in names:
+        try:
+            existing[name] = client.get(
+                "/api/resource/" + _quoted("Print Format") + "/" + _quoted(name)
+            )["data"]
+        except ApiError as exc:
+            if exc.code != 404:
+                raise
+    return existing
+
+
+def apply_actions(
+    client: Client,
+    actions: list[Action],
+    entries_by_target: dict[str, dict[str, Any]],
+    singles_by_target: dict[str, dict[str, Any]],
+    records_by_key: dict[str, dict[str, Any]],
+) -> None:
+    for action in actions:
+        if action.action in {"noop", "missing"}:
+            continue
+        if action.kind == "property_setter":
+            doctype, fieldname, prop = action.target.split(".")
+            entry = entries_by_target.get(action.target, {})
+            payload = {
+                "doctype": "Property Setter",
+                "doctype_or_field": "DocField",
+                "doc_type": doctype,
+                "field_name": fieldname,
+                "property": prop,
+                "value": action.desired,
+                "property_type": entry.get("property_type", "Check"),
+            }
+            if action.action == "create":
+                client.post("/api/resource/" + _quoted("Property Setter"), payload)
+            else:
+                filters = [
+                    ["doc_type", "=", doctype],
+                    ["field_name", "=", fieldname],
+                    ["property", "=", prop],
+                ]
+                rows = client.get(
+                    "/api/resource/" + _quoted("Property Setter") + _query(filters, ["name"])
+                )["data"]
+                client.put(
+                    "/api/resource/" + _quoted("Property Setter") + "/" + _quoted(rows[0]["name"]),
+                    {"value": action.desired},
+                )
+        elif action.kind == "workspace":
+            client.put(
+                "/api/resource/Workspace/" + _quoted(action.target),
+                {"is_hidden": 1 if action.desired == "1" else 0},
+            )
+        elif action.kind == "single":
+            doctype, fieldname = action.target.split(".")
+            client.put(
+                "/api/resource/" + _quoted(doctype) + "/" + _quoted(doctype),
+                {fieldname: _typed(singles_by_target.get(action.target, {}).get("value"))},
+            )
+        elif action.kind == "custom_field":
+            dt, fieldname = action.target.split("::")
+            payload = {"dt": dt, "fieldname": fieldname, **action.desired}
+            if action.action == "update":
+                name = action.current.get("name")
+                client.put(
+                    "/api/resource/" + _quoted("Custom Field") + "/" + _quoted(name),
+                    action.desired,
+                )
+            else:
+                client.post("/api/resource/" + _quoted("Custom Field"), payload)
+        elif action.kind == "docperm":
+            doctype, role, permlevel = action.target.split("::")
+            payload = {
+                "parent": doctype,
+                "parenttype": "DocType",
+                "parentfield": "permissions",
+                "role": role,
+                "permlevel": int(permlevel),
+                **action.desired,
+            }
+            if action.action == "update":
+                name = action.current.get("name")
+                client.put(
+                    "/api/resource/" + _quoted("Custom DocPerm") + "/" + _quoted(name),
+                    action.desired,
+                )
+            else:
+                client.post("/api/resource/" + _quoted("Custom DocPerm"), payload)
+        elif action.kind == "print_format":
+            payload = {
+                "name": action.target,
+                **{field_name: action.desired[field_name] for field_name in PRINT_FORMAT_FIELDS},
+                "html": action.desired["html"],
+            }
+            if action.action == "update":
+                payload.pop("name")
+                client.put(
+                    "/api/resource/" + _quoted("Print Format") + "/" + _quoted(action.target),
+                    payload,
+                )
+            else:
+                client.post("/api/resource/" + _quoted("Print Format"), payload)
+        elif action.kind.startswith("record:"):
+            doctype = action.kind.split(":", 1)[1]
+            record_entry = records_by_key.get(action.target)
+            if record_entry is None:
+                continue
+            if action.action == "create":
+                client.post(
+                    "/api/resource/" + _quoted(doctype),
+                    {**record_entry["match"], **record_entry["set"]},
+                )
+            else:
+                name = action.current.get("name")
+                client.put(
+                    "/api/resource/" + _quoted(doctype) + "/" + _quoted(name),
+                    record_entry["set"],
+                )
+        elif action.kind == "user_roles":
+            rows = list(action.current.get("roles") or [])
+            wanted = set(action.desired.get("roles") or [])
+            held = {str(line["role"]) for line in rows}
+            missing = sorted(role for role in wanted if role not in held)
+            client.put(
+                "/api/resource/User/" + _quoted(action.target),
+                {"roles": [*rows, *[{"role": role} for role in missing]]},
+            )
+
+
+def _typed(value: Any) -> Any:
+    if isinstance(value, bool):
+        return 1 if value else 0
+    return value
+
+
+def _short(value: Any, limit: int = 160) -> str:
+    text = repr(value)
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+IDENTITY_PLACEHOLDERS = ("{company}", "{abbr}")
+
+
+def _substitute(value: Any, company: str, abbr: str) -> Any:
+    """Return a copy of the config with {company} and {abbr} replaced (PROD-22)."""
+    if isinstance(value, dict):
+        return {key: _substitute(item, company, abbr) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_substitute(item, company, abbr) for item in value]
+    if isinstance(value, str):
+        return value.replace("{company}", company).replace("{abbr}", abbr)
+    return value
+
+
+def _unresolved_placeholders(value: Any) -> list[str]:
+    """Names of the identity placeholders still present in a config value."""
+    if isinstance(value, dict):
+        found = [item for child in value.values() for item in _unresolved_placeholders(child)]
+    elif isinstance(value, list):
+        found = [item for child in value for item in _unresolved_placeholders(child)]
+    elif isinstance(value, str):
+        found = [name for name in IDENTITY_PLACEHOLDERS if name in value]
+    else:
+        found = []
+    return sorted(set(found))
+
+
+def resolve_identity(client: Client, company: str | None, abbr: str | None) -> tuple[str, str]:
+    """Take the given company identity, or read the one the site already has.
+
+    Falling back to the site keeps `make config` and `docs/05a` working without
+    arguments, while a fresh installer passes the values chosen in the wizard.
+    """
+    if bool(company) != bool(abbr):
+        sys.exit("Pass --company and --abbr together, or neither of them.")
+    if company and abbr:
+        return company, abbr
+    defaults_path = "/api/resource/" + _quoted("Global Defaults") + "/" + _quoted("Global Defaults")
+    defaults = client.get(defaults_path).get("data") or {}
+    name = defaults.get("default_company")
+    if not name:
+        sys.exit("The site has no default company yet; pass --company and --abbr.")
+    company_path = "/api/resource/" + _quoted("Company") + "/" + _quoted(str(name))
+    record = client.get(company_path).get("data") or {}
+    abbreviation = record.get("abbr")
+    if not abbreviation:
+        sys.exit(f"Company {name} has no abbreviation; pass --company and --abbr.")
+    return str(name), str(abbreviation)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--apply", action="store_true", help="write the changes (default: dry run)")
+    parser.add_argument("--company", help="Value for {company} (default: the site's company)")
+    parser.add_argument("--abbr", help="Value for {abbr} (default: the site's abbreviation)")
+    parser.add_argument(
+        "--strict", action="store_true", help="fail if a {company}/{abbr} placeholder is unresolved"
+    )
+    args = parser.parse_args()
+
+    base = os.environ.get("ERPNEXT_URL", "").rstrip("/")
+    if not base:
+        sys.exit("Set ERPNEXT_URL")
+
+    with open(args.config, encoding="utf-8") as handle:
+        config = yaml.safe_load(handle) or {}
+
+    client = Client(base)
+    key, secret = os.environ.get("ERPNEXT_API_KEY"), os.environ.get("ERPNEXT_API_SECRET")
+    if key and secret:
+        client.headers["Authorization"] = f"token {key}:{secret}"
+    else:
+        user, password = os.environ.get("ERPNEXT_USER"), os.environ.get("ERPNEXT_PASSWORD")
+        if not (user and password):
+            sys.exit("Set ERPNEXT_API_KEY/ERPNEXT_API_SECRET or ERPNEXT_USER/ERPNEXT_PASSWORD")
+        client.post("/api/method/login", {"usr": user, "pwd": password})
+
+    company, abbr = resolve_identity(client, args.company, args.abbr)
+    config = _substitute(config, company, abbr)
+    if args.strict:
+        missing = _unresolved_placeholders(config)
+        if missing:
+            sys.exit(f"Unresolved placeholders in {args.config}: {', '.join(missing)}")
+
+    entries = config.get("property_setters", [])
+    workspaces = config.get("workspaces", [])
+    singles = config.get("singles", [])
+    records = config.get("records", [])
+    permission_mirrors = config.get("permission_mirrors", [])
+    custom_fields = config.get("custom_fields", [])
+    user_roles = config.get("user_roles", [])
+    base_dir = Path(args.config).resolve().parent
+    print_formats: list[dict[str, Any]] = []
+    for entry in config.get("print_formats", []):
+        template = (base_dir / entry["template"]).resolve()
+        if not template.is_file():
+            sys.exit(f"Print format template not found: {template}")
+        print_formats.append(
+            {
+                "name": entry["name"],
+                "doc_type": entry["doc_type"],
+                "html": template.read_text(encoding="utf-8"),
+            }
+        )
+
+    if args.strict:
+        # Templates are read from disk, outside the substitution pass above.
+        missing = _unresolved_placeholders([entry["html"] for entry in print_formats])
+        if missing:
+            sys.exit(f"Unresolved placeholders in the print formats: {', '.join(missing)}")
+
+    existing_ps = fetch_existing_property_setters(client, entries)
+    existing_ws = fetch_existing_workspaces(client, [w["name"] for w in workspaces])
+    existing_singles = fetch_existing_singles(client, singles)
+    existing_records = fetch_existing_records(client, records)
+    standard_perms = fetch_standard_permissions(client, permission_mirrors)
+    custom_perms = fetch_custom_permissions(client, permission_mirrors)
+    existing_print_formats = fetch_existing_print_formats(
+        client, [entry["name"] for entry in print_formats]
+    )
+    existing_custom_fields = fetch_existing_custom_fields(client, custom_fields)
+    existing_user_roles = fetch_user_roles(client, user_roles)
+    actions = (
+        plan_property_setters(entries, existing_ps)
+        + plan_workspaces(workspaces, existing_ws)
+        + plan_singles(singles, existing_singles)
+        + plan_records(records, existing_records)
+        + plan_permission_mirrors(standard_perms, custom_perms)
+        + plan_print_formats(print_formats, existing_print_formats)
+        + plan_custom_fields(custom_fields, existing_custom_fields)
+        + plan_user_roles(user_roles, existing_user_roles)
+    )
+
+    for action in actions:
+        print(
+            f"{action.action:8} {action.kind:15} {action.target}  "
+            f"current={_short(action.current)} desired={_short(action.desired)}"
+        )
+    changed = [a for a in actions if a.action in {"create", "update"}]
+    print(f"\n{len(changed)} change(s), {len(actions) - len(changed)} no-op/missing")
+
+    if args.apply and changed:
+        entries_by_target = {f"{e['doctype']}.{e['fieldname']}.{e['property']}": e for e in entries}
+        singles_by_target = {f"{e['doctype']}.{e['field']}": e for e in singles}
+        records_by_key = {_record_key(e): e for e in records}
+        apply_actions(client, changed, entries_by_target, singles_by_target, records_by_key)
+        print("applied")
+    elif not args.apply:
+        print("dry run (use --apply to write)")
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

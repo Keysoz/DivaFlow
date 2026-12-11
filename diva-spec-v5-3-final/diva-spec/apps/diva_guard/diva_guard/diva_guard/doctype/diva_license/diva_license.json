@@ -1,0 +1,166 @@
+{
+ "actions": [],
+ "creation": "2026-12-04 08:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "license_key",
+  "section_status",
+  "status",
+  "customer",
+  "edition",
+  "license_id",
+  "installation_id",
+  "section_dates",
+  "issued_on",
+  "subscription_until",
+  "grace_days",
+  "activated_on",
+  "last_seen",
+  "trial_started_on",
+  "section_terms",
+  "features_json",
+  "limits_json",
+  "notes"
+ ],
+ "fields": [
+  {
+   "description": "Offline Ed25519-signed key. Activate it from /diva-license; the form is read-only so the verification path is always used.",
+   "fieldname": "license_key",
+   "fieldtype": "Long Text",
+   "label": "License key",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_status",
+   "fieldtype": "Section Break",
+   "label": "Status"
+  },
+  {
+   "fieldname": "status",
+   "fieldtype": "Data",
+   "label": "Status",
+   "read_only": 1
+  },
+  {
+   "fieldname": "customer",
+   "fieldtype": "Data",
+   "label": "Customer",
+   "read_only": 1
+  },
+  {
+   "fieldname": "edition",
+   "fieldtype": "Select",
+   "label": "Edition",
+   "options": "Basic\nPro\nEnterprise",
+   "read_only": 1
+  },
+  {
+   "fieldname": "license_id",
+   "fieldtype": "Data",
+   "label": "License ID",
+   "read_only": 1
+  },
+  {
+   "description": "The ID the key is bound to. Send it to the vendor when requesting a key.",
+   "fieldname": "installation_id",
+   "fieldtype": "Data",
+   "label": "Installation ID",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_dates",
+   "fieldtype": "Section Break",
+   "label": "Dates"
+  },
+  {
+   "fieldname": "issued_on",
+   "fieldtype": "Date",
+   "label": "Issued on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "subscription_until",
+   "fieldtype": "Date",
+   "label": "Subscription until",
+   "read_only": 1
+  },
+  {
+   "default": "14",
+   "fieldname": "grace_days",
+   "fieldtype": "Int",
+   "label": "Grace days",
+   "read_only": 1
+  },
+  {
+   "fieldname": "activated_on",
+   "fieldtype": "Datetime",
+   "label": "Activated on",
+   "read_only": 1
+  },
+  {
+   "description": "Heartbeat used to detect a large backwards clock jump.",
+   "fieldname": "last_seen",
+   "fieldtype": "Datetime",
+   "label": "Last seen",
+   "read_only": 1
+  },
+  {
+   "fieldname": "trial_started_on",
+   "fieldtype": "Date",
+   "label": "Trial started on",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_terms",
+   "fieldtype": "Section Break",
+   "label": "Licensed terms"
+  },
+  {
+   "fieldname": "features_json",
+   "fieldtype": "Code",
+   "label": "Features",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "limits_json",
+   "fieldtype": "Code",
+   "label": "Limits",
+   "options": "JSON",
+   "read_only": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-04 08:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Diva Guard",
+ "name": "Diva License",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "write": 1,
+   "create": 1,
+   "delete": 1,
+   "report": 1,
+   "export": 1,
+   "share": 1,
+   "print": 1,
+   "email": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 1
+}

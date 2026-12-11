@@ -1,5 +1,12 @@
 [tool.uv.workspace]
-members = ["packages/rules-engine", "apps/cloud-api", "apps/local-api"]
+members = [
+  "packages/rules-engine",
+  "packages/licensing-signer",
+  "packages/erpnext-adapter",
+  "apps/cloud-api",
+  "apps/local-api",
+  "vendor/console",
+]
 
 [dependency-groups]
 dev = [
@@ -8,25 +15,59 @@ dev = [
   "pytest>=8.3",
   "pytest-cov>=6.0",
   "ruff>=0.8",
+  "types-PyYAML>=6.0",
 ]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["packages/rules-engine/src", "apps/cloud-api/src", "apps/local-api/src"]
+src = [
+  "packages/rules-engine/src",
+  "packages/licensing-signer/src",
+  "packages/erpnext-adapter/src",
+  "apps/cloud-api/src",
+  "apps/local-api/src",
+  "vendor/console/src",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Header"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["packages/rules-engine/src", "apps/cloud-api/src", "apps/local-api/src"]
-mypy_path = ["packages/rules-engine/src", "apps/cloud-api/src", "apps/local-api/src"]
+files = [
+  "packages/rules-engine/src",
+  "packages/licensing-signer/src",
+  "packages/erpnext-adapter/src",
+  "apps/cloud-api/src",
+  "apps/local-api/src",
+  "vendor/console/src",
+  "infra/erpnext-config",
+  "scripts",
+]
+mypy_path = [
+  "packages/rules-engine/src",
+  "packages/licensing-signer/src",
+  "packages/erpnext-adapter/src",
+  "apps/cloud-api/src",
+  "apps/local-api/src",
+  "vendor/console/src",
+  "infra/erpnext-config",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "apps", "tests"]
 addopts = "-q --import-mode=importlib"
+pythonpath = [
+  "infra/erpnext-config",
+  "packages/rules-engine/src",
+  "packages/licensing-signer/src",
+  "vendor/console/src",
+]
 markers = [
   "e2e: end-to-end tests (Playwright), added with the first UI task",
   "contract: adapter contract tests, added with TASK-E-12",

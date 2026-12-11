@@ -1,6 +1,6 @@
 # Appendix: POS Next fit test (TASK-P0-03)
 
-**Status: partial — hardware/visual checks pending; uninstall rehearsals done; pinned `v2.0.0` re-run done (2026-10-27).** The owner deferred the scanner, thermal receipt printer and label printer to a later session (P0-06) and authorised synthetic data instead of a production-data copy (owner, 2026-10-26; recorded in DEC-68). Everything that can be verified without the hardware was verified on the disposable dev stack (section 1 of `appendix-erpnext-verification.md`) with synthetic data. No production data or credentials were used (DEC-38).
+**Status: complete for the agent side — hardware validation deferred to purchase (owner, 2026-10-27); uninstall rehearsals done; pinned `v2.0.0` re-run and post-patch smoke done.** The owner deferred the scanner, thermal receipt printer and label printer to a later session (P0-06) and authorised synthetic data instead of a production-data copy (owner, 2026-10-26; recorded in DEC-68). Everything that can be verified without the hardware was verified on the disposable dev stack (section 1 of `appendix-erpnext-verification.md`) with synthetic data. No production data or credentials were used (DEC-38).
 
 Date: 2026-10-26. Site: `frontend` (erpnext 16.52.1, frappe 16.53.0).
 
@@ -52,7 +52,63 @@ Pinned tag: **`v2.0.0` = commit `e0a52c5`** — but the tag ships app version **
 | Offline / PWA | **LIMITATION** — the service worker is served at `/assets/pos_next/pos/sw.js` (no `Service-Worker-Allowed` header), so its scope cannot control `/pos`; `/pos-sw.js` is 404 at v2.0.0. The manifest compounds it: `scope: /assets/pos_next/pos/` with `start_url: /pos`. The develop build adds a root-scope copy (`www/pos-sw.js`) registered with `scope: "/pos"`. Needs a patch or a newer release before offline is claimed. |
 | Uninstall rehearsal | uninstall succeeds, `/pos` 404; **10 custom fields** and the two roles remain (the vendor removes only 2 explicitly; the rest depend on module cleanup). Reinstall restores 21 fields and `/pos` 200. |
 
-**Verdict impact:** the pin condition is satisfied for tag pinning, but `v2.0.0` is code `1.17.0`: no global F-keys, fewer fields and an offline scope gap. The required patch set therefore grows (keymap, scan card, `qty*barcode`, service-worker scope). Re-run this smoke subset on the patched pinned build before E-14; the hardware session is still pending.
+**Verdict impact:** the pin condition is satisfied for tag pinning, but `v2.0.0` is code `1.17.0`: no global F-keys, fewer fields and an offline scope gap. The patch set (section 1e) fixed `qty*barcode` and offline; the smoke subset was re-run on the patched build (section 1f). Hardware validation is deferred until the owner buys the hardware.
+
+### 1d. Automated browser checks (2026-10-27)
+
+Playwright (Chromium headless) against `http://localhost:8080/pos` on the pinned v2.0.0 build, signed in as Administrator, POS Profile `P003 POS`, shift opened through the UI (500 cash).
+
+| Check | Result |
+|---|---|
+| POS Profile visibility | **Setup finding**: the app lists only profiles whose `applicable_for_users` contains the user. A profile created without that row shows "No POS Profiles available"; adding Administrator fixed it. Note this for E-14. |
+| Shift open through the UI | PASS — welcome screen → profile → opening balance → sale screen with the shift timer. |
+| Barcode scan (EAN-13, Dozen) | PASS — the scan opens the "Select Unit of Measure" dialog (Dozen E£ 1,440 / Nos E£ 0), adding Dozen gives 1 × Dozen at E£ 1,440; a second scan raises the line to 2 (E£ 2,880). The product card stock drops 72 → 60 → 48 as the cart grows. |
+| Scan info on screen | **Partial**: the dialog shows the item name, code, per-UOM prices and the stock is on the item card; a success toast names the added line. There is no single combined scan card, and two defects were visible: the **"Nos" UOM appears twice** (the item's UOM table includes the stock UOM row) and the **quantity input is borderless with a transparent background**, so its centered value is easy to miss (the DOM value is 1). |
+| Arabic / RTL | **PASS (visual)**: with the user's language Arabic the document direction is `rtl` and the header, icon rail, panels, badges, icons and totals all mirror correctly. Untranslated strings: **"Shift History"**, the **item-search placeholder**, and the unit name "Nos" (UOM data, not a UI key). The header language control shows العربية. |
+| Offline | **FAIL confirmed in a real browser**: with the network off, reload fails (`ERR_INTERNET_DISCONNECTED`). The app is **not offline-capable at v2.0.0**, despite its "Data is ready for offline use" toast — consistent with the service-worker scope gap in section 1c. |
+| Runtime errors | `pos_next.api.pos_profile.get_receivable_accounts` raises **`NameError: name 'cint' is not defined`** (customer/credit UI); the socket.io connection is refused in this dev setup (realtime unavailable); the vendor page still references `/assets/nexus_demo` demo-banner files, which return 404 (harmless; note for cleanup); `pos_next.api.qz.get_certificate` returns 417 (QZ print certificate, relevant to the hardware session). |
+
+**Verdict impact:** the browser pass removes the visual-RTL uncertainty and adds concrete UI defects to the patch list (duplicate UOM option, quantity display, untranslated keys, the `get_receivable_accounts` bug). It also confirms that v2.0.0 cannot be sold as offline-capable. Hardware-only items (physical scanner, 80 mm receipt, label printer) still need the owner session.
+
+### 1e. Patch set applied and verified (2026-10-27)
+
+The tracked patch set lives in `infra/posnext-patches/` (**11 patches** on tag `v2.0.0`, applied to the dev site and verified in the browser):
+
+| Fix | Verified result |
+|---|---|
+| `cint` import for `get_receivable_accounts` | API returns 200; the `NameError` disappeared from the console |
+| UOM dialog de-duplication | the dialog now lists **one** Nos and Dozen |
+| Quantity input styling | the field has a visible border/background |
+| `qty*barcode` multiplier | scanning `3*2000000000015` pre-fills quantity 3 and adds 3 Dozen (E£ 4,320) |
+| Arabic keys | item-search placeholder and "Shift History" translated; `dir=rtl` (native review still required) |
+| Offline (scope, fallback, absolute precache, workbox import, injected manifest entry, client claim) | **verified with a cache-proof protocol**: the controller is non-null after the first load; every precache URL is absolute; with the frontend **stopped**, an **unvisited** `/pos/<random>` path and a reload both serve the app shell (the sign-in screen appears because authentication needs the server) |
+
+Notes for E-14 packaging:
+- The worker is served from the site root (`/pos-sw.js`, copied from `public/pos/sw.js` by the build) so it can scope `/pos`; the precache URLs **and the workbox import** must stay absolute, the injected `manifest.webmanifest` entry included, and `injectRegister` stays `false` (main.js is the only registrar).
+- After deploying the worker, clear the Frappe website cache — a stale `/pos-sw.js` otherwise persists (observed during the test), and serve it with `Cache-Control: no-cache`.
+- Full offline **selling** (cached session/shift) still needs a browser/hardware-session check; the shell and assets are proven. An early check that reported "offline works" was a browser HTTP-cache false positive; the cache-proof protocol above replaced it.
+
+Remaining E-14b items (not patched yet): the owner's full key map (F1–F10 and Ctrl combinations; at v2.0.0 there are none) and a single combined scan info card (the dialog + toast remain). Receipt printing and QZ Tray validation need the hardware, which the owner will buy later (2026-10-27); they are deferred, not blocking.
+
+### 1f. Post-patch smoke re-run (2026-10-27)
+
+After applying the 11-patch set and rebuilding the assets:
+
+- **POS invoice** `ACC-SINV-2026-00003` submitted: EGP, 1 Dozen → `stock_qty` 12 Nos, grand total and paid 1,440.
+- **Reserved-stock block**: `SAL-ORD-2026-00005` reserved all 72 Nos (full); the same POS invoice was rejected with `NegativeStockError`. After cancelling the order the invoice submitted; Bin moved 72 → 60 Nos, reserved 0.
+- The patch set does not change install/uninstall behaviour; the rehearsals in sections 1b/1c stand.
+- The user's language was restored to English after the Arabic checks; the dev site keeps the synthetic `P004*` data.
+
+### 1g. Key map and scan card (patch 11, 2026-10-27)
+
+Verified with Playwright on the patched build:
+
+- **Key map:** F1 opens the shortcut help; F2 focuses the customer search; F3/F4/F5 open the last-line editor (quantity and discount — the vendor has **no line-note field**, so F5 opens the same editor and a note feature would be a separate change); F6 removes the last line; F7 drafts; F8 payment (asks for a customer when none is selected); F9 prints the last invoice or warns before one exists; F10 clears the cart (with confirmation); Ctrl+F focuses the item search; Ctrl+Delete clears; Ctrl+Z undoes the last scan even while the search field has focus; Ctrl+R opens the return dialog on the main POS view.
+- **Dialog guard:** shortcuts are ignored while a **registered** dialog is open (payment, drafts, return, clear cart, offers), and while the help overlay is up (Escape closes it). The edit-item and scan dialogs are not registered yet, so F6 can still act behind them — a known gap to close when those dialogs are migrated.
+- **Scan card:** every scan shows the item name, code, price per Dozen **from the price list** (E£ 1,440 for the test item — an earlier ×12 error was fixed), stock in its UOM, and the quantity added in the scanned UOM; it hides after four seconds and focus returns to the barcode field.
+- New Arabic keys were added for the card and the shortcut labels after the glossary review; a spot-check by the owner is recommended for wording.
+
+Remaining: hardware validation (80 mm receipt, QZ Tray, Arabic keyboard, full offline shift) and, if the owner wants F5 to be a true note field, that feature.
 
 ## 2. POS-CHECK results (docs/07 M-POS)
 
@@ -71,11 +127,11 @@ Pinned tag: **`v2.0.0` = commit `e0a52c5`** — but the tag ships app version **
 | 11 | Cosmetics batch/expiry, FEFO, expired blocked | **Out of scope here** — TASK-E-14c | — |
 | 12 | Cannot consume stock reserved for chat orders (RULE-STOCK) | **PASS (API)** — a POS invoice for 2 Dozen was rejected while all stock was reserved (`NegativeStockError: As the full stock is reserved…`); after cancelling one reservation the same invoice submitted and stock moved 120 → 96 Nos, leaving the other order's 24 Nos reserved | `ACC-SINV-2026-00001`, `SAL-ORD-2026-00001/2` |
 | 13 | Keyboard-only operation with the owner's key map | **FAIL → required patch** — at the tested develop build only F4 (focus search), F8 (customer search) and F9 (payment) exist; at the pinned `v2.0.0` there are none | `pages/POSSale.vue` |
-| 14 | Arabic RTL and English switch | **PASS (static), visual pending** — `useLocale.js` sets `dir: rtl`; `LanguageSwitcher.vue`; `ar.csv` has 1,712 lines (1,711 entries) for about 1,400 double-quoted `__()` calls | code |
-| 15 | Works with no internet while the LAN is up | **Architecture PASS, full-shift test pending** — PWA service worker + workbox precache + `workers/offline.worker.js` + IndexedDB (`dexie`) | build output |
+| 14 | Arabic RTL and English switch | **PASS (static and visual browser check, section 1d)** — `dir=rtl`, layout mirrors; three untranslated strings found | code + screenshots |
+| 15 | Works with no internet while the LAN is up | **FAIL at v2.0.0 (browser-confirmed, section 1d); the SW scope cannot control `/pos`** — PWA service worker + workbox precache + `workers/offline.worker.js` + IndexedDB (`dexie`) | build output |
 | 16 | No ERPNext core modification, no custom code inside ERPNext | **PASS** — 37 vendor-owned custom fields (at the tested build), 1 print format, no core file edits | see section 1 |
 | 17 | Performance (UI < 100 ms; search/barcode < 500 ms; large invoices) | **Pending (browser)** | — |
-| 18 | Scan info card (name, code, price per dozen, stock, qty added, focus returns) | **FAIL → required patch (E-14b)** — no dedicated scan card; the cart line shows name, code, rate and quantity, stock appears in the item dialog | code |
+| 18 | Scan info card (name, code, price per dozen, stock, qty added, focus returns) | **Partial → patch (E-14b)** — the browser check (section 1d) shows the scan dialog, item card stock and a toast with the added line, but there is no combined card; the "Nos" option is duplicated and the qty input is borderless (easy to miss) | code + browser |
 | 19 | `qty*barcode` multiplier | **FAIL → required patch (E-14b)** — no `*` parsing in the barcode path | code |
 
 Safety rules (never show success before server confirmation, idempotency, no in-place edits): reviewed in code; confirm during the hardware/UI session.
@@ -104,4 +160,4 @@ Safety rules (never show success before server confirmation, idempotency, no in-
 5. **Uninstall rehearsal before the first upgrade:** the pinned rehearsal in section 1c leaves **10 vendor custom fields** and the two roles behind; plan their cleanup or document them. (`custom_brands_table` is not an orphan: it is removed with the `POS Brands Detail` doctype.)
 6. **Config check:** API-created Sales Orders on the dev site defaulted to INR (global default currency) while the POS Profile and the POS invoice carry EGP; the POS invoice required an explicit currency. Verify currency on the real POS Profile and company documents before E-14.
 
-Until conditions 1–3 are done, the decision is provisional; the final go/no-go is recorded after the hardware session.
+Conditions 1 (pin) and 2 (patches) are done; condition 3 (hardware) is deferred to the owner's purchase. The baseline is approved (DEC-70): the decision is final for the software, subject to hardware validation when the hardware arrives.

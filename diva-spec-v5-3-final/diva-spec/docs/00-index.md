@@ -24,6 +24,7 @@ Date: 2026-10-22. Status: **final and build-ready.** Build order: P0, E (ERPNext
 | `05-state-machines.md` | Order, payment, shipment, hold, shift |
 | `05a-erp-configuration.md` | ERPNext simplification and configuration baseline |
 | `19-localization-arabic-english.md` | Arabic and English on every surface |
+| `27-brand-and-design-tokens.md` | Diva brand, "Diva Navy and Gold" palette, typography and the design-token rules |
 
 ## Modules
 | File | Content |
@@ -42,6 +43,10 @@ Date: 2026-10-22. Status: **final and build-ready.** Build order: P0, E (ERPNext
 | `18-owner-acceptance-scripts.md` | Plain-language acceptance steps for every gate |
 | `21-ai-tooling-policy.md` | Models and tools, budget, data rules |
 | `26-secrets-and-rotation.md` | Secrets manager (Bitwarden), inventories, rotation schedule, emergency procedure |
+| `28-diva-guard.md` | `diva_guard` server rules, manager PIN approvals, install and tests (TASK-E-14a) |
+| `29-cloud-foundation.md` | Cloud API, auth/MFA, audit, migrations and deployment notes (TASK-PUB-01) |
+| `30-licensing.md` | Offline Ed25519 licensing: trial, subscription, grace, key management, activation and enforcement (TASK-LIC-01) |
+| `31-vendor-console.md` | Vendor-only local console: customers, installations, license issue/renew/reissue, payments, backups (VEN-01) |
 | `11-operations-cost.md` | Backups, runbooks, training, running cost |
 
 ## Reference
@@ -52,6 +57,7 @@ Date: 2026-10-22. Status: **final and build-ready.** Build order: P0, E (ERPNext
 | `appendix-erpnext-verification.md` | Live ERPNext versions and verification evidence (P0-04a, P0-04) |
 | `appendix-posnext-fit-test.md` | POS Next fit test: POS-CHECK results, docs/14 answers, provisional verdict (P0-03) |
 | `appendix-backup-restore.md` | Backup and restore rehearsal on ERPNext (P0-09) |
+| `appendix-p0-exit-gate.md` | P0 exit-gate status and the remaining owner actions |
 | `16-enhancement-backlog.md` | Accepted and deferred enhancements |
 | `25-cost-savings.md` | Proposed ways to get the same features cheaper |
 

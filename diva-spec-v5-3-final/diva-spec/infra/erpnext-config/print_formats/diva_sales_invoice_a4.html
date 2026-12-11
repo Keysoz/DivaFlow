@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>{{ doc.name }}</title>
+<style>
+  /* Cairo (SIL OFL 1.1) bundled locally: no font CDN at the store. */
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Diva Cairo", "Noto Naskh Arabic", "Cairo", "Segoe UI", Tahoma, sans-serif;
+    color: #16232b;
+    font-size: 10.5pt;
+    line-height: 1.5;
+  }
+  .en { direction: ltr; unicode-bidi: isolate; text-align: inherit; font-size: 8pt; color: #6b7c86; display: block; }
+  .muted { color: #6b7c86; }
+  .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; padding-bottom: 5mm; border-bottom: 1px solid #d9e2e6; }
+  .brand { display: flex; gap: 4mm; align-items: center; }
+  .logo, .monogram { width: 18mm; height: 18mm; border-radius: 4mm; object-fit: contain; }
+  .monogram { display: flex; align-items: center; justify-content: center; background: #0f4c5c; color: #fff; font-size: 17pt; font-weight: 700; letter-spacing: 0.5px; }
+  .brand h1 { margin: 0; font-size: 16pt; color: #0f4c5c; line-height: 1.2; }
+  .brand .meta { font-size: 8.5pt; color: #6b7c86; }
+  .doc-title { text-align: left; }
+  .doc-title h2 { margin: 0; font-size: 17pt; color: #0f4c5c; letter-spacing: 0.2px; }
+  .doc-title .number { font-size: 11pt; font-weight: 700; direction: ltr; }
+  .doc-title .date { font-size: 9pt; color: #6b7c86; }
+  .chip-row { display: flex; gap: 3mm; margin: 5mm 0; flex-wrap: wrap; }
+  .chip { background: #f2f7f8; border: 1px solid #d9e2e6; border-radius: 2mm; padding: 2mm 3mm; font-size: 8.8pt; }
+  .chip strong { color: #0f4c5c; }
+  .parties { display: flex; gap: 6mm; margin: 4mm 0 5mm; }
+  .box { flex: 1; border: 1px solid #d9e2e6; border-radius: 3mm; padding: 3.5mm 4mm; }
+  .box h3 { margin: 0 0 1.5mm; font-size: 10pt; color: #0f4c5c; }
+  .box .line { margin: 0.6mm 0; font-size: 9.2pt; }
+  table.items { width: 100%; border-collapse: collapse; margin-top: 2mm; }
+  table.items th, table.items td { border-bottom: 1px solid #e3eaed; padding: 2.2mm 1.5mm; vertical-align: top; }
+  table.items thead th { background: #0f4c5c; color: #fff; font-size: 8.8pt; text-align: right !important; }
+  table.items thead th .en { color: #d9e2e6; font-size: 7pt; }
+  table.items tbody tr:nth-child(even) { background: #f8fafb; }
+  table.items th.num { text-align: left !important; }
+  table.items th.center { text-align: center !important; }
+  .num { text-align: left !important; direction: ltr; white-space: nowrap; }
+  .center { text-align: center !important; }
+  .bottom { display: flex; gap: 8mm; align-items: flex-start; margin-top: 5mm; }
+  .totals { flex: 1; max-width: 78mm; }
+  .totals table { width: 100%; border-collapse: collapse; }
+  .totals td { padding: 1.6mm 2mm; border-bottom: 1px solid #e3eaed; }
+  .totals td.value { text-align: left !important; direction: ltr; white-space: nowrap; }
+  .totals tr.grand td { border-top: 2px solid #0f4c5c; border-bottom: none; font-weight: 700; font-size: 12pt; color: #0f4c5c; }
+  .payments { flex: 1; }
+  .payments table { width: 100%; border-collapse: collapse; }
+  .payments th, .payments td { border-bottom: 1px solid #e3eaed; padding: 1.5mm 1.5mm; text-align: right; font-size: 9pt; }
+  .payments th { color: #6b7c86; font-weight: 500; }
+  .qr-card { width: 34mm; text-align: center; border: 1px solid #d9e2e6; border-radius: 3mm; padding: 2.5mm 2mm; }
+  .qr-card svg { width: 27mm !important; height: 27mm !important; }
+  .qr-card .cap { font-size: 7.5pt; color: #6b7c86; margin-top: 1mm; }
+  .note { margin-top: 4mm; font-size: 8pt; color: #6b7c86; }
+  .footer { margin-top: 6mm; padding-top: 3mm; border-top: 1px solid #d9e2e6; display: flex; justify-content: space-between; font-size: 8.5pt; color: #6b7c86; }
+  .thanks { color: #0f4c5c; font-weight: 700; font-size: 10pt; }
+</style>
+</head>
+<body>
+{% set company = doc.company %}
+{% set logo = frappe.db.get_value("Company", company, "company_logo") %}
+{% set tax_id = frappe.db.get_value("Company", company, "tax_id") %}
+{% set phone = frappe.db.get_value("Company", company, "phone_no") %}
+{% set email = frappe.db.get_value("Company", company, "email") %}
+{% set qr_text = "Diva|Sales Invoice|" ~ doc.name ~ "|" ~ doc.get_formatted("grand_total") ~ "|" ~ doc.get_formatted("posting_date") %}
+{% set wa_link = whatsapp_link() %}
+<div class="invoice">
+  <div class="header">
+    <div class="brand">
+      {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% else %}<div class="monogram">{{ company[:2] }}</div>{% endif %}
+      <div>
+        <h1>{{ company }}</h1>
+        {% if tax_id %}<div class="meta">الرقم الضريبي / Tax ID: <span dir="ltr">{{ tax_id }}</span></div>{% endif %}
+        {% if phone %}<div class="meta">هاتف / Phone: <span dir="ltr">{{ phone }}</span></div>{% endif %}
+        {% if email %}<div class="meta">بريد / Email: <span dir="ltr">{{ email }}</span></div>{% endif %}
+      </div>
+    </div>
+    <div class="doc-title">
+      <h2>فاتورة مبيعات<span class="en">Sales Invoice</span></h2>
+      <div class="number">{{ doc.name }}</div>
+      <div class="date">التاريخ / Date · <span dir="ltr">{{ doc.get_formatted("posting_date") }}</span></div>
+      {% if doc.due_date %}<div class="date">الاستحقاق / Due · <span dir="ltr">{{ doc.get_formatted("due_date") }}</span></div>{% endif %}
+    </div>
+  </div>
+
+  <div class="chip-row">
+    <div class="chip">العملة / Currency · <strong dir="ltr">{{ doc.currency }}</strong></div>
+    <div class="chip">الحالة / Status · <strong>{{ doc.status }}</strong></div>
+    {% if doc.po_no %}<div class="chip">أمر الشراء / PO · <strong dir="ltr">{{ doc.po_no }}</strong></div>{% endif %}
+  </div>
+
+  <div class="parties">
+    <div class="box">
+      <h3>العميل<span class="en">Customer</span></h3>
+      <div class="line"><strong>{{ doc.customer_name or doc.customer }}</strong></div>
+      {% if doc.contact_mobile or doc.contact_phone %}<div class="line muted" dir="ltr">{{ doc.contact_mobile or doc.contact_phone }}</div>{% endif %}
+      {% if doc.address_display %}<div class="line muted">{{ doc.address_display }}</div>{% endif %}
+    </div>
+    <div class="box">
+      <h3>الفاتورة<span class="en">Invoice</span></h3>
+      <div class="line">الرقم / No. <span dir="ltr"><strong>{{ doc.name }}</strong></span></div>
+      <div class="line">التاريخ / Date <span dir="ltr">{{ doc.get_formatted("posting_date") }}</span></div>
+      <div class="line">العملة / Currency <span dir="ltr">{{ doc.currency }}</span></div>
+    </div>
+  </div>
+
+  <table class="items">
+    <thead>
+      <tr>
+        <th style="width: 8mm">#</th>
+        <th>الصنف<span class="en">Item</span></th>
+        <th class="num" style="width: 20mm">الكمية<span class="en">Qty</span></th>
+        <th class="center" style="width: 16mm">الوحدة<span class="en">UOM</span></th>
+        <th class="num" style="width: 24mm">السعر<span class="en">Rate</span></th>
+        <th class="num" style="width: 18mm">الخصم<span class="en">Disc %</span></th>
+        <th class="num" style="width: 28mm">الإجمالي<span class="en">Amount</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in doc.items %}
+      <tr>
+        <td class="center">{{ item.idx }}</td>
+        <td>{{ item.item_name or item.item_code }}{% if item.description and item.description != item.item_name %}<div class="en">{{ item.description }}</div>{% endif %}</td>
+        <td class="num">{{ item.get_formatted("qty") }}</td>
+        <td class="center">{{ item.uom }}</td>
+        <td class="num">{{ item.get_formatted("rate") }}</td>
+        <td class="num">{{ item.get_formatted("discount_percentage") }}</td>
+        <td class="num">{{ item.get_formatted("amount") }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="bottom">
+    <div class="totals">
+      <table>
+        {% if doc.discount_amount or doc.total_taxes_and_charges %}
+        <tr><td>المجموع الفرعي<span class="en">Subtotal</span></td><td class="value">{{ doc.get_formatted("total") }}</td></tr>
+        {% endif %}
+        {% if doc.discount_amount %}<tr><td>الخصم<span class="en">Discount</span></td><td class="value">- {{ doc.get_formatted("discount_amount") }}</td></tr>{% endif %}
+        {% if doc.total_taxes_and_charges %}<tr><td>الضريبة<span class="en">Tax</span></td><td class="value">{{ doc.get_formatted("total_taxes_and_charges") }}</td></tr>{% endif %}
+        <tr class="grand"><td>الإجمالي<span class="en">Grand Total</span></td><td class="value">{{ doc.get_formatted("grand_total") }}</td></tr>
+        {% if doc.paid_amount %}<tr><td>المدفوع<span class="en">Paid</span></td><td class="value">{{ doc.get_formatted("paid_amount") }}</td></tr>{% endif %}
+        {% if doc.outstanding_amount %}<tr><td>المتبقي<span class="en">Outstanding</span></td><td class="value">{{ doc.get_formatted("outstanding_amount") }}</td></tr>{% endif %}
+      </table>
+    </div>
+    {% if doc.payments %}
+    <div class="payments">
+      <table>
+        <thead><tr><th>طريقة الدفع<span class="en">Payment</span></th><th>المرجع<span class="en">Reference</span></th><th class="num">المبلغ<span class="en">Amount</span></th></tr></thead>
+        <tbody>
+          {% for payment in doc.payments %}
+          <tr><td>{{ payment.mode_of_payment }}</td><td dir="ltr">{{ payment.reference_no or "" }}</td><td class="num">{{ payment.get_formatted("amount") }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    <div class="qr-card">
+      {{ qr_svg(qr_text) }}
+      <div class="cap">امسح للتحقق<span class="en">Scan to verify</span></div>
+    </div>
+    {% if wa_link %}
+    <div class="qr-card">
+      {{ qr_svg(wa_link) }}
+      <div class="cap">راسلنا<span class="en">Message us</span></div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="note">الأسعار والكميات حسب وحدة الصنف في كل سطر (الدستة = 12 قطعة).<span class="en">Rates and quantities follow the item UOM on each line (1 Dozen = 12 pieces).</span></div>
+  <div class="footer"><div class="thanks">شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة Diva<span class="en">Issued by Diva</span></div></div>
+</div>
+</body>
+</html>

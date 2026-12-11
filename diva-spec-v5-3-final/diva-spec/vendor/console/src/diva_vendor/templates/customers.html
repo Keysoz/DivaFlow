@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ t('customers.title') }}{% endblock %}
+{% block content %}
+<h1>{{ t('customers.title') }}</h1>
+<div class="actions" style="margin-bottom:1rem">
+  <a class="button" href="/customers/new">{{ t('customers.new') }}</a>
+</div>
+<form method="get" action="/customers" class="actions" style="margin-bottom:1rem">
+  <input type="search" name="q" value="{{ q }}" placeholder="{{ t('customers.search_placeholder') }}" style="max-width:360px">
+  <button type="submit" class="secondary">{{ t('action.search') }}</button>
+</form>
+{% if customers %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>{{ t('customers.name_ar') }}</th>
+      <th>{{ t('customers.name_en') }}</th>
+      <th>{{ t('customers.phone') }}</th>
+      <th>{{ t('customers.installations') }}</th>
+      <th>{{ t('customers.created') }}</th>
+    </tr></thead>
+    <tbody>
+    {% for customer in customers %}
+      <tr>
+        <td><a href="/customers/{{ customer.id }}">{{ customer.name_ar or customer.display_name }}</a></td>
+        <td>{{ customer.name_en }}</td>
+        <td>{{ customer.phone }}</td>
+        <td>{{ installation_counts.get(customer.id, 0) }}</td>
+        <td class="muted small">{{ customer.created_at.date() }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">{{ t('customers.empty') }}</p>
+{% endif %}
+{% endblock %}

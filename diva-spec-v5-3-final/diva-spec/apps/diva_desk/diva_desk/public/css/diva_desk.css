@@ -1,0 +1,220 @@
+/*
+ * Diva Modern Desk theme (DEC-131).
+ *
+ * Loaded through `app_include_css` by the client-only `diva_desk` app.
+ * Everything here only remaps Frappe's CSS variables and styles stable
+ * Desk classes; no ERPNext core file is touched and no behaviour changes.
+ *
+ * Colours are the Diva Navy and Gold tokens (packages/ui/tokens.css,
+ * DEC-92). Gold is decorative only on light backgrounds (never text).
+ * Layout uses CSS logical properties so the same stylesheet works in
+ * Arabic RTL and English LTR. Cairo is bundled locally by
+ * custom_reports (DEC-94): no font CDN at the counter.
+ */
+
+@font-face {
+	font-family: "Diva Cairo";
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2");
+	unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF;
+}
+
+@font-face {
+	font-family: "Diva Cairo";
+	font-style: normal;
+	font-weight: 500 700;
+	font-display: swap;
+	src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC;
+}
+
+:root {
+	color-scheme: light;
+
+	/* Diva Navy and Gold tokens (packages/ui/tokens.css) */
+	--diva-page: #f4f6f8;
+	--diva-panel: #ffffff;
+	--diva-text: #14233a;
+	--diva-text-secondary: #4a5a70;
+	--diva-primary: #1f3a5f;
+	--diva-on-primary: #ffffff;
+	--diva-gold: #c9a24b;
+	--diva-border: #d9dee6;
+	--diva-control: #eef1f5;
+	--diva-radius: 0.625rem;
+	--diva-shadow: 0 1px 2px rgb(20 35 58 / 0.06), 0 4px 16px rgb(20 35 58 / 0.04);
+	--diva-shadow-hover: 0 2px 4px rgb(20 35 58 / 0.08), 0 8px 24px rgb(20 35 58 / 0.08);
+
+	/* Map the tokens onto Frappe's own variables (single cascade point) */
+	--font-stack: "Diva Cairo", "Cairo", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+	--font-family-sans-serif: "Diva Cairo", "Cairo", "Segoe UI", system-ui, Arial, sans-serif;
+	--primary-color: var(--diva-primary);
+	--primary: var(--diva-primary);
+	--btn-primary: var(--diva-primary);
+	--text-color: var(--diva-text);
+	--text-muted: var(--diva-text-secondary);
+	--border-color: var(--diva-border);
+	--bg-color: var(--diva-page);
+	--fg-color: var(--diva-panel);
+	--card-bg: var(--diva-panel);
+	--control-bg: var(--diva-control);
+}
+
+[data-theme="dark"] {
+	color-scheme: dark;
+
+	--diva-page: #0f1b2d;
+	--diva-panel: #16263d;
+	--diva-text: #eaeff6;
+	--diva-text-secondary: #a9b6c9;
+	--diva-border: #2a3b55;
+	--diva-control: #12233a;
+	/* Frappe's primary button carries white text, so dark mode keeps a
+	   readable navy instead of the gold token (DEC-131). */
+	--diva-primary: #2c4a73;
+
+	--bg-color: var(--diva-page);
+	--fg-color: var(--diva-panel);
+	--card-bg: var(--diva-panel);
+	--control-bg: var(--diva-control);
+	--border-color: var(--diva-border);
+	--text-color: var(--diva-text);
+	--text-muted: var(--diva-text-secondary);
+	--primary-color: var(--diva-primary);
+	--btn-primary: var(--diva-primary);
+}
+
+/* Header bar */
+.navbar {
+	background-color: var(--diva-panel);
+	border-bottom: 1px solid var(--diva-border);
+	box-shadow: 0 1px 2px rgb(20 35 58 / 0.05);
+}
+
+/* Sidebars (workspace rail + form/list side sections) */
+.body-sidebar,
+.layout-side-section {
+	background-color: var(--diva-panel);
+	border-inline-end: 1px solid var(--diva-border);
+}
+
+.body-sidebar .sidebar-item.active,
+.layout-side-section .sidebar-menu a.active,
+.body-sidebar .sidebar-menu a.active {
+	background-color: var(--diva-control);
+	color: var(--diva-primary);
+	font-weight: 600;
+	border-inline-start: 3px solid var(--diva-gold);
+}
+
+/* Workspace dashboard blocks (DEC-130 sections) */
+.ce-header,
+.widget.header .h4 {
+	color: var(--diva-primary);
+	font-weight: 700;
+}
+
+.widget {
+	border-radius: var(--diva-radius);
+}
+
+.widget-title {
+	color: var(--diva-primary);
+	font-weight: 700;
+}
+
+.shortcut-widget-box {
+	background-color: var(--diva-panel);
+	border: 1px solid var(--diva-border);
+	border-radius: var(--diva-radius);
+	box-shadow: var(--diva-shadow);
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.shortcut-widget-box:hover {
+	border-color: var(--diva-primary);
+	box-shadow: var(--diva-shadow-hover);
+	transform: translateY(-1px);
+}
+
+.widget.links a:hover {
+	color: var(--diva-primary);
+}
+
+/* Forms, lists, buttons, badges, dialogs */
+.btn {
+	border-radius: 0.5rem;
+}
+
+.btn-primary {
+	background-color: var(--diva-primary);
+	border-color: var(--diva-primary);
+	color: var(--diva-on-primary);
+}
+
+.form-control {
+	border-color: var(--diva-border);
+	border-radius: 0.5rem;
+	background-color: var(--diva-panel);
+}
+
+.form-control:focus {
+	border-color: var(--diva-primary);
+	box-shadow: 0 0 0 3px rgb(31 58 95 / 0.18);
+}
+
+.table thead th {
+	color: var(--diva-text-secondary);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+}
+
+.badge {
+	border-radius: 999px;
+}
+
+.modal-content {
+	border: 1px solid var(--diva-border);
+	border-radius: 0.75rem;
+	box-shadow: var(--diva-shadow-hover);
+}
+
+:focus-visible {
+	outline: 2px solid var(--diva-gold);
+	outline-offset: 2px;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+	background-color: var(--diva-border);
+	border-radius: 999px;
+	border: 2px solid var(--diva-panel);
+}
+
+::-webkit-scrollbar-track {
+	background-color: transparent;
+}
+
+/* Smaller screens: keep daily tiles tappable, soften section titles */
+@media (max-width: 991px) {
+	.ce-header,
+	.widget.header .h4 {
+		font-size: 1.05rem;
+	}
+
+	.shortcut-widget-box {
+		min-height: 44px;
+	}
+
+	.navbar {
+		padding-inline: 0.5rem;
+	}
+}

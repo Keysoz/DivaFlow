@@ -215,7 +215,7 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         "Diva Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
         "Diva Guard": ["Rules", "Approvals", "Operations", "System"],
     }
-    expected_shortcuts = {"Diva Store": 19, "Diva Reports": 8, "Diva Guard": 8}
+    expected_shortcuts = {"Diva Store": 26, "Diva Reports": 8, "Diva Guard": 8}
     for workspace in config["workspaces"]:
         name = workspace["name"]
         if name not in expected_cards:
@@ -304,7 +304,7 @@ def test_diva_store_action_sections() -> None:
             current = ""
     by_suffix = {}
     for header, names in bands.items():
-        for suffix in ("Sales", "Purchase", "Items", "MISC"):
+        for suffix in ("Sales", "Purchase", "Items", "Inventory", "MISC"):
             if f"· {suffix}" in header:
                 by_suffix[suffix] = names
     assert by_suffix["Sales"] == [
@@ -323,11 +323,20 @@ def test_diva_store_action_sections() -> None:
         "New Supplier",
     ]
     assert by_suffix["Items"] == ["New Item", "Items", "Product Info"]
+    assert by_suffix["Inventory"] == [
+        "New Stock Entry",
+        "Stock Entries",
+        "New Stock Reconciliation",
+        "Stock Reconciliations",
+        "Stock Balance",
+        "Stock Ledger",
+        "Warehouses",
+        "Batches",
+    ]
     assert by_suffix["MISC"] == [
         "Payment Entries",
         "New Payment Entry",
         "Party Statement",
-        "Stock Balance",
         "Diva Guard",
     ]
     shortcuts = {row["label"]: row for row in store["shortcuts"]}
@@ -339,17 +348,21 @@ def test_diva_store_action_sections() -> None:
         ("New Supplier", "Supplier"),
         ("New Item", "Item"),
         ("New Payment Entry", "Payment Entry"),
+        ("New Stock Entry", "Stock Entry"),
+        ("New Stock Reconciliation", "Stock Reconciliation"),
     ):
         assert shortcuts[label]["link_to"] == doctype, label
         assert shortcuts[label].get("doc_view") == "New", label
     assert shortcuts["Product Info"]["url"] == "/product_info"
     assert shortcuts["Stock Balance"]["type"] == "Report"
+    assert shortcuts["Stock Ledger"]["type"] == "Report"
+    assert shortcuts["Stock Ledger"]["link_to"] == "Stock Ledger"
     assert all(row.get("icon") for row in store["shortcuts"])
     # Section bands hide by role (DEC-131/132); fail-open + admin escape.
     source = desk_js()
     assert "function hide_workspace_sections_by_role()" in source
     assert '.closest(".ce-block")' in source
-    for section in ("Sales", "Purchase", "Items", "MISC"):
+    for section in ("Sales", "Purchase", "Items", "Inventory", "MISC"):
         assert f"{section}:" in source, section
     # New labels have Arabic translations (DEC-132).
     app_config = yaml.safe_load(
@@ -367,6 +380,9 @@ def test_diva_store_action_sections() -> None:
         "New Supplier",
         "New Item",
         "MISC",
+        "Inventory",
+        "New Stock Entry",
+        "Batches",
     ):
         assert source_text in translated and _has_arabic(translated[source_text]), source_text
 

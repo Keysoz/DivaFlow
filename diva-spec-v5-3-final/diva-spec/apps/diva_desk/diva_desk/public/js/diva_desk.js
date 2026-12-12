@@ -1375,6 +1375,7 @@
 		Sales: ["Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager", "Accounts User"],
 		Purchase: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User", "Accounts Manager", "Accounts User"],
 		Items: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Sales Manager", "Sales User", "POSNext Cashier"],
+		Inventory: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Accounts Manager", "Accounts User"],
 		MISC: ["Sales Manager", "Sales User", "POSNext Cashier", "Purchase Manager", "Purchase User", "Stock Manager", "Stock User", "Accounts Manager", "Accounts User"],
 	};
 

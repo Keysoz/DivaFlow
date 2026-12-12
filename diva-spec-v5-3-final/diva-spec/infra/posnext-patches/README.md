@@ -30,6 +30,7 @@ Patches we apply on top of the vendor app **POS Next by BrainWise** (`pos_next`,
 | 17 | `feat(app): let the cashier and managers see the POS Next app tile` | DEC-72/ENH-E-05: the vendor tile used `frappe.permissions.check_app_permission` (System Manager only). `pos_next/permissions.py` checks the shop roles instead, so the cashier and managers see the tile on the apps screen. |
 | 18 | `feat(apps): keep POS Next off the apps screen` | DEC-104: the owner opens the till from the Diva Store dashboard (**Open POS** → `/pos/`), so the vendor tile leaves the Desk apps screen. No route changes; `add_to_apps_screen` is simply not declared. |
 | 19 | `feat(apps): show the POS Next tile to the administrator only` | DEC-105 (supersedes the tile half of 0018): the Administrator / System Manager sees every app on the apps screen; every other user sees ERPNext and Diva Store and opens the till from the Diva Store dashboard. |
+| 20 | `feat(theme): Diva navy + Cairo via CSS variables` | BRAND-04/DEC-134: two-file theme — bundled Cairo `@font-face` (served from `custom_reports` assets, no CDN) plus frappe-ui variable overrides (`--blue-500/600/700`, `--surface-blue-3`, `--ink-blue-3`) and a Tailwind palette override for the blue scale in `POS/src/index.css` + `POS/tailwind.config.js` (utilities compile to literal colours, so variables alone do not recolor them), all mapped to the Diva Navy tokens. No component or behaviour change; rebases cleanly on the pinned tag. |
 
 ## Apply
 
@@ -66,6 +67,7 @@ The production packaging (Node build stage in the image, asset deployment) belon
 12. The EOD print preview renders for a closed POS Closing Shift (`/printview?doctype=POS Closing Shift&name=...&format=POS Next EOD Report`) with **END-OF-DAY REPORT** and no `Unknown column 'address'` error. If QZ Tray/printer is unavailable, closing a shift shows the real reason and keeps the Reprint button.
 13. Invoice Management -> View shows **Print** and one **Share** menu holding **Download PDF** and **Open in WhatsApp** for a submitted invoice; Download opens the Diva A4 print preview with `trigger_print=1`; WhatsApp opens a `wa.me` link with the normalized number and the message in the POS language; drafts and local-only invoices hide the whole Share menu.
 14. The POS Next app tile is visible to the cashier (`POSNext Cashier`), the managers and System Manager (not only System Manager), so they can open POS Next from the apps screen.
+15. Theme (BRAND-04): POS accents render in Diva navy (`#1F3A5F` family), Arabic/Latin text uses the bundled Diva Cairo font, and scanning, cart, payment and shift dialogs behave exactly as before patch 20.
 
 ## Rebase recipe
 

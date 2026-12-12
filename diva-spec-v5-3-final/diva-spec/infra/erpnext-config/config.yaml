@@ -2648,6 +2648,41 @@ records:
     match: { language: ar, source_text: "Batches" }
     set: { translated_text: "الدفعات" }
 
+  # DEC-138: Arabic for the DivaFlow workspace redesign labels/alerts.
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchase with Invoice" }
+    set: { translated_text: "شراء بفاتورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive Goods Only" }
+    set: { translated_text: "استلام بضاعة فقط" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quick Actions" }
+    set: { translated_text: "إجراءات سريعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reports & Analytics" }
+    set: { translated_text: "التقارير والتحليلات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Welcome back" }
+    set: { translated_text: "مرحباً بعودتك" }
+  - doctype: Translation
+    match: { language: ar, source_text: "{0} items require attention:" }
+    set: { translated_text: "أصناف تحتاج إلى انتباه:" }
+  - doctype: Translation
+    match: { language: ar, source_text: "purchase receipts awaiting supplier invoices" }
+    set: { translated_text: "إيصالات شراء بانتظار فواتير الموردين" }
+  - doctype: Translation
+    match: { language: ar, source_text: "low-stock items" }
+    set: { translated_text: "أصناف منخفضة المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "overdue customer balances" }
+    set: { translated_text: "أرصدة عملاء متأخرة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "pending Diva Guard approvals" }
+    set: { translated_text: "موافقات معلقة بانتظار المراجعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "View Details" }
+    set: { translated_text: "عرض التفاصيل" }
+
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation
     match: { language: ar, source_text: "Share" }

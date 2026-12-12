@@ -14,7 +14,7 @@ dashboard_charts:
   value_based_on: base_grand_total
   timespan: Last Year
   time_interval: Monthly
-  type: Line
+  type: Bar
   color: '#14804d'
   show_values_over_chart: 1
   is_public: 1
@@ -111,7 +111,7 @@ dashboard_charts:
   group_by_based_on: customer
   aggregate_function_based_on: base_grand_total
   number_of_groups: 3
-  type: Donut
+  type: Bar
   color: '#8e49ca'
   is_public: 1
   is_standard: 0
@@ -134,7 +134,7 @@ dashboard_charts:
   group_by_based_on: supplier
   aggregate_function_based_on: base_grand_total
   number_of_groups: 2
-  type: Donut
+  type: Bar
   color: '#d35a09'
   is_public: 1
   is_standard: 0
@@ -447,7 +447,7 @@ number_cards:
 workspaces:
 - name: Diva Store
   label: Diva Store
-  title: Diva Store
+  title: DivaFlow
   module: Custom Reports
   type: Workspace
   public: 1
@@ -457,6 +457,74 @@ workspaces:
   icon: store
   indicator_color: green
   content:
+  - type: header
+    text: <span class="h4"><b>Welcome back!</b></span><br><span class="text-muted">Here's what's happening at Diva Store today</span>
+    col: 12
+  - type: spacer
+    col: 12
+  - type: number_card
+    number_card_name: Today's Sales
+    col: 2
+  - type: number_card
+    number_card_name: This Month
+    col: 2
+  - type: number_card
+    number_card_name: Receivables
+    col: 2
+  - type: number_card
+    number_card_name: Payables
+    col: 2
+  - type: number_card
+    number_card_name: Stock Value
+    col: 2
+  - type: number_card
+    number_card_name: Active Customers
+    col: 2
+  - type: spacer
+    col: 12
+  - type: header
+    text: <span class="h4"><b>إجراءات سريعة · Quick Actions</b></span>
+    col: 12
+  - type: shortcut
+    shortcut_name: Open POS
+    col: 2
+  - type: shortcut
+    shortcut_name: New Sales Invoice
+    col: 2
+  - type: shortcut
+    shortcut_name: Purchase with Invoice
+    col: 2
+  - type: shortcut
+    shortcut_name: Receive Goods Only
+    col: 2
+  - type: shortcut
+    shortcut_name: New Customer
+    col: 2
+  - type: shortcut
+    shortcut_name: New Supplier
+    col: 2
+  - type: spacer
+    col: 12
+  - type: chart
+    chart_name: Sales Trend
+    col: 6
+  - type: chart
+    chart_name: Sales by Item Group
+    col: 3
+  - type: chart
+    chart_name: Payment Modes
+    col: 3
+  - type: chart
+    chart_name: Top Customers
+    col: 4
+  - type: chart
+    chart_name: Top Suppliers
+    col: 4
+  - type: chart
+    chart_name: Receivables Ageing
+    col: 4
+  - type: spacer
+    col: 12
   - type: header
     text: <span class="h4"><b>المبيعات · Sales</b></span>
     col: 12
@@ -475,17 +543,19 @@ workspaces:
   - type: shortcut
     shortcut_name: New Customer
     col: 3
+  - type: spacer
+    col: 12
   - type: header
     text: <span class="h4"><b>المشتريات · Purchase</b></span>
     col: 12
   - type: shortcut
-    shortcut_name: New Purchase Invoice
+    shortcut_name: Purchase with Invoice
+    col: 3
+  - type: shortcut
+    shortcut_name: Receive Goods Only
     col: 3
   - type: shortcut
     shortcut_name: Purchase Invoices
-    col: 3
-  - type: shortcut
-    shortcut_name: New Purchase Receipt
     col: 3
   - type: shortcut
     shortcut_name: Purchase Receipts
@@ -496,8 +566,10 @@ workspaces:
   - type: shortcut
     shortcut_name: New Supplier
     col: 3
+  - type: spacer
+    col: 12
   - type: header
-    text: <span class="h4"><b>الأصناف · Items</b></span>
+    text: <span class="h4"><b>المخزون والمخازن · Inventory</b></span>
     col: 12
   - type: shortcut
     shortcut_name: New Item
@@ -508,9 +580,6 @@ workspaces:
   - type: shortcut
     shortcut_name: Product Info
     col: 3
-  - type: header
-    text: <span class="h4"><b>المخزون والمخازن · Inventory</b></span>
-    col: 12
   - type: shortcut
     shortcut_name: New Stock Entry
     col: 3
@@ -535,8 +604,10 @@ workspaces:
   - type: shortcut
     shortcut_name: Batches
     col: 3
+  - type: spacer
+    col: 12
   - type: header
-    text: <span class="h4"><b>متفرقات · MISC</b></span>
+    text: <span class="h4"><b>الحسابات · Accounts</b></span>
     col: 12
   - type: shortcut
     shortcut_name: Payment Entries
@@ -548,58 +619,39 @@ workspaces:
     shortcut_name: Party Statement
     col: 3
   - type: shortcut
-    shortcut_name: Diva Guard
+    shortcut_name: Accounts Receivable
+    col: 3
+  - type: shortcut
+    shortcut_name: Accounts Payable
     col: 3
   - type: spacer
     col: 12
   - type: header
-    text: <span class="h4"><b>نظرة سريعة · At a glance</b></span>
+    text: <span class="h4"><b>التقارير والتحليلات · Reports & Analytics</b></span>
     col: 12
-  - type: number_card
-    number_card_name: Today's Sales
-    col: 3
-  - type: number_card
-    number_card_name: This Month
-    col: 3
-  - type: number_card
-    number_card_name: Receivables
-    col: 3
-  - type: number_card
-    number_card_name: Payables
-    col: 3
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>المبيعات والنقد · Sales &amp; cash</b></span>
-    col: 12
-  - type: chart
-    chart_name: Sales Trend
-    col: 12
-  - type: chart
-    chart_name: Payment Modes
-    col: 6
-  - type: chart
-    chart_name: Top Customers
-    col: 6
-  - type: chart
-    chart_name: Receivables Ageing
-    col: 12
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>المشتريات والمخزون والفروع · Purchasing, stock &amp; warehouses</b></span>
-    col: 12
-  - type: chart
-    chart_name: Top Suppliers
-    col: 6
   - type: chart
     chart_name: Stock Value by Warehouse
     col: 6
   - type: chart
     chart_name: Sales by Warehouse
-    col: 12
+    col: 6
   - type: spacer
     col: 12
+  - type: card
+    card_name: Sales
+    col: 4
+  - type: card
+    card_name: Purchasing
+    col: 4
+  - type: card
+    card_name: Inventory
+    col: 4
+  - type: card
+    card_name: Accounts
+    col: 4
+  - type: card
+    card_name: Reports
+    col: 4
   - type: card
     card_name: Guard
     col: 4
@@ -629,20 +681,20 @@ workspaces:
     link_to: Customer
     doc_view: New
     icon: user-plus
-  - label: New Purchase Invoice
+  - label: Purchase with Invoice
     type: DocType
     link_to: Purchase Invoice
+    doc_view: New
+    icon: plus
+  - label: Receive Goods Only
+    type: DocType
+    link_to: Purchase Receipt
     doc_view: New
     icon: plus
   - label: Purchase Invoices
     type: DocType
     link_to: Purchase Invoice
     icon: shopping-bag
-  - label: New Purchase Receipt
-    type: DocType
-    link_to: Purchase Receipt
-    doc_view: New
-    icon: plus
   - label: Purchase Receipts
     type: DocType
     link_to: Purchase Receipt
@@ -669,24 +721,6 @@ workspaces:
     type: URL
     url: /product_info
     icon: search
-  - label: Payment Entries
-    type: DocType
-    link_to: Payment Entry
-    icon: credit-card
-  - label: New Payment Entry
-    type: DocType
-    link_to: Payment Entry
-    doc_view: New
-    icon: plus
-  - label: Party Statement
-    type: Report
-    link_to: Party Statement
-    report_ref_doctype: Sales Invoice
-    icon: file-text
-  - label: Diva Guard
-    type: URL
-    url: /desk/diva-guard
-    icon: shield-check
   - label: New Stock Entry
     type: DocType
     link_to: Stock Entry
@@ -723,17 +757,43 @@ workspaces:
     type: DocType
     link_to: Batch
     icon: layers
+  - label: Payment Entries
+    type: DocType
+    link_to: Payment Entry
+    icon: credit-card
+  - label: New Payment Entry
+    type: DocType
+    link_to: Payment Entry
+    doc_view: New
+    icon: plus
+  - label: Party Statement
+    type: Report
+    link_to: Party Statement
+    report_ref_doctype: Sales Invoice
+    icon: file-text
+  - label: Accounts Receivable
+    type: Report
+    link_to: Accounts Receivable
+    report_ref_doctype: Sales Invoice
+    icon: wallet
+  - label: Accounts Payable
+    type: Report
+    link_to: Accounts Payable
+    report_ref_doctype: Purchase Invoice
+    icon: receipt-text
   charts:
   - chart_name: Diva Sales Trend
     label: Sales Trend
+  - chart_name: Diva Sales by Item Group
+    label: Sales by Item Group
   - chart_name: Diva Payments by Mode
     label: Payment Modes
   - chart_name: Diva Top Customers
     label: Top Customers
-  - chart_name: Diva Receivables Ageing
-    label: Receivables Ageing
   - chart_name: Diva Top Suppliers
     label: Top Suppliers
+  - chart_name: Diva Receivables Ageing
+    label: Receivables Ageing
   - chart_name: Diva Stock Value by Warehouse
     label: Stock Value by Warehouse
   - chart_name: Diva Sales by Warehouse
@@ -747,7 +807,130 @@ workspaces:
     label: Receivables
   - number_card_name: Diva Payables
     label: Payables
+  - number_card_name: Diva Stock Value
+    label: Stock Value
+  - number_card_name: Diva Active Customers
+    label: Active Customers
   links:
+  - type: Card Break
+    label: Sales
+    icon: file-text
+  - type: Link
+    label: Sales Invoices
+    link_type: DocType
+    link_to: Sales Invoice
+    icon: file-text
+  - type: Link
+    label: Customers
+    link_type: DocType
+    link_to: Customer
+    icon: users
+  - type: Card Break
+    label: Purchasing
+    icon: shopping-bag
+  - type: Link
+    label: Purchase Invoices
+    link_type: DocType
+    link_to: Purchase Invoice
+    icon: shopping-bag
+  - type: Link
+    label: Purchase Receipts
+    link_type: DocType
+    link_to: Purchase Receipt
+    icon: receipt-text
+  - type: Link
+    label: Suppliers
+    link_type: DocType
+    link_to: Supplier
+    icon: truck
+  - type: Card Break
+    label: Inventory
+    icon: package
+  - type: Link
+    label: Items
+    link_type: DocType
+    link_to: Item
+    icon: package
+  - type: Link
+    label: Stock Entries
+    link_type: DocType
+    link_to: Stock Entry
+    icon: package-open
+  - type: Link
+    label: Stock Reconciliations
+    link_type: DocType
+    link_to: Stock Reconciliation
+    icon: clipboard-check
+  - type: Link
+    label: Warehouses
+    link_type: DocType
+    link_to: Warehouse
+    icon: warehouse
+  - type: Link
+    label: Batches
+    link_type: DocType
+    link_to: Batch
+    icon: layers
+  - type: Card Break
+    label: Accounts
+    icon: landmark
+  - type: Link
+    label: Payment Entries
+    link_type: DocType
+    link_to: Payment Entry
+    icon: credit-card
+  - type: Link
+    label: Party Statement
+    link_type: Report
+    link_to: Party Statement
+    report_ref_doctype: Sales Invoice
+    is_query_report: 1
+    icon: file-text
+  - type: Link
+    label: Accounts Receivable
+    link_type: Report
+    link_to: Accounts Receivable
+    report_ref_doctype: Sales Invoice
+    is_query_report: 1
+    icon: wallet
+  - type: Link
+    label: Accounts Payable
+    link_type: Report
+    link_to: Accounts Payable
+    report_ref_doctype: Purchase Invoice
+    is_query_report: 1
+    icon: receipt-text
+  - type: Card Break
+    label: Reports
+    icon: file-text
+  - type: Link
+    label: General Ledger
+    link_type: Report
+    link_to: General Ledger
+    report_ref_doctype: GL Entry
+    is_query_report: 1
+    icon: book-open
+  - type: Link
+    label: Trial Balance
+    link_type: Report
+    link_to: Trial Balance
+    report_ref_doctype: GL Entry
+    is_query_report: 1
+    icon: scale
+  - type: Link
+    label: Stock Balance
+    link_type: Report
+    link_to: Stock Balance
+    report_ref_doctype: Stock Ledger Entry
+    is_query_report: 1
+    icon: package-search
+  - type: Link
+    label: Stock Ledger
+    link_type: Report
+    link_to: Stock Ledger
+    report_ref_doctype: Stock Ledger Entry
+    is_query_report: 1
+    icon: book-open
   - type: Card Break
     label: Guard
     icon: shield-check
@@ -805,7 +988,7 @@ workspaces:
   module: Custom Reports
   type: Workspace
   public: 1
-  is_hidden: 0
+  is_hidden: 1
   standard: 0
   sequence_id: 1.5
   icon: file-text

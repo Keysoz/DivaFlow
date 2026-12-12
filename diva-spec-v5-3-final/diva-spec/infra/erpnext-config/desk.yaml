@@ -204,6 +204,35 @@ dashboard_charts:
   module: Diva Guard
   filters_json: []
   currency: ''
+- name: Diva Stock Value by Warehouse
+  chart_name: Diva Stock Value by Warehouse
+  chart_type: Group By
+  document_type: Bin
+  group_by_type: Sum
+  group_by_based_on: warehouse
+  aggregate_function_based_on: stock_value
+  number_of_groups: 8
+  type: Bar
+  color: '#077ddf'
+  is_public: 1
+  is_standard: 0
+  module: Custom Reports
+  filters_json: []
+  currency: EGP
+- name: Diva Overrides by Document
+  chart_name: Diva Overrides by Document
+  chart_type: Group By
+  document_type: Diva Override Approval
+  group_by_type: Count
+  group_by_based_on: voucher_doctype
+  aggregate_function_based_on: voucher_doctype
+  number_of_groups: 4
+  type: Donut
+  is_public: 1
+  is_standard: 0
+  module: Diva Guard
+  filters_json: []
+  currency: ''
 number_cards:
 - name: Diva Today Sales
   label: Today's Sales
@@ -396,6 +425,25 @@ number_cards:
   color: '#077ddf'
   background_color: '#f1f8fe'
   currency: ''
+- name: Diva Overrides Today
+  label: Overrides Today
+  type: Document Type
+  document_type: Diva Override Approval
+  function: Count
+  filters_json:
+  - - Diva Override Approval
+    - creation
+    - Timespan
+    - today
+  show_percentage_stats: 1
+  stats_time_interval: Daily
+  is_public: 1
+  is_standard: 0
+  module: Diva Guard
+  color: '#cf3a96'
+  background_color: '#fff7fc'
+  currency: ''
+
 workspaces:
 - name: Diva Store
   label: Diva Store
@@ -410,31 +458,22 @@ workspaces:
   indicator_color: green
   content:
   - type: header
-    text: <span class="h4"><b>Shortcuts</b></span>
+    text: <span class="h4"><b>الاختصارات اليومية · Daily shortcuts</b></span>
     col: 12
   - type: shortcut
     shortcut_name: Open POS
     col: 3
   - type: shortcut
-    shortcut_name: Party Statement
+    shortcut_name: New Sales Invoice
     col: 3
   - type: shortcut
-    shortcut_name: Items
+    shortcut_name: Party Statement
     col: 3
   - type: shortcut
     shortcut_name: Product Info
     col: 3
   - type: shortcut
-    shortcut_name: Customers
-    col: 3
-  - type: shortcut
-    shortcut_name: Suppliers
-    col: 3
-  - type: shortcut
-    shortcut_name: Sales Invoices
-    col: 3
-  - type: shortcut
-    shortcut_name: New Sales Invoice
+    shortcut_name: Items
     col: 3
   - type: shortcut
     shortcut_name: Purchase Invoice
@@ -443,45 +482,33 @@ workspaces:
     shortcut_name: Diva Guard
     col: 3
   - type: shortcut
-    shortcut_name: Settings
-    col: 3
-  - type: shortcut
-    shortcut_name: Product Info Settings
+    shortcut_name: Payment Entry
     col: 3
   - type: spacer
     col: 12
   - type: header
-    text: <span class="h4"><b>Store at a glance</b></span>
+    text: <span class="h4"><b>نظرة سريعة · At a glance</b></span>
     col: 12
   - type: number_card
     number_card_name: Today's Sales
-    col: 4
+    col: 3
   - type: number_card
     number_card_name: This Month
-    col: 4
+    col: 3
   - type: number_card
     number_card_name: Receivables
-    col: 4
-  - type: number_card
-    number_card_name: Stock Value
-    col: 4
-  - type: number_card
-    number_card_name: Active Customers
-    col: 4
+    col: 3
   - type: number_card
     number_card_name: Payables
-    col: 4
+    col: 3
   - type: spacer
     col: 12
   - type: header
-    text: <span class="h4"><b>Sales &amp; cash</b></span>
+    text: <span class="h4"><b>المبيعات والنقد · Sales & cash</b></span>
     col: 12
   - type: chart
     chart_name: Sales Trend
     col: 12
-  - type: chart
-    chart_name: Sales by Item Group
-    col: 6
   - type: chart
     chart_name: Payment Modes
     col: 6
@@ -489,18 +516,29 @@ workspaces:
     chart_name: Top Customers
     col: 6
   - type: chart
+    chart_name: Receivables Ageing
+    col: 12
+  - type: spacer
+    col: 12
+  - type: header
+    text: <span class="h4"><b>المشتريات والمخزون والفروع · Purchasing, stock & warehouses</b></span>
+    col: 12
+  - type: chart
     chart_name: Top Suppliers
     col: 6
   - type: chart
-    chart_name: Receivables Ageing
-    col: 12
+    chart_name: Stock Value by Warehouse
+    col: 6
   - type: chart
     chart_name: Sales by Warehouse
     col: 12
   - type: spacer
     col: 12
   - type: card
-    card_name: Reports
+    card_name: Sales
+    col: 4
+  - type: card
+    card_name: Purchasing
     col: 4
   - type: card
     card_name: Store
@@ -516,36 +554,24 @@ workspaces:
     type: URL
     url: /pos/
     icon: shopping-cart
-  - label: Product Info
-    type: URL
-    url: /product_info
-    icon: search
-  - label: Party Statement
-    type: Report
-    link_to: Party Statement
-    report_ref_doctype: Sales Invoice
-    icon: file-text
-  - label: Items
-    type: DocType
-    link_to: Item
-    icon: package
-  - label: Customers
-    type: DocType
-    link_to: Customer
-    icon: users
-  - label: Suppliers
-    type: DocType
-    link_to: Supplier
-    icon: truck
-  - label: Sales Invoices
-    type: DocType
-    link_to: Sales Invoice
-    icon: file-text
   - label: New Sales Invoice
     type: DocType
     link_to: Sales Invoice
     doc_view: New
     icon: plus
+  - label: Party Statement
+    type: Report
+    link_to: Party Statement
+    report_ref_doctype: Sales Invoice
+    icon: file-text
+  - label: Product Info
+    type: URL
+    url: /product_info
+    icon: search
+  - label: Items
+    type: DocType
+    link_to: Item
+    icon: package
   - label: Purchase Invoice
     type: DocType
     link_to: Purchase Invoice
@@ -554,29 +580,25 @@ workspaces:
     type: URL
     url: /desk/diva-guard
     icon: shield-check
-  - label: Settings
-    type: URL
-    url: /desk/diva-store-settings
-    icon: settings
-  - label: Product Info Settings
-    type: URL
-    url: /desk/diva-product-info-settings
-    icon: package-search
+  - label: Payment Entry
+    type: DocType
+    link_to: Payment Entry
+    icon: credit-card
   charts:
   - chart_name: Diva Sales Trend
     label: Sales Trend
-  - chart_name: Diva Sales by Item Group
-    label: Sales by Item Group
-  - chart_name: Diva Sales by Warehouse
-    label: Sales by Warehouse
   - chart_name: Diva Payments by Mode
     label: Payment Modes
   - chart_name: Diva Top Customers
     label: Top Customers
-  - chart_name: Diva Top Suppliers
-    label: Top Suppliers
   - chart_name: Diva Receivables Ageing
     label: Receivables Ageing
+  - chart_name: Diva Top Suppliers
+    label: Top Suppliers
+  - chart_name: Diva Stock Value by Warehouse
+    label: Stock Value by Warehouse
+  - chart_name: Diva Sales by Warehouse
+    label: Sales by Warehouse
   number_cards:
   - number_card_name: Diva Today Sales
     label: Today's Sales
@@ -584,65 +606,35 @@ workspaces:
     label: This Month
   - number_card_name: Diva Receivables
     label: Receivables
-  - number_card_name: Diva Stock Value
-    label: Stock Value
-  - number_card_name: Diva Active Customers
-    label: Active Customers
   - number_card_name: Diva Payables
     label: Payables
   links:
   - type: Card Break
-    label: Reports
+    label: Sales
     icon: file-text
   - type: Link
-    label: Party Statement
-    link_type: Report
-    link_to: Party Statement
-    report_ref_doctype: Sales Invoice
-    is_query_report: 1
+    label: Sales Invoice
+    link_type: DocType
+    link_to: Sales Invoice
     icon: file-text
   - type: Link
-    label: Accounts Receivable
-    link_type: Report
-    link_to: Accounts Receivable
-    report_ref_doctype: Sales Invoice
-    is_query_report: 1
-    icon: wallet
+    label: Payment Entry
+    link_type: DocType
+    link_to: Payment Entry
+    icon: credit-card
+  - type: Card Break
+    label: Purchasing
+    icon: shopping-bag
   - type: Link
-    label: Accounts Payable
-    link_type: Report
-    link_to: Accounts Payable
-    report_ref_doctype: Purchase Invoice
-    is_query_report: 1
-    icon: receipt-text
+    label: Purchase Invoice
+    link_type: DocType
+    link_to: Purchase Invoice
+    icon: shopping-bag
   - type: Link
-    label: General Ledger
-    link_type: Report
-    link_to: General Ledger
-    report_ref_doctype: GL Entry
-    is_query_report: 1
-    icon: book-open
-  - type: Link
-    label: Trial Balance
-    link_type: Report
-    link_to: Trial Balance
-    report_ref_doctype: GL Entry
-    is_query_report: 1
-    icon: scale
-  - type: Link
-    label: Stock Balance
-    link_type: Report
-    link_to: Stock Balance
-    report_ref_doctype: Stock Ledger Entry
-    is_query_report: 1
-    icon: package-search
-  - type: Link
-    label: Item-wise Sales History
-    link_type: Report
-    link_to: Item-wise Sales History
-    report_ref_doctype: Sales Order
-    is_query_report: 1
-    icon: trending-up
+    label: Supplier
+    link_type: DocType
+    link_to: Supplier
+    icon: truck
   - type: Card Break
     label: Store
     icon: store
@@ -656,26 +648,6 @@ workspaces:
     link_type: DocType
     link_to: Customer
     icon: users
-  - type: Link
-    label: Supplier
-    link_type: DocType
-    link_to: Supplier
-    icon: truck
-  - type: Link
-    label: Sales Invoice
-    link_type: DocType
-    link_to: Sales Invoice
-    icon: file-text
-  - type: Link
-    label: Purchase Invoice
-    link_type: DocType
-    link_to: Purchase Invoice
-    icon: shopping-bag
-  - type: Link
-    label: Payment Entry
-    link_type: DocType
-    link_to: Payment Entry
-    icon: credit-card
   - type: Card Break
     label: Guard
     icon: shield-check
@@ -684,11 +656,6 @@ workspaces:
     link_type: DocType
     link_to: Diva Product Rule
     icon: list-checks
-  - type: Link
-    label: Diva Guard Settings
-    link_type: DocType
-    link_to: Diva Guard Settings
-    icon: settings
   - type: Link
     label: Diva Override Approval
     link_type: DocType
@@ -713,6 +680,16 @@ workspaces:
     link_to: Print Format
     icon: printer
   - type: Link
+    label: Diva Store Settings
+    link_type: Page
+    link_to: diva-store-settings
+    icon: settings
+  - type: Link
+    label: Product Info Settings
+    link_type: Page
+    link_to: diva-product-info-settings
+    icon: package-search
+  - type: Link
     label: Accounts Settings
     link_type: DocType
     link_to: Accounts Settings
@@ -735,41 +712,7 @@ workspaces:
   indicator_color: blue
   content:
   - type: header
-    text: <span class="h4"><b>Reports at a glance</b></span>
-    col: 12
-  - type: number_card
-    number_card_name: This Month
-    col: 4
-  - type: number_card
-    number_card_name: Receivables
-    col: 4
-  - type: number_card
-    number_card_name: Payables
-    col: 4
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>Trends</b></span>
-    col: 12
-  - type: chart
-    chart_name: Sales Trend
-    col: 12
-  - type: chart
-    chart_name: Sales by Item Group
-    col: 6
-  - type: chart
-    chart_name: Top Customers
-    col: 6
-  - type: chart
-    chart_name: Receivables Ageing
-    col: 12
-  - type: chart
-    chart_name: Payables Ageing
-    col: 12
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>Jump to</b></span>
+    text: <span class="h4"><b>الاختصارات اليومية · Daily shortcuts</b></span>
     col: 12
   - type: shortcut
     shortcut_name: Party Statement
@@ -795,12 +738,48 @@ workspaces:
   - type: shortcut
     shortcut_name: Diva Guard
     col: 3
-  - type: shortcut
-    shortcut_name: Settings
+  - type: spacer
+    col: 12
+  - type: header
+    text: <span class="h4"><b>نظرة سريعة · At a glance</b></span>
+    col: 12
+  - type: number_card
+    number_card_name: This Month
     col: 3
-  - type: shortcut
-    shortcut_name: Product Info Settings
+  - type: number_card
+    number_card_name: Receivables
     col: 3
+  - type: number_card
+    number_card_name: Payables
+    col: 3
+  - type: number_card
+    number_card_name: Stock Value
+    col: 3
+  - type: spacer
+    col: 12
+  - type: header
+    text: <span class="h4"><b>المبيعات · Sales</b></span>
+    col: 12
+  - type: chart
+    chart_name: Sales Trend
+    col: 12
+  - type: chart
+    chart_name: Sales by Item Group
+    col: 6
+  - type: chart
+    chart_name: Top Customers
+    col: 6
+  - type: spacer
+    col: 12
+  - type: header
+    text: <span class="h4"><b>المديونية والدائنية · Receivables & payables</b></span>
+    col: 12
+  - type: chart
+    chart_name: Receivables Ageing
+    col: 6
+  - type: chart
+    chart_name: Payables Ageing
+    col: 6
   - type: spacer
     col: 12
   - type: card
@@ -854,14 +833,6 @@ workspaces:
     type: URL
     url: /desk/diva-guard
     icon: shield-check
-  - label: Settings
-    type: URL
-    url: /desk/diva-reports-settings
-    icon: settings
-  - label: Product Info Settings
-    type: URL
-    url: /desk/diva-product-info-settings
-    icon: package-search
   charts:
   - chart_name: Diva Sales Trend
     label: Sales Trend
@@ -880,6 +851,8 @@ workspaces:
     label: Receivables
   - number_card_name: Diva Payables
     label: Payables
+  - number_card_name: Diva Stock Value
+    label: Stock Value
   links:
   - type: Card Break
     label: Statements
@@ -978,6 +951,16 @@ workspaces:
     link_type: DocType
     link_to: Stock Settings
     icon: settings
+  - type: Link
+    label: Diva Reports Settings
+    link_type: Page
+    link_to: diva-reports-settings
+    icon: file-text
+  - type: Link
+    label: Product Info Settings
+    link_type: Page
+    link_to: diva-product-info-settings
+    icon: package-search
 - name: Diva Guard
   label: Diva Guard
   title: Diva Guard
@@ -989,8 +972,6 @@ workspaces:
   sequence_id: 2.5
   icon: shield-check
   indicator_color: orange
-  # DEC-104: reachable from the Diva Store tile; managers only (the same set as
-  # diva_guard.permissions.GUARD_ROLES).
   roles:
   - role: System Manager
   - role: Sales Manager
@@ -1001,39 +982,16 @@ workspaces:
   - role: Accounts User
   content:
   - type: header
-    text: <span class="h4"><b>Counter controls</b></span>
-    col: 12
-  - type: number_card
-    number_card_name: Pending Approvals
-    col: 4
-  - type: number_card
-    number_card_name: Overrides (Month)
-    col: 4
-  - type: number_card
-    number_card_name: Active Rules
-    col: 4
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>Approvals</b></span>
-    col: 12
-  - type: chart
-    chart_name: Overrides by Status
+    text: <span class="h4"><b>الاختصارات اليومية · Daily shortcuts</b></span>
     col: 12
   - type: shortcut
-    shortcut_name: Guard Settings
-    col: 3
-  - type: shortcut
-    shortcut_name: License Settings
-    col: 3
-  - type: shortcut
-    shortcut_name: Telegram Settings
+    shortcut_name: Approvals
     col: 3
   - type: shortcut
     shortcut_name: Product Rules
     col: 3
   - type: shortcut
-    shortcut_name: Approvals
+    shortcut_name: Guard Settings
     col: 3
   - type: shortcut
     shortcut_name: Items
@@ -1052,6 +1010,34 @@ workspaces:
     col: 3
   - type: spacer
     col: 12
+  - type: header
+    text: <span class="h4"><b>ضوابط الكاشير · Counter controls</b></span>
+    col: 12
+  - type: number_card
+    number_card_name: Pending Approvals
+    col: 3
+  - type: number_card
+    number_card_name: Overrides Today
+    col: 3
+  - type: number_card
+    number_card_name: Overrides (Month)
+    col: 3
+  - type: number_card
+    number_card_name: Active Rules
+    col: 3
+  - type: spacer
+    col: 12
+  - type: header
+    text: <span class="h4"><b>الموافقات · Approvals</b></span>
+    col: 12
+  - type: chart
+    chart_name: Overrides by Status
+    col: 6
+  - type: chart
+    chart_name: Overrides by Document
+    col: 6
+  - type: spacer
+    col: 12
   - type: card
     card_name: Rules
     col: 4
@@ -1061,27 +1047,22 @@ workspaces:
   - type: card
     card_name: Operations
     col: 4
+  - type: card
+    card_name: System
+    col: 4
   shortcuts:
-  - label: Guard Settings
-    type: URL
-    url: /desk/diva-guard-config
-    icon: settings
-  - label: License Settings
-    type: URL
-    url: /desk/diva-license-settings
-    icon: badge-check
-  - label: Telegram Settings
-    type: URL
-    url: /desk/diva-telegram-settings
-    icon: send
-  - label: Product Rules
-    type: DocType
-    link_to: Diva Product Rule
-    icon: list-checks
   - label: Approvals
     type: DocType
     link_to: Diva Override Approval
     icon: key-round
+  - label: Product Rules
+    type: DocType
+    link_to: Diva Product Rule
+    icon: list-checks
+  - label: Guard Settings
+    type: URL
+    url: /desk/diva-guard-config
+    icon: settings
   - label: Items
     type: DocType
     link_to: Item
@@ -1105,9 +1086,13 @@ workspaces:
   charts:
   - chart_name: Diva Overrides by Status
     label: Overrides by Status
+  - chart_name: Diva Overrides by Document
+    label: Overrides by Document
   number_cards:
   - number_card_name: Diva Pending Approvals
     label: Pending Approvals
+  - number_card_name: Diva Overrides Today
+    label: Overrides Today
   - number_card_name: Diva Overrides This Month
     label: Overrides (Month)
   - number_card_name: Diva Active Product Rules
@@ -1157,7 +1142,24 @@ workspaces:
     link_type: DocType
     link_to: Customer
     icon: users
-
+  - type: Card Break
+    label: System
+    icon: server
+  - type: Link
+    label: Diva License
+    link_type: DocType
+    link_to: Diva License
+    icon: badge-check
+  - type: Link
+    label: License Settings
+    link_type: Page
+    link_to: diva-license-settings
+    icon: badge-check
+  - type: Link
+    label: Telegram Settings
+    link_type: Page
+    link_to: diva-telegram-settings
+    icon: send
 # Append-only shortcuts for the standard ERPNext workspaces (the file above
 # declares Diva's own workspaces; these are merged into the stock ones).
 standard_shortcuts:

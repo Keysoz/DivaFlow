@@ -181,22 +181,102 @@ def test_add_item_errors_keep_the_dialog_open() -> None:
 
 
 def test_diva_store_shortcuts_start_the_page_and_show_icons() -> None:
-    """DEC-90: the Diva Store shortcuts come first and carry their icons."""
+    """DEC-90/DEC-130: the Diva Store shortcuts come first and carry icons."""
     desk = (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
     config = yaml.safe_load(desk)
     store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
     blocks = store["content"]
-    assert blocks[0]["type"] == "header" and "Shortcuts" in blocks[0]["text"]
+    assert blocks[0]["type"] == "header" and "Daily shortcuts" in blocks[0]["text"]
     assert blocks[1]["type"] == "shortcut"
-    # The two Sales Invoice shortcuts are present with icons.
+    # New Sales Invoice is a daily shortcut; plain Sales Invoices lives in
+    # the Sales card.
     labels = {row["label"]: row for row in store["shortcuts"]}
-    assert labels["Sales Invoices"]["link_to"] == "Sales Invoice"
     assert labels["New Sales Invoice"]["doc_view"] == "New"
     assert all(row.get("icon") for row in store["shortcuts"])
+    link_targets = {row.get("link_to") for row in store["links"] if row["type"] == "Link"}
+    assert "Sales Invoice" in link_targets
     # Frappe's shortcut widget ignores the icon, so diva_desk re-applies it.
     source = desk_js()
     assert "function decorate_workspace_shortcuts" in source
     assert 'frappe.utils.icon(icon, "sm")' in source
+
+
+def _has_arabic(text: str) -> bool:
+    return any("\u0600" <= char <= "\u06ff" for char in text)
+
+
+def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
+    """DEC-130: every Diva workspace is daily shortcuts, a KPI strip,
+    charts grouped under section headers, then link cards."""
+    config = yaml.safe_load(
+        (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
+    )
+    expected_cards = {
+        "Diva Store": ["Sales", "Purchasing", "Store", "Guard", "Configuration"],
+        "Diva Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
+        "Diva Guard": ["Rules", "Approvals", "Operations", "System"],
+    }
+    for workspace in config["workspaces"]:
+        name = workspace["name"]
+        if name not in expected_cards:
+            continue
+        blocks = workspace["content"]
+        shortcut_labels = [row["label"] for row in workspace["shortcuts"]]
+        chart_labels = [row["label"] for row in workspace["charts"]]
+        card_labels = [row["label"] for row in workspace["number_cards"]]
+        # Band 1: Arabic-primary daily shortcuts, at most eight tiles.
+        assert _has_arabic(blocks[0]["text"]) and "Daily shortcuts" in blocks[0]["text"], name
+        assert blocks[1]["type"] == "shortcut", name
+        assert len(workspace["shortcuts"]) == 8, name
+        assert len(set(shortcut_labels)) == len(shortcut_labels), name
+        # Band 2: exactly one KPI strip of four cards.
+        kpis = [b for b in blocks if b["type"] == "number_card"]
+        assert len(kpis) == 4, name
+        # Band 3: charts under Arabic-primary section headers.
+        chart_blocks = [b for b in blocks if b["type"] == "chart"]
+        assert len(chart_blocks) >= 2, name
+        for block in blocks:
+            if block["type"] == "header":
+                assert _has_arabic(block["text"]), (name, block["text"])
+        # Band 5 last: cards trail the content and mirror the Card Breaks.
+        cards = [b["card_name"] for b in blocks if b["type"] == "card"]
+        assert cards == expected_cards[name], name
+        assert [b["type"] for b in blocks[-len(cards) :]] == ["card"] * len(cards), name
+        breaks = [row["label"] for row in workspace["links"] if row["type"] == "Card Break"]
+        assert breaks == cards, name
+        # Every content block resolves to a declared child row.
+        for block in blocks:
+            if block["type"] == "shortcut":
+                assert block["shortcut_name"] in shortcut_labels, (name, block)
+            elif block["type"] == "chart":
+                assert block["chart_name"] in chart_labels, (name, block)
+            elif block["type"] == "number_card":
+                assert block["number_card_name"] in card_labels, (name, block)
+    # The Guard workspace stays manager-only (DEC-104).
+    guard = next(w for w in config["workspaces"] if w["name"] == "Diva Guard")
+    roles = [row["role"] for row in guard["roles"]]
+    assert "System Manager" in roles and "Accounts User" in roles
+    # New charts/cards are declared once, on the right documents.
+    charts = {row["name"]: row for row in config["dashboard_charts"]}
+    stock = charts["Diva Stock Value by Warehouse"]
+    assert stock["document_type"] == "Bin" and stock["group_by_based_on"] == "warehouse"
+    assert stock["aggregate_function_based_on"] == "stock_value"
+    overrides = charts["Diva Overrides by Document"]
+    assert overrides["document_type"] == "Diva Override Approval"
+    assert overrides["group_by_based_on"] == "voucher_doctype"
+    cards = {row["name"]: row for row in config["number_cards"]}
+    assert cards["Diva Overrides Today"]["document_type"] == "Diva Override Approval"
+    # Their labels have Arabic translations (DEC-130).
+    app_config = yaml.safe_load(
+        (ROOT / "infra" / "erpnext-config" / "config.yaml").read_text(encoding="utf-8")
+    )
+    translated = {
+        record["match"]["source_text"]: record["set"]["translated_text"]
+        for record in app_config["records"]
+        if record.get("doctype") == "Translation"
+    }
+    for source in ("Overrides Today", "Stock Value by Warehouse", "Overrides by Document"):
+        assert source in translated and _has_arabic(translated[source]), source
 
 
 def test_app_visibility_is_admin_only_for_guard_and_pos() -> None:

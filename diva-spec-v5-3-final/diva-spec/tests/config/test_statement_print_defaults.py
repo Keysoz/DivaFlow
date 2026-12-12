@@ -1,0 +1,64 @@
+"""Party Statement print defaults follow the party type (DEC-91 amended).
+
+The Diva Customer/Supplier Statement formats were edited in the UI as Jinja
+DocType print formats. Frappe report printing only serves enabled Print
+Formats with print_format_for="Report" and renders their HTML as a JS
+template over the report rows, so the shipped templates must consume the
+execute() rows (meta merged into every row) instead of querying documents.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FORMAT_DIR = ROOT / "apps" / "custom_reports" / "custom_reports" / "print_format"
+REPORT_JS = (
+    ROOT
+    / "apps/custom_reports/custom_reports/custom_reports/report/party_statement/party_statement.js"
+)
+INSTALL_PY = ROOT / "apps/custom_reports/custom_reports/install.py"
+
+TEMPLATES = {
+    "Diva Customer Statement": "diva_customer_statement.html",
+    "Diva Supplier Statement": "diva_supplier_statement.html",
+}
+
+
+def test_diva_statement_templates_are_js_report_templates() -> None:
+    for filename in TEMPLATES.values():
+        html = (FORMAT_DIR / filename).read_text(encoding="utf-8")
+        # No Jinja data acquisition may remain: report JS templates receive
+        # execute() rows and must not query documents themselves.
+        for forbidden in (
+            "{% set",
+            "frappe.get_list",
+            "frappe.form_dict",
+            "{% endfor",
+            "{% endif",
+            "{% elif",
+        ):
+            assert forbidden not in html, f"{filename} still contains {forbidden!r}"
+        # The prep block rebuilds the design variables from report rows.
+        assert 'row.section === "invoice"' in html
+        assert "var meta = rows.length ? rows[0] : {};" in html
+
+
+def test_install_syncs_both_diva_statement_formats() -> None:
+    source = INSTALL_PY.read_text(encoding="utf-8")
+    for name, filename in TEMPLATES.items():
+        assert f'"{name}": "{filename}"' in source
+    assert "sync_diva_statement_print_formats()" in source
+    # Both hooks must run it, otherwise a fresh install would miss them.
+    assert source.count("sync_diva_statement_print_formats()") >= 3
+
+
+def test_party_statement_defaults_follow_party_type() -> None:
+    source = REPORT_JS.read_text(encoding="utf-8")
+    assert 'const CUSTOMER_STATEMENT_FORMAT = "Diva Customer Statement";' in source
+    assert 'const SUPPLIER_STATEMENT_FORMAT = "Diva Supplier Statement";' in source
+    # Combined same-name statements keep the combined format.
+    assert "rows[0].combined" in source
+    assert 'values.party_type === "Supplier" ? SUPPLIER_STATEMENT_FORMAT' in source
+    # The Print Statement button resolves the format at click time.
+    assert "const printFormat = statementPrintFormat(report);" in source

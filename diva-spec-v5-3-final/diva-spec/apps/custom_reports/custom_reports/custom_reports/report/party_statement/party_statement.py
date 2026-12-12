@@ -116,8 +116,9 @@ def _party_meta(party_type: str, party: str) -> dict[str, str]:
         "customer_primary_address" if party_type == "Customer" else "supplier_primary_address"
     )
     fields = ["name", "tax_id", "mobile_no", "email_id", name_field, address_field]
-    if frappe.get_meta(party_type).has_field("country"):
-        fields.append("country")
+    for extra in ("country", "customer_group", "supplier_group", "territory"):
+        if extra not in fields and frappe.get_meta(party_type).has_field(extra):
+            fields.append(extra)
     doc = frappe.db.get_value(party_type, party, fields, as_dict=True) or frappe._dict()
     address, address_phone = _address_lines(doc.get(address_field))
     return {
@@ -128,6 +129,8 @@ def _party_meta(party_type: str, party: str) -> dict[str, str]:
         "party_email": doc.get("email_id") or "",
         "party_address": address,
         "party_country": doc.get("country") or "",
+        "party_group": doc.get("customer_group") or doc.get("supplier_group") or "",
+        "party_territory": doc.get("territory") or "",
     }
 
 
@@ -274,6 +277,7 @@ def _invoice_rows(
         fields=[
             "name",
             "posting_date",
+            "creation",
             "due_date",
             "grand_total",
             "base_grand_total",
@@ -317,6 +321,7 @@ def _invoice_rows(
                 "type_label": _type_label(SECTION_NOTE if is_return else SECTION_INVOICE),
                 "document": invoice.name,
                 "posting_date": invoice.posting_date,
+                "creation": str(invoice.creation or ""),
                 "due_date": invoice.due_date,
                 "method": "",
                 "reference": "",
@@ -365,6 +370,7 @@ def _payment_rows(
         fields=[
             "name",
             "posting_date",
+            "creation",
             "mode_of_payment",
             "payment_type",
             "reference_no",
@@ -419,6 +425,7 @@ def _payment_rows(
 
         row = {
             "document": entry.name,
+            "creation": str(entry.creation or ""),
             "direction": direction,
             "direction_code": direction_code,
             "posting_date": entry.posting_date,
@@ -588,7 +595,13 @@ def _combined_rows(customer: dict, supplier: dict) -> list[dict]:
             elif section == SECTION_ADVANCE:
                 row["type_label"] = _("Advance")
             rows.append(row)
-    rows.sort(key=lambda row: (str(row.get("posting_date") or ""), str(row.get("document") or "")))
+    rows.sort(
+        key=lambda row: (
+            str(row.get("posting_date") or ""),
+            str(row.get("creation") or ""),
+            str(row.get("document") or ""),
+        )
+    )
     return rows
 
 
@@ -707,6 +720,7 @@ def execute(filters=None):
         "letter_head_header": _letter_head_header(filters.get("letter_head"), company),
     }
     if counterpart:
+        counterparty_meta = _party_meta(other_type, party)
         meta.update(
             {
                 "sales_total": _q(sales_total),
@@ -715,6 +729,14 @@ def execute(filters=None):
                 "paid_out_total": _q(paid_out),
                 "counterparty_type": other_type,
                 "counterparty": party,
+                "counterparty_name": counterparty_meta.get("party_name") or party,
+                "counterparty_address": counterparty_meta.get("party_address") or "",
+                "counterparty_phone": counterparty_meta.get("party_phone") or "",
+                "counterparty_email": counterparty_meta.get("party_email") or "",
+                "counterparty_tax_id": counterparty_meta.get("party_tax_id") or "",
+                "counterparty_country": counterparty_meta.get("party_country") or "",
+                "counterparty_group": counterparty_meta.get("party_group") or "",
+                "counterparty_territory": counterparty_meta.get("party_territory") or "",
                 "net_receivable": _q(closing) if closing > 0 else 0.0,
                 "net_payable": _q(-closing) if closing < 0 else 0.0,
             }

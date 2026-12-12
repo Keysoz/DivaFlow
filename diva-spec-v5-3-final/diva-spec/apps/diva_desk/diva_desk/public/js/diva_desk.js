@@ -20,6 +20,9 @@
  * Workspace tiles  : every shortcut on the Diva workspaces (Diva Store, Diva
  *                    Reports, Diva Guard) opens in a new tab (DEC-122), so the
  *                    dashboard stays behind it.
+ * Theme (DEC-131)  : desk colours/type come from diva_desk.css (app_include_css);
+ *                    this file only hides workspace cards the signed-in user's
+ *                    roles do not cover. Permissions stay server-side.
  * Search           : the Desk search bar (Ctrl+K) is extended by the
  *                    `awesomebar_search` hook in diva_guard.
  */
@@ -1347,12 +1350,46 @@
 			});
 	}
 
+	// DEC-131: one combined main workspace, role-appropriate sections.
+	// Frappe gates whole workspaces by role, so card sections are shown or
+	// hidden cosmetically by the roles the signed-in user already holds;
+	// server permissions on the linked documents remain the real boundary
+	// (a hidden card never grants access, a shown one never bypasses it).
+	// Cards absent from this map stay visible (fail open), and System
+	// Manager always sees everything.
+	const CARD_ROLES = {
+		Sales: ["Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager", "Accounts User"],
+		Purchasing: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User"],
+		Store: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Sales Manager", "Sales User"],
+		Guard: ["Sales Manager", "Purchase Manager", "Stock Manager", "Accounts Manager", "Accounts User"],
+		Configuration: ["Accounts Manager"],
+		"Financial Reports": ["Accounts Manager", "Accounts User", "Sales Manager"],
+		"Stock Reports": ["Stock Manager", "Stock User", "Purchase Manager"],
+		Setup: ["Accounts Manager"],
+		System: [],
+	};
+
+	function hide_workspace_cards_by_role() {
+		const route = (frappe.get_route && frappe.get_route()) || [];
+		if (route[0] !== "Workspaces" || !NEW_TAB_WORKSPACES.has(route[1])) return;
+		const roles = (frappe.boot && frappe.boot.user && frappe.boot.user.roles) || [];
+		if (roles.includes("System Manager")) return;
+		$(".widget[card_name]").each(function () {
+			const card = this.getAttribute("card_name");
+			const allowed = CARD_ROLES[card];
+			if (!allowed) return;
+			const visible = allowed.some((role) => roles.includes(role));
+			this.style.display = visible ? "" : "none";
+		});
+	}
+
 	function schedule_workspace_shortcuts() {
 		let tries = 0;
 		// The workspace renders in several passes; re-apply while it settles.
 		const timer = setInterval(() => {
 			tries += 1;
 			decorate_workspace_shortcuts();
+			hide_workspace_cards_by_role();
 			if (tries >= 30) clearInterval(timer);
 		}, 700);
 	}

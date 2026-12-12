@@ -504,7 +504,7 @@ workspaces:
   - type: spacer
     col: 12
   - type: header
-    text: <span class="h4"><b>المبيعات والنقد · Sales & cash</b></span>
+    text: <span class="h4"><b>المبيعات والنقد · Sales &amp; cash</b></span>
     col: 12
   - type: chart
     chart_name: Sales Trend
@@ -521,7 +521,7 @@ workspaces:
   - type: spacer
     col: 12
   - type: header
-    text: <span class="h4"><b>المشتريات والمخزون والفروع · Purchasing, stock & warehouses</b></span>
+    text: <span class="h4"><b>المشتريات والمخزون والفروع · Purchasing, stock &amp; warehouses</b></span>
     col: 12
   - type: chart
     chart_name: Top Suppliers
@@ -772,7 +772,7 @@ workspaces:
   - type: spacer
     col: 12
   - type: header
-    text: <span class="h4"><b>المديونية والدائنية · Receivables & payables</b></span>
+    text: <span class="h4"><b>المديونية والدائنية · Receivables &amp; payables</b></span>
     col: 12
   - type: chart
     chart_name: Receivables Ageing

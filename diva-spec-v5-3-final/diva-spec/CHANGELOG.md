@@ -4,6 +4,8 @@ All notable changes to the Diva platform. The format follows Keep a Changelog; v
 
 ## [Unreleased]
 
+### Added
+- E-07/E-09 audits (DEC-136): `scripts/audit_fifo_valuation.py` rebuilds FIFO queues from Stock Ledger Entries and reconciles them with Bin quantities/values (purchase-return matching-rate consumption and reconciliation deltas handled per ERPNext semantics); `scripts/audit_receivable_reconciliation.py` reconciles per-party invoice outstanding with the Debtors GL balance net of unallocated advances. Both pass on the dev dataset; pure logic is unit-tested.
 ### Changed
 - E-15/DEC-135: **server-side PDF generation works** (`download_pdf`): the site URL is now reachable from inside the app containers (`diva.local` → host gateway in `store.prod.yml`, `SITE_HOST_NAME` written by `configure.sh`; previously assets scrubbed to `http://localhost:8080` were refused), all Diva print formats use the **Chrome** generator (wkhtmltopdf broke the layouts and ignored the woff2 Cairo fonts), and the image bakes the Chromium headless shell + `libatk-bridge2.0-0` for offline use.
 - BRAND-04/DEC-134: POS Next is themed through tracked patch `0020` (`infra/posnext-patches/v2.0.0`) — a two-file CSS-variable + Tailwind-palette override (`POS/src/index.css` bundled Cairo and variable mapping, `POS/tailwind.config.js` navy blue scale; utilities compile to literal colours). No component or behaviour change; applies cleanly on the pinned `v2.0.0` base.

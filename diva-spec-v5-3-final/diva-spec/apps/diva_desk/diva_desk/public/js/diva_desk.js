@@ -11,7 +11,8 @@
  * Purchase Receipt : supplier -> accepted warehouse -> item row (inline, no
  *                    row editor), Add New Item (creates the item, adds the line),
  *                    Print after submit. Save/Submit use the ERPNext defaults.
- * Purchase Invoice
+ * Purchase Invoice : Add New Item on drafts; Pay (full or partial, Cash) and
+ *                    Print + a Share dropdown on submitted invoices.
  * Sales Invoice    : Add New Item on drafts; Pay (full or partial, Cash) and
  *                    Print + a Share dropdown on submitted invoices.
  * Shortcuts        : F1 help, F2 party, F3 item, F8 pay, F9 print,
@@ -31,6 +32,8 @@
 	const PURCHASE_INVOICE_PRINT_FORMAT = "Diva Purchase Invoice A4";
 	const PAYMENT_RECEIPT_PRINT_FORMAT = "Diva Payment Receipt";
 	const RECEIPT_PRINT_FORMAT = "Diva Purchase Receipt A4";
+	const PAY_INVOICE_METHOD = "diva_guard.desk_api.pay_invoice";
+	const PAY_PURCHASE_INVOICE_METHOD = "diva_guard.desk_api.pay_purchase_invoice";
 	const PCS_PER_DOZEN = 12;
 
 	// ------------------------------------------------------------------
@@ -839,7 +842,7 @@
 	});
 
 	// ------------------------------------------------------------------
-	// Purchase Invoice / Payment Entry: Print + Share (submitted)
+	// Purchase Invoice / Payment Entry: Pay + Print + Share (submitted)
 	// ------------------------------------------------------------------
 	frappe.ui.form.on("Purchase Invoice", {
 		refresh(frm) {
@@ -848,6 +851,11 @@
 			}
 			if (is_submitted(frm)) {
 				add_share_buttons(frm, PURCHASE_INVOICE_PRINT_FORMAT);
+				if (!frm.doc.is_return && flt(frm.doc.outstanding_amount) > 0) {
+					frm.add_custom_button(__("Pay"), () =>
+						pay_invoice_dialog(frm, PAY_PURCHASE_INVOICE_METHOD)
+					);
+				}
 			}
 		},
 	});
@@ -905,7 +913,7 @@
 	// ------------------------------------------------------------------
 	// Sales Invoice: Add New Item on drafts; Pay + Print/Share on submits.
 	// ------------------------------------------------------------------
-	function pay_invoice_dialog(frm) {
+	function pay_invoice_dialog(frm, method = PAY_INVOICE_METHOD) {
 		if (!is_submitted(frm) || flt(frm.doc.outstanding_amount) <= 0) {
 			frappe.show_alert({
 				message: __("This invoice has nothing left to pay."),
@@ -962,7 +970,7 @@
 				dialog.hide();
 				frappe.dom.freeze(__("Creating the payment..."));
 				frappe
-					.xcall("diva_guard.desk_api.pay_invoice", {
+					.xcall(method, {
 						invoice_name: frm.doc.name,
 						amount: amount,
 						mode_of_payment: values.mode_of_payment,
@@ -1056,7 +1064,7 @@
 			["F1", __("Show these shortcuts")],
 			["F2", __("Focus customer / supplier")],
 			["F3", __("Add or focus the item row")],
-			["F8", __("Pay the Sales Invoice")],
+			["F8", __("Pay the invoice")],
 			["F9", __("Print the current document")],
 			["Tab", __("Accept the first suggestion, then jump on")],
 			["Ctrl+S", __("Save")],
@@ -1152,6 +1160,7 @@
 			const frm = active_form();
 			if (!frm || dialog_is_open() || !is_desk_form(frm)) return;
 			const isSalesInvoice = frm.doctype === "Sales Invoice";
+			const isPurchaseInvoice = frm.doctype === "Purchase Invoice";
 			const isPurchaseReceipt = frm.doctype === "Purchase Receipt";
 
 			if (event.key === "F2") {
@@ -1161,9 +1170,12 @@
 			} else if (event.key === "F3") {
 				event.preventDefault();
 				focus_item_row(frm);
-			} else if (event.key === "F8" && isSalesInvoice) {
+			} else if (event.key === "F8" && (isSalesInvoice || isPurchaseInvoice)) {
 				event.preventDefault();
-				pay_invoice_dialog(frm);
+				pay_invoice_dialog(
+					frm,
+					isPurchaseInvoice ? PAY_PURCHASE_INVOICE_METHOD : PAY_INVOICE_METHOD
+				);
 			} else if (event.key === "F9" && is_submitted(frm)) {
 				event.preventDefault();
 				if (isSalesInvoice) open_print("Sales Invoice", frm.doc.name, INVOICE_PRINT_FORMAT);

@@ -2533,7 +2533,39 @@ records:
     set: { translated_text: "بعض المستندات بعملة {0}. مبالغ الصفوف بعملة المستند؛ الإجماليات ومقارنة دفتر الأستاذ بعملة {1}." }
   - doctype: Translation
     match: { language: ar, source_text: "<div class='text-danger small'>Warning: the statement closing balance ({0}) differs from the GL balance ({1}) by {2}. Check journals, write-offs, tax entries or unallocated payments.</div>" }
-    set: { translated_text: "<div class='text-danger small'>تحذير: الرصيد الختامي للكشف ({0}) يختلف عن رصيد دفتر الأستاذ ({1}) بمقدار {2}. راجع القيود أو عمليات الشطب أو قيود الضريبة أو الدفعات غير المخصصة.</div>" }
+    set: { translated_text: "<div class=\"text-danger small\">تحذير: الرصيد الختامي للكشف ({0}) يختلف عن رصيد دفتر الأستاذ ({1}) بمقدار {2}. راجع القيود أو عمليات الشطب أو قيود الضريبة أو الدفعات غير المخصصة.</div>" }
+
+  # DEC-130: Arabic for the sectioned workspace dashboards (desk.yaml).
+  - doctype: Translation
+    match: { language: ar, source_text: "Daily shortcuts" }
+    set: { translated_text: "الاختصارات اليومية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "At a glance" }
+    set: { translated_text: "نظرة سريعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales & cash" }
+    set: { translated_text: "المبيعات والنقد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchasing, stock & warehouses" }
+    set: { translated_text: "المشتريات والمخزون والفروع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Counter controls" }
+    set: { translated_text: "ضوابط الكاشير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Approvals" }
+    set: { translated_text: "الموافقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Overrides Today" }
+    set: { translated_text: "تجاوزات اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Value by Warehouse" }
+    set: { translated_text: "قيمة المخزون حسب المخزن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Overrides by Document" }
+    set: { translated_text: "التجاوزات حسب المستند" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receivables & payables" }
+    set: { translated_text: "المديونية والدائنية" }
 
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation

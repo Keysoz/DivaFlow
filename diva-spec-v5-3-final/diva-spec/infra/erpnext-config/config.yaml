@@ -2128,6 +2128,9 @@ records:
     set: { is_group: 0, parent_item_group: All Item Groups }
   # E-05: one extra selling tier (OPEN-03 default: standard plus one tier).
   - doctype: Price List
+    match: { price_list_name: Standard Selling }
+    set: { selling: 1, currency: EGP, enabled: 1 }
+  - doctype: Price List
     match: { price_list_name: Wholesale }
     set: { selling: 1, currency: EGP, enabled: 1 }
   # Arabic for the one new quick-entry label/description (DEC-79).

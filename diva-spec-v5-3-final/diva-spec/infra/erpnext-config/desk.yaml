@@ -458,7 +458,7 @@ workspaces:
   indicator_color: green
   content:
   - type: header
-    text: <span class="h4"><b>الاختصارات اليومية · Daily shortcuts</b></span>
+    text: <span class="h4"><b>المبيعات · Sales</b></span>
     col: 12
   - type: shortcut
     shortcut_name: Open POS
@@ -467,22 +467,64 @@ workspaces:
     shortcut_name: New Sales Invoice
     col: 3
   - type: shortcut
-    shortcut_name: Party Statement
+    shortcut_name: Sales Invoices
     col: 3
   - type: shortcut
-    shortcut_name: Product Info
+    shortcut_name: Customers
+    col: 3
+  - type: shortcut
+    shortcut_name: New Customer
+    col: 3
+  - type: header
+    text: <span class="h4"><b>المشتريات · Purchase</b></span>
+    col: 12
+  - type: shortcut
+    shortcut_name: New Purchase Invoice
+    col: 3
+  - type: shortcut
+    shortcut_name: Purchase Invoices
+    col: 3
+  - type: shortcut
+    shortcut_name: New Purchase Receipt
+    col: 3
+  - type: shortcut
+    shortcut_name: Purchase Receipts
+    col: 3
+  - type: shortcut
+    shortcut_name: Suppliers
+    col: 3
+  - type: shortcut
+    shortcut_name: New Supplier
+    col: 3
+  - type: header
+    text: <span class="h4"><b>الأصناف · Items</b></span>
+    col: 12
+  - type: shortcut
+    shortcut_name: New Item
     col: 3
   - type: shortcut
     shortcut_name: Items
     col: 3
   - type: shortcut
-    shortcut_name: Purchase Invoice
+    shortcut_name: Product Info
+    col: 3
+  - type: header
+    text: <span class="h4"><b>متفرقات · MISC</b></span>
+    col: 12
+  - type: shortcut
+    shortcut_name: Payment Entries
+    col: 3
+  - type: shortcut
+    shortcut_name: New Payment Entry
+    col: 3
+  - type: shortcut
+    shortcut_name: Party Statement
+    col: 3
+  - type: shortcut
+    shortcut_name: Stock Balance
     col: 3
   - type: shortcut
     shortcut_name: Diva Guard
-    col: 3
-  - type: shortcut
-    shortcut_name: Payment Entry
     col: 3
   - type: spacer
     col: 12
@@ -535,15 +577,6 @@ workspaces:
   - type: spacer
     col: 12
   - type: card
-    card_name: Sales
-    col: 4
-  - type: card
-    card_name: Purchasing
-    col: 4
-  - type: card
-    card_name: Store
-    col: 4
-  - type: card
     card_name: Guard
     col: 4
   - type: card
@@ -559,31 +592,82 @@ workspaces:
     link_to: Sales Invoice
     doc_view: New
     icon: plus
+  - label: Sales Invoices
+    type: DocType
+    link_to: Sales Invoice
+    icon: file-text
+  - label: Customers
+    type: DocType
+    link_to: Customer
+    icon: users
+  - label: New Customer
+    type: DocType
+    link_to: Customer
+    doc_view: New
+    icon: user-plus
+  - label: New Purchase Invoice
+    type: DocType
+    link_to: Purchase Invoice
+    doc_view: New
+    icon: plus
+  - label: Purchase Invoices
+    type: DocType
+    link_to: Purchase Invoice
+    icon: shopping-bag
+  - label: New Purchase Receipt
+    type: DocType
+    link_to: Purchase Receipt
+    doc_view: New
+    icon: plus
+  - label: Purchase Receipts
+    type: DocType
+    link_to: Purchase Receipt
+    icon: receipt-text
+  - label: Suppliers
+    type: DocType
+    link_to: Supplier
+    icon: truck
+  - label: New Supplier
+    type: DocType
+    link_to: Supplier
+    doc_view: New
+    icon: user-plus
+  - label: New Item
+    type: DocType
+    link_to: Item
+    doc_view: New
+    icon: plus
+  - label: Items
+    type: DocType
+    link_to: Item
+    icon: package
+  - label: Product Info
+    type: URL
+    url: /product_info
+    icon: search
+  - label: Payment Entries
+    type: DocType
+    link_to: Payment Entry
+    icon: credit-card
+  - label: New Payment Entry
+    type: DocType
+    link_to: Payment Entry
+    doc_view: New
+    icon: plus
   - label: Party Statement
     type: Report
     link_to: Party Statement
     report_ref_doctype: Sales Invoice
     icon: file-text
-  - label: Product Info
-    type: URL
-    url: /product_info
-    icon: search
-  - label: Items
-    type: DocType
-    link_to: Item
-    icon: package
-  - label: Purchase Invoice
-    type: DocType
-    link_to: Purchase Invoice
-    icon: shopping-bag
+  - label: Stock Balance
+    type: Report
+    link_to: Stock Balance
+    report_ref_doctype: Stock Ledger Entry
+    icon: package-search
   - label: Diva Guard
     type: URL
     url: /desk/diva-guard
     icon: shield-check
-  - label: Payment Entry
-    type: DocType
-    link_to: Payment Entry
-    icon: credit-card
   charts:
   - chart_name: Diva Sales Trend
     label: Sales Trend
@@ -609,45 +693,6 @@ workspaces:
   - number_card_name: Diva Payables
     label: Payables
   links:
-  - type: Card Break
-    label: Sales
-    icon: file-text
-  - type: Link
-    label: Sales Invoice
-    link_type: DocType
-    link_to: Sales Invoice
-    icon: file-text
-  - type: Link
-    label: Payment Entry
-    link_type: DocType
-    link_to: Payment Entry
-    icon: credit-card
-  - type: Card Break
-    label: Purchasing
-    icon: shopping-bag
-  - type: Link
-    label: Purchase Invoice
-    link_type: DocType
-    link_to: Purchase Invoice
-    icon: shopping-bag
-  - type: Link
-    label: Supplier
-    link_type: DocType
-    link_to: Supplier
-    icon: truck
-  - type: Card Break
-    label: Store
-    icon: store
-  - type: Link
-    label: Item
-    link_type: DocType
-    link_to: Item
-    icon: package
-  - type: Link
-    label: Customer
-    link_type: DocType
-    link_to: Customer
-    icon: users
   - type: Card Break
     label: Guard
     icon: shield-check

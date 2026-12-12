@@ -2567,6 +2567,53 @@ records:
     match: { language: ar, source_text: "Receivables & payables" }
     set: { translated_text: "المديونية والدائنية" }
 
+  # DEC-132: Arabic for the Diva Store action sections (Sales/Purchase/Items/MISC).
+  - doctype: Translation
+    match: { language: ar, source_text: "New Sales Invoice" }
+    set: { translated_text: "فاتورة مبيعات جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales Invoices" }
+    set: { translated_text: "فواتير المبيعات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Customers" }
+    set: { translated_text: "العملاء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Customer" }
+    set: { translated_text: "عميل جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Purchase Invoice" }
+    set: { translated_text: "فاتورة مشتريات جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchase Invoices" }
+    set: { translated_text: "فواتير المشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Purchase Receipt" }
+    set: { translated_text: "استلام جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchase Receipts" }
+    set: { translated_text: "استلامات المشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Suppliers" }
+    set: { translated_text: "الموردون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Supplier" }
+    set: { translated_text: "مورد جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Item" }
+    set: { translated_text: "صنف جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Items" }
+    set: { translated_text: "الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "MISC" }
+    set: { translated_text: "متفرقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Entries" }
+    set: { translated_text: "سندات الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Payment Entry" }
+    set: { translated_text: "سند دفع جديد" }
+
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation
     match: { language: ar, source_text: "Share" }

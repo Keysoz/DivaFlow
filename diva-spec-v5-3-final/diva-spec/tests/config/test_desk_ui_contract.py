@@ -319,3 +319,68 @@ def test_diva_workspace_tiles_open_in_a_new_tab() -> None:
     assert "frappe.open_in_new_tab = true;" in source
     # The flag must be cleared on the next tick or the next navigation leaks.
     assert "frappe.open_in_new_tab = false;" in source
+
+
+def test_purchase_invoice_has_the_same_pay_button_as_a_sales_invoice() -> None:
+    """The owner's Pay button: a submitted Purchase Invoice pays its supplier."""
+    source = desk_js()
+    assert 'PAY_PURCHASE_INVOICE_METHOD = "diva_guard.desk_api.pay_purchase_invoice"' in source
+
+    block = source.split('frappe.ui.form.on("Purchase Invoice", {', 1)[1]
+    block = block.split('frappe.ui.form.on("Payment Entry", {', 1)[0]
+    assert "if (is_submitted(frm))" in block
+    assert 'frm.add_custom_button(__("Pay")' in block
+    assert "pay_invoice_dialog(frm, PAY_PURCHASE_INVOICE_METHOD)" in block
+    assert "flt(frm.doc.outstanding_amount) > 0" in block
+    # A debit note (return) is settled from the Return document, never Pay.
+    assert "!frm.doc.is_return" in block
+    # Print stays exactly where it was; this change only adds Pay.
+    assert "add_share_buttons(frm, PURCHASE_INVOICE_PRINT_FORMAT);" in block
+
+    dialog = source.split("function pay_invoice_dialog", 1)[1]
+    dialog = dialog.split("function ", 1)[0]
+    assert "method = PAY_INVOICE_METHOD" in dialog
+    assert ".xcall(method, {" in dialog
+
+
+def test_purchase_invoice_pay_endpoint_creates_a_supplier_payment() -> None:
+    """A Pay Payment Entry debits Payable and credits the Cash/Bank mode account."""
+    api = (ROOT / "apps" / "diva_guard" / "diva_guard" / "desk_api.py").read_text(encoding="utf-8")
+
+    block = api.split("def pay_purchase_invoice", 1)[1].split("\n@frappe.whitelist", 1)[0]
+    assert '_validate_payable_invoice("Purchase Invoice", invoice_name)' in block
+    assert 'payment_type="Pay"' in block
+    assert 'party_type="Supplier"' in block
+    assert "party=invoice.supplier" in block
+
+    shared = api.split("def _create_invoice_payment", 1)[1].split("\n@frappe.whitelist", 1)[0]
+    # One creation path for both invoices; no duplicated payment rules.
+    assert api.count('"doctype": "Payment Entry"') == 1
+    assert '"payment_type": payment_type' in shared
+    assert "default_payable_account" in shared
+    assert "default_receivable_account" in shared
+    assert '"reference_doctype": invoice_doctype' in shared
+    # The human verification rule is untouched by the desk endpoint.
+    assert "payment_reviewer" in api.split("def _create_invoice_payment", 1)[0]
+    assert "verified" not in shared.lower()
+    assert "docstatus = 1" not in shared.replace("docstatus != 1", "")
+
+
+def test_pay_shortcut_and_translation_cover_both_invoices() -> None:
+    """F8 pays either invoice; the new help label is translated in Arabic."""
+    source = desk_js()
+    assert '["F8", __("Pay the invoice")]' in source
+    assert "isPurchaseInvoice ? PAY_PURCHASE_INVOICE_METHOD : PAY_INVOICE_METHOD" in source
+
+    config = yaml.safe_load(
+        (ROOT / "infra" / "erpnext-config" / "config.yaml").read_text(encoding="utf-8")
+    )
+    translated = {
+        row["match"]["source_text"]: row["set"]["translated_text"]
+        for row in config["records"]
+        if row.get("doctype") == "Translation" and row["match"].get("language") == "ar"
+    }
+    assert translated["Pay the invoice"] == "سداد الفاتورة"
+    # Strings reused by the Purchase Invoice dialog keep their Arabic.
+    for key in ("Pay Invoice {0}", "Pay the full outstanding amount", "Payment failed"):
+        assert key in translated, key

@@ -2204,6 +2204,9 @@ records:
     match: { language: ar, source_text: "Pay the Sales Invoice" }
     set: { translated_text: "سداد فاتورة المبيعات" }
   - doctype: Translation
+    match: { language: ar, source_text: "Pay the invoice" }
+    set: { translated_text: "سداد الفاتورة" }
+  - doctype: Translation
     match: { language: ar, source_text: "Print the current document" }
     set: { translated_text: "طباعة المستند الحالي" }
   - doctype: Translation

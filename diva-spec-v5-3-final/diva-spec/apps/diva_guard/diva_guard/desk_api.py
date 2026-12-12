@@ -2,8 +2,9 @@
 
 The client layer lives in ``diva_desk``; this module owns the server-side
 permissions, validation and document creation. Nothing here verifies a payment:
-:func:`pay_invoice` creates and submits a normal Payment Entry only when the
-user clicks Pay, and the ``payment_reviewer`` step is untouched.
+:func:`pay_invoice` and :func:`pay_purchase_invoice` create and submit normal
+Payment Entries only when the user clicks Pay, and the ``payment_reviewer`` step
+is untouched.
 """
 
 from __future__ import annotations
@@ -188,37 +189,39 @@ def _mode_account(mode_of_payment: str, company: str) -> str:
 	return str(rows[0]["default_account"])
 
 
-@frappe.whitelist()  # type: ignore[untyped-decorator]
-def pay_invoice(
-	invoice_name: str,
-	amount: float | str,
-	mode_of_payment: str = DEFAULT_MODE_OF_PAYMENT,
-	reference_no: str = "",
-	reference_date: str | None = None,
-) -> dict[str, Any]:
-	"""Create and submit a Payment Entry for a Sales Invoice (user clicked Pay).
-
-	The user chooses the amount (full or partial) and the mode; nothing is
-	created until this endpoint is called. Submitting the Payment Entry posts the
-	ledger entry; it does **not** mark the payment verified. Verification stays
-	with a human holding the ``payment_reviewer`` role.
-	"""
+def _validate_payable_invoice(invoice_doctype: str, invoice_name: str) -> Any:
+	"""Shared checks for the Desk Pay button (Sales and Purchase invoices)."""
 	if not frappe.has_permission("Payment Entry", "create") or not frappe.has_permission(
 		"Payment Entry", "submit"
 	):
 		frappe.throw(_("You do not have permission to create payments"), frappe.PermissionError)
 
-	if not frappe.has_permission("Sales Invoice", "read", invoice_name):
+	if not frappe.has_permission(invoice_doctype, "read", invoice_name):
 		frappe.throw(_("You do not have permission to view this invoice"), frappe.PermissionError)
 
-	invoice = frappe.get_doc("Sales Invoice", invoice_name)
+	invoice = frappe.get_doc(invoice_doctype, invoice_name)
 	if invoice.docstatus != 1:
 		frappe.throw(_("Only submitted invoices can be paid"))
 	if invoice.is_return:
 		frappe.throw(_("Credit notes are settled from the Return document, not from Pay"))
 	if invoice.outstanding_amount <= 0:
 		frappe.throw(_("Invoice {0} is already paid").format(invoice.name))
+	return invoice
 
+
+def _create_invoice_payment(
+	invoice: Any,
+	invoice_doctype: str,
+	*,
+	payment_type: str,
+	party_type: str,
+	party: str,
+	amount: float | str,
+	mode_of_payment: str,
+	reference_no: str,
+	reference_date: str | None,
+) -> dict[str, Any]:
+	"""Create and submit one invoice Payment Entry (shared by both Pay buttons)."""
 	outstanding = to_decimal(str(invoice.outstanding_amount))
 	amount_value = to_decimal(str(amount))
 	if amount_value <= 0 or amount_value > outstanding:
@@ -229,16 +232,22 @@ def pay_invoice(
 		frappe.throw(_("Only company-currency invoices can be paid from the Desk Pay button"))
 
 	mode_of_payment = (mode_of_payment or DEFAULT_MODE_OF_PAYMENT).strip()
-	paid_from = frappe.get_cached_value("Company", invoice.company, "default_receivable_account")
-	paid_to = _mode_account(mode_of_payment, invoice.company)
+	if payment_type == "Receive":
+		# Customer pays us: money leaves Receivable and enters the mode account.
+		paid_from = frappe.get_cached_value("Company", invoice.company, "default_receivable_account")
+		paid_to = _mode_account(mode_of_payment, invoice.company)
+	else:
+		# We pay the supplier: money leaves the mode account and settles Payable.
+		paid_from = _mode_account(mode_of_payment, invoice.company)
+		paid_to = frappe.get_cached_value("Company", invoice.company, "default_payable_account")
 	posting_date = reference_date or today()
 
 	payment = frappe.get_doc(
 		{
 			"doctype": "Payment Entry",
-			"payment_type": "Receive",
-			"party_type": "Customer",
-			"party": invoice.customer,
+			"payment_type": payment_type,
+			"party_type": party_type,
+			"party": party,
 			"company": invoice.company,
 			"posting_date": posting_date,
 			"mode_of_payment": mode_of_payment,
@@ -254,7 +263,7 @@ def pay_invoice(
 			"reference_date": posting_date,
 			"references": [
 				{
-					"reference_doctype": "Sales Invoice",
+					"reference_doctype": invoice_doctype,
 					"reference_name": invoice.name,
 					"allocated_amount": amount_value,
 				}
@@ -268,7 +277,7 @@ def pay_invoice(
 		{
 			"doctype": "Comment",
 			"comment_type": "Info",
-			"reference_doctype": "Sales Invoice",
+			"reference_doctype": invoice_doctype,
 			"reference_name": invoice.name,
 			"content": _("Payment {0} created from the Desk Pay button by {1}").format(
 				payment.name, frappe.session.user
@@ -281,6 +290,64 @@ def pay_invoice(
 		"amount": amount_value,
 		"mode_of_payment": mode_of_payment,
 	}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def pay_invoice(
+	invoice_name: str,
+	amount: float | str,
+	mode_of_payment: str = DEFAULT_MODE_OF_PAYMENT,
+	reference_no: str = "",
+	reference_date: str | None = None,
+) -> dict[str, Any]:
+	"""Create and submit a Payment Entry for a Sales Invoice (user clicked Pay).
+
+	The user chooses the amount (full or partial) and the mode; nothing is
+	created until this endpoint is called. Submitting the Payment Entry posts the
+	ledger entry; it does **not** mark the payment verified. Verification stays
+	with a human holding the ``payment_reviewer`` role.
+	"""
+	invoice = _validate_payable_invoice("Sales Invoice", invoice_name)
+	return _create_invoice_payment(
+		invoice,
+		"Sales Invoice",
+		payment_type="Receive",
+		party_type="Customer",
+		party=invoice.customer,
+		amount=amount,
+		mode_of_payment=mode_of_payment,
+		reference_no=reference_no,
+		reference_date=reference_date,
+	)
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def pay_purchase_invoice(
+	invoice_name: str,
+	amount: float | str,
+	mode_of_payment: str = DEFAULT_MODE_OF_PAYMENT,
+	reference_no: str = "",
+	reference_date: str | None = None,
+) -> dict[str, Any]:
+	"""Create and submit a Payment Entry for a Purchase Invoice (user clicked Pay).
+
+	The supplier side of :func:`pay_invoice`: a normal "Pay" Payment Entry that
+	debits the Payable account and credits the Cash/Bank mode account. As with
+	customer receipts, nothing happens until the user clicks Pay and the payment
+	is never marked verified here; that stays a human ``payment_reviewer`` step.
+	"""
+	invoice = _validate_payable_invoice("Purchase Invoice", invoice_name)
+	return _create_invoice_payment(
+		invoice,
+		"Purchase Invoice",
+		payment_type="Pay",
+		party_type="Supplier",
+		party=invoice.supplier,
+		amount=amount,
+		mode_of_payment=mode_of_payment,
+		reference_no=reference_no,
+		reference_date=reference_date,
+	)
 
 
 def _contact_links(like: str, doctype: str) -> list[str]:

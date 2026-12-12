@@ -509,6 +509,33 @@ workspaces:
     shortcut_name: Product Info
     col: 3
   - type: header
+    text: <span class="h4"><b>المخزون والمخازن · Inventory</b></span>
+    col: 12
+  - type: shortcut
+    shortcut_name: New Stock Entry
+    col: 3
+  - type: shortcut
+    shortcut_name: Stock Entries
+    col: 3
+  - type: shortcut
+    shortcut_name: New Stock Reconciliation
+    col: 3
+  - type: shortcut
+    shortcut_name: Stock Reconciliations
+    col: 3
+  - type: shortcut
+    shortcut_name: Stock Balance
+    col: 3
+  - type: shortcut
+    shortcut_name: Stock Ledger
+    col: 3
+  - type: shortcut
+    shortcut_name: Warehouses
+    col: 3
+  - type: shortcut
+    shortcut_name: Batches
+    col: 3
+  - type: header
     text: <span class="h4"><b>متفرقات · MISC</b></span>
     col: 12
   - type: shortcut
@@ -519,9 +546,6 @@ workspaces:
     col: 3
   - type: shortcut
     shortcut_name: Party Statement
-    col: 3
-  - type: shortcut
-    shortcut_name: Stock Balance
     col: 3
   - type: shortcut
     shortcut_name: Diva Guard
@@ -659,15 +683,46 @@ workspaces:
     link_to: Party Statement
     report_ref_doctype: Sales Invoice
     icon: file-text
+  - label: Diva Guard
+    type: URL
+    url: /desk/diva-guard
+    icon: shield-check
+  - label: New Stock Entry
+    type: DocType
+    link_to: Stock Entry
+    doc_view: New
+    icon: plus
+  - label: Stock Entries
+    type: DocType
+    link_to: Stock Entry
+    icon: package-open
+  - label: New Stock Reconciliation
+    type: DocType
+    link_to: Stock Reconciliation
+    doc_view: New
+    icon: plus
+  - label: Stock Reconciliations
+    type: DocType
+    link_to: Stock Reconciliation
+    icon: clipboard-check
   - label: Stock Balance
     type: Report
     link_to: Stock Balance
     report_ref_doctype: Stock Ledger Entry
     icon: package-search
-  - label: Diva Guard
-    type: URL
-    url: /desk/diva-guard
-    icon: shield-check
+  - label: Stock Ledger
+    type: Report
+    link_to: Stock Ledger
+    report_ref_doctype: Stock Ledger Entry
+    icon: book-open
+  - label: Warehouses
+    type: DocType
+    link_to: Warehouse
+    icon: warehouse
+  - label: Batches
+    type: DocType
+    link_to: Batch
+    icon: layers
   charts:
   - chart_name: Diva Sales Trend
     label: Sales Trend

@@ -301,20 +301,18 @@ def test_purchase_invoice_lookup_is_read_only() -> None:
     assert '"docstatus": ["<", 2]' in body
 
 
-def test_diva_workspace_tiles_open_in_a_new_tab() -> None:
-    """DEC-122: a tile on a Diva workspace keeps the dashboard open behind it.
+def test_workspace_shortcut_tiles_open_in_a_new_tab() -> None:
+    """DEC-122 (amended): a shortcut tile on any workspace keeps it open.
 
     The behaviour only exists in a browser; this pins the contract to Frappe's
     documented `frappe.open_in_new_tab` flag (the Ctrl+click path) instead of
-    rebuilding the route a second time.
+    rebuilding the route a second time. It applies to every module's
+    workspace, not only the Diva ones, so no workspace allowlist may return.
     """
     source = desk_js()
 
-    assert (
-        'const NEW_TAB_WORKSPACES = new Set(["Diva Store", "Diva Reports", "Diva Guard"]);'
-        in source
-    )
-    assert 'route[0] === "Workspaces" && NEW_TAB_WORKSPACES.has(route[1])' in source
+    assert "NEW_TAB_WORKSPACES" not in source
+    assert 'route[0] === "Workspaces" && Boolean(route[1])' in source
     assert 'target.closest(".shortcut-widget-box")' in source
     assert "frappe.open_in_new_tab = true;" in source
     # The flag must be cleared on the next tick or the next navigation leaks.

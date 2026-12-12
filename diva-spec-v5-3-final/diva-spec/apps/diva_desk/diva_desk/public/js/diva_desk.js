@@ -1274,24 +1274,22 @@
 	// ------------------------------------------------------------------
 	const workspace_icon_cache = {};
 
-	// DEC-122: the dashboard tiles open in a new tab, so the staff member can
-	// keep the dashboard behind the document. Frappe's shortcut widget calls
-	// `frappe.set_route`, which honours the documented `frappe.open_in_new_tab`
-	// flag (the same path as Ctrl+click); setting it in a capture listener runs
-	// before the widget's own click handler. URL shortcuts already call
-	// `window.open`, so the flag is cleared on the next tick and never leaks
-	// into the following navigation.
-	const NEW_TAB_WORKSPACES = new Set(["Diva Store", "Diva Reports", "Diva Guard"]);
-
-	function on_diva_workspace() {
+	// DEC-122 (amended): shortcut tiles on every workspace open in a new tab,
+	// so the staff member can keep the dashboard behind the document. Frappe's
+	// shortcut widget calls `frappe.set_route`, which honours the documented
+	// `frappe.open_in_new_tab` flag (the same path as Ctrl+click); setting it
+	// in a capture listener runs before the widget's own click handler. URL
+	// shortcuts already call `window.open`, so the flag is cleared on the
+	// next tick and never leaks into the following navigation.
+	function on_workspace() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
-		return route[0] === "Workspaces" && NEW_TAB_WORKSPACES.has(route[1]);
+		return route[0] === "Workspaces" && Boolean(route[1]);
 	}
 
 	document.addEventListener(
 		"click",
 		function (event) {
-			if (!on_diva_workspace()) return;
+			if (!on_workspace()) return;
 			const target = event.target;
 			if (!target || typeof target.closest !== "function") return;
 			if (!target.closest(".shortcut-widget-box")) return;

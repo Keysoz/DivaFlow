@@ -103,6 +103,8 @@ def _format_values(report_name: str | None, html: str) -> dict:
         "standard": "No",
         "custom_format": 1,
         "print_format_type": "JS",
+        # DEC-135: server-side PDFs render with Chromium (see apply.py).
+        "pdf_generator": "chrome",
         "disabled": 0,
         "html": html,
         "css": "",

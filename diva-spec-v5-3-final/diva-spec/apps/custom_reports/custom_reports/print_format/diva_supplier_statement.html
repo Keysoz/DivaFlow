@@ -32,16 +32,22 @@
 
 .statement {
     width: 100%;
+    direction: rtl;
 }
 
 .en,
-.row-en {
+.row-en,
+.row-meta {
     display: block;
     direction: ltr;
     unicode-bidi: isolate;
     font-size: 6.5pt;
     color: #525252;
     font-weight: 400;
+}
+
+.row-meta {
+    direction: rtl;
 }
 
 .header {
@@ -605,8 +611,8 @@ rows.forEach(function (row) {
 		period_credit += invCredit;
 		transactions.push({
 			date: row.posting_date, creation: row.creation || "",
-			description: row.type_label || (isCustomerSide ? "Sale" : "Invoice"),
-			voucher_type: isCustomerSide ? "Sales Invoice" : "Purchase Invoice",
+			description: row.type_label || __(isCustomerSide ? "Sale" : "Invoice"),
+			voucher_type: __(isCustomerSide ? "Sales Invoice" : "Purchase Invoice"),
 			voucher_no: row.document,
 			debit: invDebit,
 			credit: invCredit
@@ -622,8 +628,8 @@ rows.forEach(function (row) {
 		period_credit += noteCredit;
 		transactions.push({
 			date: row.posting_date, creation: row.creation || "",
-			description: row.type_label || (isCustomerSide ? "Credit Note" : "Debit Note"),
-			voucher_type: isCustomerSide ? "Sales Invoice" : "Purchase Invoice",
+			description: row.type_label || __(isCustomerSide ? "Credit Note" : "Debit Note"),
+			voucher_type: __(isCustomerSide ? "Sales Invoice" : "Purchase Invoice"),
 			voucher_no: row.document,
 			debit: noteDebit,
 			credit: noteCredit
@@ -638,8 +644,8 @@ rows.forEach(function (row) {
 		else period_credit += amount;
 		transactions.push({
 			date: row.posting_date, creation: row.creation || "",
-			description: row.applied_to && row.applied_to !== "—" ? row.applied_to : row.type_label || "Payment Entry",
-			voucher_type: "Payment Entry",
+			description: row.applied_to && row.applied_to !== "—" ? row.applied_to : row.type_label || __("Payment Entry"),
+			voucher_type: __("Payment Entry"),
 			voucher_no: row.document,
 			debit: isDebit ? amount : 0,
 			credit: isDebit ? 0 : amount
@@ -681,9 +687,10 @@ var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
 
 {% if (invalidRange) { %}
     <div style="padding:20px;color:#ce2c2c;">
-        Invalid date range: From Date cannot be after To Date.
+        نطاق التاريخ غير صحيح: لا يمكن أن يكون تاريخ البداية بعد تاريخ النهاية.
+        <span class="row-en">Invalid date range: From Date cannot be after To Date.</span>
     </div>
-{% } else { %}<div class="statement">
+{% } else { %}<div class="statement" dir="rtl" lang="ar">
 
     <div class="header">
 
@@ -994,7 +1001,7 @@ var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
 
                     <td>
                         {{ row.description }}
-                        <span class="row-en">{{ row.voucher_type }}</span>
+                        <span class="row-meta">{{ row.voucher_type }}</span>
                     </td>
 
                     <td class="reference">

@@ -1387,10 +1387,13 @@
 			const section = Object.keys(SECTION_ROLES).find((name) => text.includes(`· ${name}`));
 			if (!section) return;
 			if (SECTION_ROLES[section].some((role) => roles.includes(role))) return;
-			const $widget = $(this).closest(".widget");
-			if (!$widget.length) return;
-			$widget.addClass("diva-role-hidden");
-			$widget.nextUntil(".widget:has(.ce-header)").addClass("diva-role-hidden");
+			// EditorJS wraps every block in .ce-block (see Frappe's shortcut
+			// block); hide this header's block and the blocks after it up
+			// to the next section header.
+			const $block = $(this).closest(".ce-block");
+			if (!$block.length) return;
+			$block.addClass("diva-role-hidden");
+			$block.nextUntil(".ce-block:has(.ce-header)").addClass("diva-role-hidden");
 		});
 	}
 

@@ -348,6 +348,7 @@ def test_diva_store_action_sections() -> None:
     # Section bands hide by role (DEC-131/132); fail-open + admin escape.
     source = desk_js()
     assert "function hide_workspace_sections_by_role()" in source
+    assert '.closest(".ce-block")' in source
     for section in ("Sales", "Purchase", "Items", "MISC"):
         assert f"{section}:" in source, section
     # New labels have Arabic translations (DEC-132).

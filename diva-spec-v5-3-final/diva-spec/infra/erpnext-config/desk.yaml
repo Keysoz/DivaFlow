@@ -627,7 +627,7 @@ workspaces:
   - type: spacer
     col: 12
   - type: header
-    text: <span class="h4"><b>التقارير والتحليلات · Reports & Analytics</b></span>
+    text: <span class="h4"><b>التقارير والتحليلات · Reports &amp; Analytics</b></span>
     col: 12
   - type: chart
     chart_name: Stock Value by Warehouse
@@ -667,7 +667,7 @@ workspaces:
     type: DocType
     link_to: Sales Invoice
     doc_view: New
-    icon: plus
+    icon: file-plus
   - label: Sales Invoices
     type: DocType
     link_to: Sales Invoice
@@ -685,12 +685,12 @@ workspaces:
     type: DocType
     link_to: Purchase Invoice
     doc_view: New
-    icon: plus
+    icon: file-plus
   - label: Receive Goods Only
     type: DocType
     link_to: Purchase Receipt
     doc_view: New
-    icon: plus
+    icon: package-plus
   - label: Purchase Invoices
     type: DocType
     link_to: Purchase Invoice

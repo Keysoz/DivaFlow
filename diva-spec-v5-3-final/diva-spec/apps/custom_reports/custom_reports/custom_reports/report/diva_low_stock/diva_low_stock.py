@@ -57,7 +57,10 @@ def _columns() -> list[dict]:
 
 def execute(filters: Any = None) -> tuple[list[dict], list[dict]]:
     filters = frappe._dict(filters or {})
-    company = filters.get("company") or frappe.defaults.get_default("company")
+    company = (
+        filters.get("company")
+        or frappe.db.get_single_value("Global Defaults", "default_company")
+    )
     threshold_dozen = int(filters.get("threshold_dozen") or 10)
 
     warehouses = [

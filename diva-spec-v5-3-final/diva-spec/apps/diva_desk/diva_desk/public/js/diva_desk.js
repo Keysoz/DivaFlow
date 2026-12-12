@@ -1477,12 +1477,19 @@
 					due_date: ["<", frappe.datetime.now_date()],
 				}).catch(() => null),
 				list("Diva Override Approval", { status: "Pending" }).catch(() => null),
-				frappe
-					.xcall("frappe.desk.query_report.run", {
-						report_name: "Diva Low Stock",
-						filters: JSON.stringify({ company, threshold_dozen: 10 }),
+				// frappe.call with a custom error handler: a missing/failing
+				// report must not pop Frappe's server-error dialog (§DEC-138).
+				new Promise((resolve) =>
+					frappe.call({
+						method: "frappe.desk.query_report.run",
+						args: {
+							report_name: "Diva Low Stock",
+							filters: JSON.stringify({ company, threshold_dozen: 10 }),
+						},
+						callback: (r) => resolve(r && r.message),
+						error: () => resolve(null),
 					})
-					.catch(() => null),
+				),
 			]);
 			const items = [];
 			if (receipts && receipts.length) {
@@ -1492,9 +1499,9 @@
 					route: ["List", "Purchase Receipt", { docstatus: 1, per_billed: ["<", 100], is_return: 0 }],
 				});
 			}
-			if (lowStock && lowStock.message && lowStock.message.result && lowStock.message.result.length) {
+			if (lowStock && lowStock.result && lowStock.result.length) {
 				items.push({
-					count: lowStock.message.result.length,
+					count: lowStock.result.length,
 					label: __("low-stock items"),
 					route: ["query-report", "Diva Low Stock"],
 				});

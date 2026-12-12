@@ -186,15 +186,12 @@ def test_diva_store_shortcuts_start_the_page_and_show_icons() -> None:
     config = yaml.safe_load(desk)
     store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
     blocks = store["content"]
-    assert blocks[0]["type"] == "header" and "Daily shortcuts" in blocks[0]["text"]
+    assert blocks[0]["type"] == "header" and "· Sales" in blocks[0]["text"]
     assert blocks[1]["type"] == "shortcut"
-    # New Sales Invoice is a daily shortcut; plain Sales Invoices lives in
-    # the Sales card.
+    # The two Sales Invoice shortcuts are present with icons.
     labels = {row["label"]: row for row in store["shortcuts"]}
     assert labels["New Sales Invoice"]["doc_view"] == "New"
     assert all(row.get("icon") for row in store["shortcuts"])
-    link_targets = {row.get("link_to") for row in store["links"] if row["type"] == "Link"}
-    assert "Sales Invoice" in link_targets
     # Frappe's shortcut widget ignores the icon, so diva_desk re-applies it.
     source = desk_js()
     assert "function decorate_workspace_shortcuts" in source
@@ -212,10 +209,13 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
     )
     expected_cards = {
-        "Diva Store": ["Sales", "Purchasing", "Store", "Guard", "Configuration"],
+        # DEC-132: Sales/Purchase/Items/MISC are shortcut bands on Diva
+        # Store; only Guard + Configuration remain link cards there.
+        "Diva Store": ["Guard", "Configuration"],
         "Diva Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
         "Diva Guard": ["Rules", "Approvals", "Operations", "System"],
     }
+    expected_shortcuts = {"Diva Store": 19, "Diva Reports": 8, "Diva Guard": 8}
     for workspace in config["workspaces"]:
         name = workspace["name"]
         if name not in expected_cards:
@@ -224,10 +224,14 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         shortcut_labels = [row["label"] for row in workspace["shortcuts"]]
         chart_labels = [row["label"] for row in workspace["charts"]]
         card_labels = [row["label"] for row in workspace["number_cards"]]
-        # Band 1: Arabic-primary daily shortcuts, at most eight tiles.
-        assert _has_arabic(blocks[0]["text"]) and "Daily shortcuts" in blocks[0]["text"], name
+        # Band 1: Arabic-primary shortcut band(s) open the workspace.
+        # Diva Store opens with its Sales action band (DEC-132); the other
+        # workspaces keep the DEC-130 daily-shortcuts band.
+        assert _has_arabic(blocks[0]["text"]), name
+        if name != "Diva Store":
+            assert "Daily shortcuts" in blocks[0]["text"], name
         assert blocks[1]["type"] == "shortcut", name
-        assert len(workspace["shortcuts"]) == 8, name
+        assert len(workspace["shortcuts"]) == expected_shortcuts[name], name
         assert len(set(shortcut_labels)) == len(shortcut_labels), name
         # Band 2: exactly one KPI strip of four cards.
         kpis = [b for b in blocks if b["type"] == "number_card"]
@@ -277,6 +281,93 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
     }
     for source in ("Overrides Today", "Stock Value by Warehouse", "Overrides by Document"):
         assert source in translated and _has_arabic(translated[source]), source
+
+
+def test_diva_store_action_sections() -> None:
+    """DEC-132: Diva Store opens with Sales / Purchase / Items / MISC bands.
+
+    "New ..." actions are shortcuts because only Workspace Shortcut rows
+    carry `doc_view` (card links cannot open a New document).
+    """
+    config = yaml.safe_load(
+        (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
+    )
+    store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
+    bands: dict[str, list[str]] = {}
+    current = ""
+    for block in store["content"]:
+        if block["type"] == "header":
+            current = block["text"]
+        elif block["type"] == "shortcut":
+            bands.setdefault(current, []).append(block["shortcut_name"])
+        elif block["type"] in ("number_card", "chart", "card"):
+            current = ""
+    by_suffix = {}
+    for header, names in bands.items():
+        for suffix in ("Sales", "Purchase", "Items", "MISC"):
+            if f"· {suffix}" in header:
+                by_suffix[suffix] = names
+    assert by_suffix["Sales"] == [
+        "Open POS",
+        "New Sales Invoice",
+        "Sales Invoices",
+        "Customers",
+        "New Customer",
+    ]
+    assert by_suffix["Purchase"] == [
+        "New Purchase Invoice",
+        "Purchase Invoices",
+        "New Purchase Receipt",
+        "Purchase Receipts",
+        "Suppliers",
+        "New Supplier",
+    ]
+    assert by_suffix["Items"] == ["New Item", "Items", "Product Info"]
+    assert by_suffix["MISC"] == [
+        "Payment Entries",
+        "New Payment Entry",
+        "Party Statement",
+        "Stock Balance",
+        "Diva Guard",
+    ]
+    shortcuts = {row["label"]: row for row in store["shortcuts"]}
+    for label, doctype in (
+        ("New Sales Invoice", "Sales Invoice"),
+        ("New Customer", "Customer"),
+        ("New Purchase Invoice", "Purchase Invoice"),
+        ("New Purchase Receipt", "Purchase Receipt"),
+        ("New Supplier", "Supplier"),
+        ("New Item", "Item"),
+        ("New Payment Entry", "Payment Entry"),
+    ):
+        assert shortcuts[label]["link_to"] == doctype, label
+        assert shortcuts[label].get("doc_view") == "New", label
+    assert shortcuts["Product Info"]["url"] == "/product_info"
+    assert shortcuts["Stock Balance"]["type"] == "Report"
+    assert all(row.get("icon") for row in store["shortcuts"])
+    # Section bands hide by role (DEC-131/132); fail-open + admin escape.
+    source = desk_js()
+    assert "function hide_workspace_sections_by_role()" in source
+    for section in ("Sales", "Purchase", "Items", "MISC"):
+        assert f"{section}:" in source, section
+    # New labels have Arabic translations (DEC-132).
+    app_config = yaml.safe_load(
+        (ROOT / "infra" / "erpnext-config" / "config.yaml").read_text(encoding="utf-8")
+    )
+    translated = {
+        record["match"]["source_text"]: record["set"]["translated_text"]
+        for record in app_config["records"]
+        if record.get("doctype") == "Translation"
+    }
+    for source_text in (
+        "New Sales Invoice",
+        "New Customer",
+        "New Purchase Receipt",
+        "New Supplier",
+        "New Item",
+        "MISC",
+    ):
+        assert source_text in translated and _has_arabic(translated[source_text]), source_text
 
 
 def test_app_visibility_is_admin_only_for_guard_and_pos() -> None:

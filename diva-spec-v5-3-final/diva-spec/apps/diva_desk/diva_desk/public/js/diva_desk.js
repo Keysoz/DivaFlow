@@ -1358,9 +1358,6 @@
 	// Cards absent from this map stay visible (fail open), and System
 	// Manager always sees everything.
 	const CARD_ROLES = {
-		Sales: ["Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager", "Accounts User"],
-		Purchasing: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User"],
-		Store: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Sales Manager", "Sales User"],
 		Guard: ["Sales Manager", "Purchase Manager", "Stock Manager", "Accounts Manager", "Accounts User"],
 		Configuration: ["Accounts Manager"],
 		"Financial Reports": ["Accounts Manager", "Accounts User", "Sales Manager"],
@@ -1368,6 +1365,34 @@
 		Setup: ["Accounts Manager"],
 		System: [],
 	};
+
+	// DEC-132: the Diva Store action bands (Sales / Purchase / Items / MISC)
+	// hide as a whole when the user holds none of the band's roles. Band
+	// headers are bilingual ("المبيعات · Sales"), so the English suffix is
+	// a language-independent anchor. Fail open when nothing matches.
+	const SECTION_ROLES = {
+		Sales: ["Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager", "Accounts User"],
+		Purchase: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User", "Accounts Manager", "Accounts User"],
+		Items: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Sales Manager", "Sales User", "POSNext Cashier"],
+		MISC: ["Sales Manager", "Sales User", "POSNext Cashier", "Purchase Manager", "Purchase User", "Stock Manager", "Stock User", "Accounts Manager", "Accounts User"],
+	};
+
+	function hide_workspace_sections_by_role() {
+		const route = (frappe.get_route && frappe.get_route()) || [];
+		if (route[0] !== "Workspaces" || route[1] !== "Diva Store") return;
+		const roles = (frappe.boot && frappe.boot.user && frappe.boot.user.roles) || [];
+		if (roles.includes("System Manager")) return;
+		$(".ce-header").each(function () {
+			const text = this.textContent || "";
+			const section = Object.keys(SECTION_ROLES).find((name) => text.includes(`· ${name}`));
+			if (!section) return;
+			if (SECTION_ROLES[section].some((role) => roles.includes(role))) return;
+			const $widget = $(this).closest(".widget");
+			if (!$widget.length) return;
+			$widget.addClass("diva-role-hidden");
+			$widget.nextUntil(".widget:has(.ce-header)").addClass("diva-role-hidden");
+		});
+	}
 
 	function hide_workspace_cards_by_role() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
@@ -1390,6 +1415,7 @@
 			tries += 1;
 			decorate_workspace_shortcuts();
 			hide_workspace_cards_by_role();
+			hide_workspace_sections_by_role();
 			if (tries >= 30) clearInterval(timer);
 		}, 700);
 	}

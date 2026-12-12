@@ -318,7 +318,12 @@ def test_docperm_update_payload_uses_row_name() -> None:
 
 
 def test_plan_print_formats_create_and_noop() -> None:
-    entry = {"name": "Diva Receipt", "doc_type": "Sales Invoice", "html": "<p>hi</p>"}
+    entry = {
+        "name": "Diva Receipt",
+        "doc_type": "Sales Invoice",
+        "html": "<p>hi</p>",
+        "pdf_generator": "chrome",
+    }
     assert plan_print_formats([entry], {})[0].action == "create"
     existing = {
         "Diva Receipt": {
@@ -328,6 +333,7 @@ def test_plan_print_formats_create_and_noop() -> None:
             "standard": "No",
             "custom_format": 1,
             "default_print_language": "ar",
+            "pdf_generator": "chrome",
             "disabled": 0,
             "html": "<p>hi</p>",
         }
@@ -345,6 +351,7 @@ def test_print_format_create_payload() -> None:
         "standard": "No",
         "custom_format": 1,
         "default_print_language": "ar",
+        "pdf_generator": "chrome",
         "disabled": 0,
         "html": "<p>hi</p>",
     }
@@ -356,6 +363,7 @@ def test_print_format_create_payload() -> None:
     assert path.endswith("/Print%20Format")
     assert payload["name"] == "Diva Receipt"
     assert payload["doc_type"] == "Sales Invoice"
+    assert payload["pdf_generator"] == "chrome"
     assert payload["html"] == "<p>hi</p>"
 
 
@@ -367,6 +375,7 @@ def test_print_format_update_payload_quotes_spaced_name() -> None:
         "standard": "No",
         "custom_format": 1,
         "default_print_language": "ar",
+        "pdf_generator": "chrome",
         "disabled": 0,
         "html": "<p>new</p>",
     }

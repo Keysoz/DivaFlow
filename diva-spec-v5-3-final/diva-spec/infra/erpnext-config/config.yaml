@@ -2088,24 +2088,32 @@ permission_mirrors:
 # E-15: bilingual (Arabic primary, English second line) print formats. The HTML
 # templates live in infra/erpnext-config/print_formats and are applied as data.
 print_formats:
+  # pdf_generator: chrome (DEC-135) — Chromium renders the modern CSS and
+  # the bundled Cairo woff2 fonts faithfully; wkhtmltopdf does neither.
   - name: Diva Sales Invoice A4
     doc_type: Sales Invoice
     template: print_formats/diva_sales_invoice_a4.html
+    pdf_generator: chrome
   - name: Diva Receipt 80mm
     doc_type: Sales Invoice
     template: print_formats/diva_receipt_80mm.html
+    pdf_generator: chrome
   - name: Diva Payment Receipt
     doc_type: Payment Entry
     template: print_formats/diva_payment_receipt.html
+    pdf_generator: chrome
   - name: Diva Purchase Invoice A4
     doc_type: Purchase Invoice
     template: print_formats/diva_purchase_invoice_a4.html
+    pdf_generator: chrome
   - name: Diva Purchase Receipt A4
     doc_type: Purchase Receipt
     template: print_formats/diva_purchase_receipt_a4.html
+    pdf_generator: chrome
   - name: Diva Journal Entry A4
     doc_type: Journal Entry
     template: print_formats/diva_journal_entry_a4.html
+    pdf_generator: chrome
 
 records:
   # E-04: the Dozen UOM is a whole number (DEC-20); item group tree default (OPEN-13).

@@ -115,9 +115,11 @@ def test_pos_next_theme_patch_is_tracked_and_small() -> None:
     patches = sorted(patch_dir.glob("*.patch"))
     assert patches[-1].name.startswith("0020-"), patches[-1].name
     patch = patches[-1].read_text(encoding="utf-8")
-    # Exactly one source file, no vendored binaries or built assets.
-    assert patch.count("diff --git ") == 1
+    # Exactly the two theme source files, no vendored binaries or built assets.
+    files = re.findall(r"^diff --git a/(\S+)", patch, re.M)
+    assert files == ["POS/src/index.css", "POS/tailwind.config.js"], files
     assert "a/POS/src/index.css" in patch
+    assert '"#1F3A5F"' in patch or "#1F3A5F" in patch
     assert "/assets/custom_reports/fonts/cairo-arabic.woff2" in patch
     assert "--blue-600: var(--diva-primary)" in patch
     assert "--diva-primary: #1f3a5f" in patch

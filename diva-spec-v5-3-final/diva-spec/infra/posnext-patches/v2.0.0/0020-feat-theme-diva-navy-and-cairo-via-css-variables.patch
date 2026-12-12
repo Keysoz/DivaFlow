@@ -1,12 +1,13 @@
-From b7ac3da2b5f312dab50e272282732195f836ba91 Mon Sep 17 00:00:00 2001
+From 6b5efb5e184ab9ca6afed9e29d202d2b0b818183 Mon Sep 17 00:00:00 2001
 From: Diva Patches <patches@diva.local>
 Date: Sat, 12 Dec 2026 13:55:50 +0000
 Subject: [PATCH] feat(theme): Diva navy + Cairo via CSS variables (BRAND-04,
  DEC-134)
 
 ---
- POS/src/index.css | 30 +++++++++++++++++++++++++++++-
- 1 file changed, 29 insertions(+), 1 deletion(-)
+ POS/src/index.css      | 30 +++++++++++++++++++++++++++++-
+ POS/tailwind.config.js | 21 ++++++++++++++++++++-
+ 2 files changed, 49 insertions(+), 2 deletions(-)
 
 diff --git a/POS/src/index.css b/POS/src/index.css
 index 2491328..afa39ac 100644
@@ -59,6 +60,38 @@ index 2491328..afa39ac 100644
  }
  
  /* Ensure all text elements inherit the font stack with Saudi Riyal support */
+diff --git a/POS/tailwind.config.js b/POS/tailwind.config.js
+index 081f191..8119677 100644
+--- a/POS/tailwind.config.js
++++ b/POS/tailwind.config.js
+@@ -8,7 +8,26 @@ export default {
+ 		"./node_modules/frappe-ui/src/components/**/*.{vue,js,ts,jsx,tsx}",
+ 	],
+ 	theme: {
+-		extend: {},
++		extend: {
++			// BRAND-04/DEC-134: Diva Navy replaces frappe-ui's bright blue
++			// accent. Utilities compile to literal colours, so the palette
++			// itself is overridden here (index.css maps the CSS variables
++			// for frappe-ui's own component styles as well).
++			colors: {
++				blue: {
++					50: "#F2F5F9",
++					100: "#E3EAF2",
++					200: "#C4D2E2",
++					300: "#9FB3C8",
++					400: "#5B7A99",
++					500: "#35577F",
++					600: "#1F3A5F",
++					700: "#16293F",
++					800: "#102032",
++					900: "#0A1626",
++				},
++			},
++		},
+ 	},
+ 	plugins: [],
+ };
 -- 
 2.47.3
 

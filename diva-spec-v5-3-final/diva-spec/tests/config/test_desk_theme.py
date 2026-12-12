@@ -32,7 +32,7 @@ def test_theme_is_loaded_from_the_client_only_app() -> None:
 
 def test_theme_uses_the_bundled_cairo_font() -> None:
     css = _css()
-    assert '@font-face' in css and '"Diva Cairo"' in css
+    assert "@font-face" in css and '"Diva Cairo"' in css
     assert "/assets/custom_reports/fonts/cairo-arabic.woff2" in css
     assert "/assets/custom_reports/fonts/cairo-latin.woff2" in css
     assert "fonts.googleapis.com" not in css

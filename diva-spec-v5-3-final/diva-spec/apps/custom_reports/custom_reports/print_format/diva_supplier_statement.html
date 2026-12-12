@@ -604,7 +604,7 @@ rows.forEach(function (row) {
 		period_debit += invDebit;
 		period_credit += invCredit;
 		transactions.push({
-			date: row.posting_date,
+			date: row.posting_date, creation: row.creation || "",
 			description: row.type_label || (isCustomerSide ? "Sale" : "Invoice"),
 			voucher_type: isCustomerSide ? "Sales Invoice" : "Purchase Invoice",
 			voucher_no: row.document,
@@ -621,7 +621,7 @@ rows.forEach(function (row) {
 		period_debit += noteDebit;
 		period_credit += noteCredit;
 		transactions.push({
-			date: row.posting_date,
+			date: row.posting_date, creation: row.creation || "",
 			description: row.type_label || (isCustomerSide ? "Credit Note" : "Debit Note"),
 			voucher_type: isCustomerSide ? "Sales Invoice" : "Purchase Invoice",
 			voucher_no: row.document,
@@ -637,7 +637,7 @@ rows.forEach(function (row) {
 		if (isDebit) period_debit += amount;
 		else period_credit += amount;
 		transactions.push({
-			date: row.posting_date,
+			date: row.posting_date, creation: row.creation || "",
 			description: row.applied_to && row.applied_to !== "—" ? row.applied_to : row.type_label || "Payment Entry",
 			voucher_type: "Payment Entry",
 			voucher_no: row.document,
@@ -649,7 +649,10 @@ rows.forEach(function (row) {
 		if (row.document && !seen(payRefs, row.document)) payRefs.push(row.document);
 	}
 });
-transactions.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+transactions.sort(function (a, b) {
+	return a.date < b.date ? -1 : a.date > b.date ? 1
+		: a.creation < b.creation ? -1 : a.creation > b.creation ? 1 : 0;
+});
 var running = opening_net;
 transactions.forEach(function (t) {
 	running += flt(t.debit || 0) - flt(t.credit || 0);

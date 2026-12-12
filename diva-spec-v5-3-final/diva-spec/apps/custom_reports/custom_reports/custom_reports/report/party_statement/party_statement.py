@@ -277,6 +277,7 @@ def _invoice_rows(
         fields=[
             "name",
             "posting_date",
+            "creation",
             "due_date",
             "grand_total",
             "base_grand_total",
@@ -320,6 +321,7 @@ def _invoice_rows(
                 "type_label": _type_label(SECTION_NOTE if is_return else SECTION_INVOICE),
                 "document": invoice.name,
                 "posting_date": invoice.posting_date,
+                "creation": str(invoice.creation or ""),
                 "due_date": invoice.due_date,
                 "method": "",
                 "reference": "",
@@ -368,6 +370,7 @@ def _payment_rows(
         fields=[
             "name",
             "posting_date",
+            "creation",
             "mode_of_payment",
             "payment_type",
             "reference_no",
@@ -422,6 +425,7 @@ def _payment_rows(
 
         row = {
             "document": entry.name,
+            "creation": str(entry.creation or ""),
             "direction": direction,
             "direction_code": direction_code,
             "posting_date": entry.posting_date,
@@ -591,7 +595,13 @@ def _combined_rows(customer: dict, supplier: dict) -> list[dict]:
             elif section == SECTION_ADVANCE:
                 row["type_label"] = _("Advance")
             rows.append(row)
-    rows.sort(key=lambda row: (str(row.get("posting_date") or ""), str(row.get("document") or "")))
+    rows.sort(
+        key=lambda row: (
+            str(row.get("posting_date") or ""),
+            str(row.get("creation") or ""),
+            str(row.get("document") or ""),
+        )
+    )
     return rows
 
 

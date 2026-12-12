@@ -110,6 +110,28 @@ def test_combined_statement_carries_both_party_infos() -> None:
         assert "information--triple" in html, filename
 
 
+def test_statement_rows_sort_by_date_then_creation() -> None:
+    """DEC-91 (amended): prints follow the order of operations.
+
+    The report rows carry each document's creation timestamp, the combined
+    merge sorts by (posting_date, creation, document), and both Diva
+    templates sort their ledger by (date, creation) so same-day documents
+    print in the order they were actually created.
+    """
+    server = (
+        ROOT
+        / "apps/custom_reports/custom_reports/custom_reports/report/party_statement"
+        / "party_statement.py"
+    ).read_text(encoding="utf-8")
+    assert '"creation": str(invoice.creation or "")' in server
+    assert '"creation": str(entry.creation or "")' in server
+    assert 'str(row.get("creation") or "")' in server
+    for filename in TEMPLATES.values():
+        html = (FORMAT_DIR / filename).read_text(encoding="utf-8")
+        assert "creation: row.creation" in html, filename
+        assert "a.creation < b.creation" in html, filename
+
+
 def test_install_syncs_both_diva_statement_formats() -> None:
     source = INSTALL_PY.read_text(encoding="utf-8")
     for name, filename in TEMPLATES.items():

@@ -2407,6 +2407,134 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Due to the supplier" }
     set: { translated_text: "مستحق للمورد" }
+
+  # DEC-129: every Diva print format is RTL and Arabic-primary. These override
+  # the poor ERPNext core terms (for example "Payment Entry") and cover the
+  # statement/report chrome that has no core translation.
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchase Invoice" }
+    set: { translated_text: "فاتورة مشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Opening" }
+    set: { translated_text: "افتتاحي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Invoice" }
+    set: { translated_text: "فاتورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Credit/Debit Note" }
+    set: { translated_text: "إشعار دائن/مدين" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Advance" }
+    set: { translated_text: "دفعة مقدمة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Refund" }
+    set: { translated_text: "مرتجع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Document" }
+    set: { translated_text: "المستند" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Outstanding" }
+    set: { translated_text: "المتبقي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales" }
+    set: { translated_text: "المبيعات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchases" }
+    set: { translated_text: "المشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paid In" }
+    set: { translated_text: "المدفوع الوارد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paid Out" }
+    set: { translated_text: "المدفوع الصادر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Advance / Unallocated" }
+    set: { translated_text: "دفعة مقدمة / غير مخصصة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Allocated" }
+    set: { translated_text: "المخصص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unallocated" }
+    set: { translated_text: "غير المخصص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unallocated Amount" }
+    set: { translated_text: "المبلغ غير المخصص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Overdue" }
+    set: { translated_text: "متأخرة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unpaid" }
+    set: { translated_text: "غير مدفوعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Partly Paid" }
+    set: { translated_text: "مدفوعة جزئياً" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Credit Note Issued" }
+    set: { translated_text: "صدر إشعار دائن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Debit Note Issued" }
+    set: { translated_text: "صدر إشعار مدين" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reconciled" }
+    set: { translated_text: "تمت المطابقة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Account Statement" }
+    set: { translated_text: "كشف حساب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Credit Notes" }
+    set: { translated_text: "إشعارات دائنة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Debit Notes" }
+    set: { translated_text: "إشعارات مدينة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "of which paid at counter" }
+    set: { translated_text: "منها المدفوع في الكاشير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "of which unallocated" }
+    set: { translated_text: "منها غير المخصص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Printed" }
+    set: { translated_text: "طُبع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reviewed by" }
+    set: { translated_text: "راجعه" }
+  - doctype: Translation
+    match: { language: ar, source_text: "rows" }
+    set: { translated_text: "صفوف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No data for the selected filters." }
+    set: { translated_text: "لا توجد بيانات للفلاتر المحددة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Page {0}" }
+    set: { translated_text: "صفحة {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Page {0} of {1}" }
+    set: { translated_text: "صفحة {0} من {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Totals in {0}." }
+    set: { translated_text: "الإجماليات بعملة {0}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party Type must be Customer or Supplier" }
+    set: { translated_text: "يجب أن يكون نوع الطرف عميلاً أو مورداً" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Company, Party Type and Party are required" }
+    set: { translated_text: "الشركة ونوع الطرف والطرف مطلوبة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "From Date cannot be after To Date" }
+    set: { translated_text: "لا يمكن أن يكون تاريخ البداية بعد تاريخ النهاية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "You do not have permission to read {0}" }
+    set: { translated_text: "ليس لديك صلاحية قراءة {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No transactions found for this party in the selected period." }
+    set: { translated_text: "لا توجد حركات لهذا الطرف في الفترة المحددة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Some documents are in {0}. Row amounts use the document currency; totals and the GL comparison use {1}." }
+    set: { translated_text: "بعض المستندات بعملة {0}. مبالغ الصفوف بعملة المستند؛ الإجماليات ومقارنة دفتر الأستاذ بعملة {1}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "<div class='text-danger small'>Warning: the statement closing balance ({0}) differs from the GL balance ({1}) by {2}. Check journals, write-offs, tax entries or unallocated payments.</div>" }
+    set: { translated_text: "<div class='text-danger small'>تحذير: الرصيد الختامي للكشف ({0}) يختلف عن رصيد دفتر الأستاذ ({1}) بمقدار {2}. راجع القيود أو عمليات الشطب أو قيود الضريبة أو الدفعات غير المخصصة.</div>" }
+
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation
     match: { language: ar, source_text: "Share" }

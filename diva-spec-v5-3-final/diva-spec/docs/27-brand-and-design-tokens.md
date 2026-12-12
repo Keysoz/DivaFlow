@@ -105,6 +105,8 @@ Dark mode:
 
 **ERPNext Desk stays stock.** Only the logo and the app name are set, through Navbar and Website settings, via `infra/erpnext-config` — configuration data only, task **BRAND-05**. There is **no Desk theme app in production**: installing one would be a third exception to the no-custom-code rule in `AGENTS.md`, and the project allows only the two governed exceptions (POS Next and `diva_guard`). A Desk theme trial, if the owner wants one, is **dev-only, optional, and must not ship**.
 
+**Amended 2026-12-12 (DEC-131):** the owner approved the Diva Modern Desk theme shipped through the governed client-only `diva_desk` app (`app_include_css`, Frappe CSS-variable remapping + stable Desk classes only, Cairo bundled, RTL/LTR logical properties). Desk chrome follows the Navy and Gold tokens; semantic data colours keep the ERPNext scales. The stock-Desk paragraph above is superseded for that stylesheet only.
+
 ## 5. Rules
 
 - All colors come from tokens, **never hard-coded**.

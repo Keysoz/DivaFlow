@@ -2588,10 +2588,10 @@ records:
     set: { translated_text: "فواتير المشتريات" }
   - doctype: Translation
     match: { language: ar, source_text: "New Purchase Receipt" }
-    set: { translated_text: "إيصال استلام مشتريات جديد" }
+    set: { translated_text: "استلام جديد" }
   - doctype: Translation
     match: { language: ar, source_text: "Purchase Receipts" }
-    set: { translated_text: "إيصالات استلام المشتريات" }
+    set: { translated_text: "استلامات المشتريات" }
   - doctype: Translation
     match: { language: ar, source_text: "Suppliers" }
     set: { translated_text: "الموردون" }

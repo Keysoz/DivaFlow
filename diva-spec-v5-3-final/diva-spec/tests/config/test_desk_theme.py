@@ -100,8 +100,8 @@ def test_workspace_cards_hide_by_role() -> None:
     source = DESK_JS.read_text(encoding="utf-8")
     assert "function hide_workspace_cards_by_role()" in source
     assert 'this.getAttribute("card_name")' in source
-    for card in ("Sales", "Purchasing", "Store", "Guard", "Configuration"):
-        assert f"{card}:" in source, card
+    for card in ("Guard", "Configuration", "Financial Reports", "Stock Reports", "Setup", "System"):
+        assert f"{card}:" in source or f'"{card}":' in source, card
     for role in ("POSNext Cashier", "Sales User", "Purchase User", "Accounts User", "Stock User"):
         assert role in source, role
     # Manager-only escape hatch and fail-open default stay explicit.

@@ -143,6 +143,11 @@
 	color: var(--diva-primary);
 }
 
+/* DEC-132: workspace bands/cards hidden for the signed-in user's roles */
+.diva-role-hidden {
+	display: none !important;
+}
+
 /* Forms, lists, buttons, badges, dialogs */
 .btn {
 	border-radius: 0.5rem;

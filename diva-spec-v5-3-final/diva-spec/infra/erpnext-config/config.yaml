@@ -2614,6 +2614,29 @@ records:
     match: { language: ar, source_text: "New Payment Entry" }
     set: { translated_text: "سند دفع جديد" }
 
+  # DEC-133: Arabic for the Diva Store Inventory section.
+  - doctype: Translation
+    match: { language: ar, source_text: "Inventory" }
+    set: { translated_text: "المخزون والمخازن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Stock Entry" }
+    set: { translated_text: "حركة مخزون جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Entries" }
+    set: { translated_text: "حركات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Stock Reconciliation" }
+    set: { translated_text: "تسوية مخزون جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Reconciliations" }
+    set: { translated_text: "تسويات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Balance" }
+    set: { translated_text: "رصيد المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Batches" }
+    set: { translated_text: "الدفعات" }
+
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation
     match: { language: ar, source_text: "Share" }

@@ -1,0 +1,64 @@
+From b7ac3da2b5f312dab50e272282732195f836ba91 Mon Sep 17 00:00:00 2001
+From: Diva Patches <patches@diva.local>
+Date: Sat, 12 Dec 2026 13:55:50 +0000
+Subject: [PATCH] feat(theme): Diva navy + Cairo via CSS variables (BRAND-04,
+ DEC-134)
+
+---
+ POS/src/index.css | 30 +++++++++++++++++++++++++++++-
+ 1 file changed, 29 insertions(+), 1 deletion(-)
+
+diff --git a/POS/src/index.css b/POS/src/index.css
+index 2491328..afa39ac 100644
+--- a/POS/src/index.css
++++ b/POS/src/index.css
+@@ -1,9 +1,37 @@
+ @import "./assets/Inter/inter.css";
+ @import "frappe-ui/style.css";
+ @import "@abdulrysr/saudi-riyal-new-symbol-font/style.css";
++/* Diva theme (BRAND-04/DEC-134): bundled Cairo, no CDN. */
++@font-face {
++	font-family: "Diva Cairo";
++	font-style: normal;
++	font-weight: 400;
++	font-display: swap;
++	src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2");
++	unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF;
++}
++
++@font-face {
++	font-family: "Diva Cairo";
++	font-style: normal;
++	font-weight: 500 700;
++	font-display: swap;
++	src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2");
++	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC;
++}
++
+ 
+ /* CSS Custom Properties for consistent z-index layering */
+ :root {
++	/* Diva Navy and Gold tokens (DEC-92) mapped onto frappe-ui variables. */
++	--diva-primary: #1f3a5f;
++	--diva-primary-hover: #35577f;
++	--diva-primary-active: #16293f;
++	--blue-500: var(--diva-primary-hover);
++	--blue-600: var(--diva-primary);
++	--blue-700: var(--diva-primary-active);
++	--surface-blue-3: var(--diva-primary);
++	--ink-blue-3: var(--diva-primary);
+ 	--z-dialog-overlay: 400;
+ 	--z-dialog-content: 500;
+ 	--z-dropdown: 10000;
+@@ -11,7 +39,7 @@
+ 
+ /* Apply Saudi Riyal symbol font to body for currency support */
+ body {
+-	font-family: "SaudiRiyalSymbol", "Inter", sans-serif;
++	font-family: "SaudiRiyalSymbol", "Diva Cairo", "Inter", sans-serif;
+ }
+ 
+ /* Ensure all text elements inherit the font stack with Saudi Riyal support */
+-- 
+2.47.3
+

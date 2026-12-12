@@ -107,3 +107,22 @@ def test_workspace_cards_hide_by_role() -> None:
     # Manager-only escape hatch and fail-open default stay explicit.
     assert 'roles.includes("System Manager")' in source
     assert "if (!allowed) return;" in source
+
+
+def test_pos_next_theme_patch_is_tracked_and_small() -> None:
+    """BRAND-04/DEC-134: POS theming is one tracked CSS-variable patch."""
+    patch_dir = ROOT / "infra" / "posnext-patches" / "v2.0.0"
+    patches = sorted(patch_dir.glob("*.patch"))
+    assert patches[-1].name.startswith("0020-"), patches[-1].name
+    patch = patches[-1].read_text(encoding="utf-8")
+    # Exactly one source file, no vendored binaries or built assets.
+    assert patch.count("diff --git ") == 1
+    assert "a/POS/src/index.css" in patch
+    assert "/assets/custom_reports/fonts/cairo-arabic.woff2" in patch
+    assert "--blue-600: var(--diva-primary)" in patch
+    assert "--diva-primary: #1f3a5f" in patch
+    assert "SaudiRiyalSymbol" in patch and '"Diva Cairo"' in patch
+    assert "fonts.googleapis.com" not in patch
+    readme = (ROOT / "infra" / "posnext-patches" / "README.md").read_text(encoding="utf-8")
+    assert "BRAND-04" in readme and "0020" not in readme  # table row is keyed by subject
+    assert "feat(theme): Diva navy + Cairo via CSS variables" in readme

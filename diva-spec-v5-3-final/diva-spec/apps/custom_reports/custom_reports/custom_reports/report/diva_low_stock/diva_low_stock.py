@@ -15,7 +15,7 @@ from typing import Any
 import frappe
 from frappe import _
 
-from rules_engine.low_stock import StockRow, build_low_stock_report
+from rules_engine.low_stock import StockRow, build_low_stock_report, select_warehouses
 
 SELLABLE_PREFIXES = ("Main Inventory", "Shop")
 
@@ -57,9 +57,8 @@ def _columns() -> list[dict]:
 
 def execute(filters: Any = None) -> tuple[list[dict], list[dict]]:
     filters = frappe._dict(filters or {})
-    company = (
-        filters.get("company")
-        or frappe.db.get_single_value("Global Defaults", "default_company")
+    company = filters.get("company") or frappe.db.get_single_value(
+        "Global Defaults", "default_company"
     )
     threshold_dozen = int(filters.get("threshold_dozen") or 10)
 
@@ -72,10 +71,11 @@ def execute(filters: Any = None) -> tuple[list[dict], list[dict]]:
             limit_page_length=0,
         )
     ]
-    # Warehouse names carry the company abbr suffix ("Shop - DSC"); match
-    # on the base name, falling back to every leaf warehouse if the site
-    # uses different naming.
-    sellable = [w for w in warehouses if w.split(" - ")[0] in SELLABLE_PREFIXES] or warehouses
+    # Sellable = the configured store warehouses (DEC-49), matched with the
+    # same helper as the local-api gateway. No fallback to ERPNext's
+    # manufacturing-default warehouses: a missing name yields an empty
+    # report, never false "out" alerts for empty warehouses.
+    sellable, _missing = select_warehouses(warehouses, SELLABLE_PREFIXES)
     if not sellable:
         return _columns(), []
 

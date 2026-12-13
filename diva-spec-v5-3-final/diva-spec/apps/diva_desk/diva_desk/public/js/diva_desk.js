@@ -1538,7 +1538,14 @@
 					frappe.set_route(...items[0].route);
 				});
 			}
-			const firstBlock = document.querySelector(".ce-block");
+			// Reference position: below the KPI strip, above Quick Actions.
+			let anchor = null;
+			document.querySelectorAll(".ce-header").forEach((header) => {
+				if ((header.textContent || "").includes("Quick Actions")) {
+					anchor = header.closest(".ce-block");
+				}
+			});
+			const firstBlock = anchor || document.querySelector(".ce-block");
 			if (firstBlock) firstBlock.before(banner);
 		} finally {
 			alerts_loading = false;

@@ -186,8 +186,10 @@ def test_diva_store_shortcuts_start_the_page_and_show_icons() -> None:
     config = yaml.safe_load(desk)
     store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
     blocks = store["content"]
-    assert blocks[0]["type"] == "header" and "· Sales" in blocks[0]["text"]
-    assert blocks[1]["type"] == "shortcut"
+    # DEC-138: the page opens with the greeting header, then KPIs.
+    assert blocks[0]["type"] == "header" and "Welcome back" in blocks[0]["text"]
+    first_shortcut = next(b for b in blocks if b["type"] == "shortcut")
+    assert first_shortcut["shortcut_name"] == "Open POS"
     # The two Sales Invoice shortcuts are present with icons.
     labels = {row["label"]: row for row in store["shortcuts"]}
     assert labels["New Sales Invoice"]["doc_view"] == "New"
@@ -209,13 +211,21 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
     )
     expected_cards = {
-        # DEC-132: Sales/Purchase/Items/MISC are shortcut bands on Diva
-        # Store; only Guard + Configuration remain link cards there.
-        "Diva Store": ["Guard", "Configuration"],
+        # DEC-132: Sales/Purchase/Inventory/Accounts are shortcut bands on
+        # Diva Store; the section cards below mirror them (DEC-138).
+        "Diva Store": [
+            "Sales",
+            "Purchasing",
+            "Inventory",
+            "Accounts",
+            "Reports",
+            "Guard",
+            "Configuration",
+        ],
         "Diva Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
         "Diva Guard": ["Rules", "Approvals", "Operations", "System"],
     }
-    expected_shortcuts = {"Diva Store": 26, "Diva Reports": 8, "Diva Guard": 8}
+    expected_shortcuts = {"Diva Store": 27, "Diva Reports": 8, "Diva Guard": 8}
     for workspace in config["workspaces"]:
         name = workspace["name"]
         if name not in expected_cards:
@@ -225,22 +235,30 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         chart_labels = [row["label"] for row in workspace["charts"]]
         card_labels = [row["label"] for row in workspace["number_cards"]]
         # Band 1: Arabic-primary shortcut band(s) open the workspace.
-        # Diva Store opens with its Sales action band (DEC-132); the other
-        # workspaces keep the DEC-130 daily-shortcuts band.
-        assert _has_arabic(blocks[0]["text"]), name
-        if name != "Diva Store":
+        # Diva Store opens with its greeting header, then KPIs and the
+        # Quick Actions band (DEC-138); the other workspaces keep the
+        # DEC-130 daily-shortcuts band.
+        if name == "Diva Store":
+            assert "Welcome back" in blocks[0]["text"], name
+        else:
+            assert _has_arabic(blocks[0]["text"]), name
             assert "Daily shortcuts" in blocks[0]["text"], name
-        assert blocks[1]["type"] == "shortcut", name
+        assert any(b["type"] == "shortcut" for b in blocks[:14]), name
         assert len(workspace["shortcuts"]) == expected_shortcuts[name], name
         assert len(set(shortcut_labels)) == len(shortcut_labels), name
-        # Band 2: exactly one KPI strip of four cards.
+        # Band 2: exactly one KPI strip. Diva Store carries six cards
+        # (DEC-138 Overview); the others keep four.
         kpis = [b for b in blocks if b["type"] == "number_card"]
-        assert len(kpis) == 4, name
+        assert len(kpis) == (6 if name == "Diva Store" else 4), name
         # Band 3: charts under Arabic-primary section headers.
         chart_blocks = [b for b in blocks if b["type"] == "chart"]
         assert len(chart_blocks) >= 2, name
         for block in blocks:
             if block["type"] == "header":
+                # The greeting header is personalised by JS at runtime
+                # (DEC-138); every other header is bilingual-static.
+                if "Welcome back" in block["text"]:
+                    continue
                 assert _has_arabic(block["text"]), (name, block["text"])
         # Band 5 last: cards trail the content and mirror the Card Breaks.
         cards = [b["card_name"] for b in blocks if b["type"] == "card"]
@@ -284,7 +302,8 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
 
 
 def test_diva_store_action_sections() -> None:
-    """DEC-132: Diva Store opens with Sales / Purchase / Items / MISC bands.
+    """DEC-132/138: Diva Store bands are Sales / Purchase / Inventory /
+    Accounts under a Quick Actions row.
 
     "New ..." actions are shortcuts because only Workspace Shortcut rows
     carry `doc_view` (card links cannot open a New document).
@@ -304,9 +323,17 @@ def test_diva_store_action_sections() -> None:
             current = ""
     by_suffix = {}
     for header, names in bands.items():
-        for suffix in ("Sales", "Purchase", "Items", "Inventory", "MISC"):
+        for suffix in ("Sales", "Purchase", "Inventory", "Accounts", "Quick Actions"):
             if f"· {suffix}" in header:
                 by_suffix[suffix] = names
+    assert by_suffix["Quick Actions"] == [
+        "Open POS",
+        "New Sales Invoice",
+        "Purchase with Invoice",
+        "Receive Goods Only",
+        "New Customer",
+        "New Supplier",
+    ]
     assert by_suffix["Sales"] == [
         "Open POS",
         "New Sales Invoice",
@@ -315,15 +342,17 @@ def test_diva_store_action_sections() -> None:
         "New Customer",
     ]
     assert by_suffix["Purchase"] == [
-        "New Purchase Invoice",
+        "Purchase with Invoice",
+        "Receive Goods Only",
         "Purchase Invoices",
-        "New Purchase Receipt",
         "Purchase Receipts",
         "Suppliers",
         "New Supplier",
     ]
-    assert by_suffix["Items"] == ["New Item", "Items", "Product Info"]
     assert by_suffix["Inventory"] == [
+        "New Item",
+        "Items",
+        "Product Info",
         "New Stock Entry",
         "Stock Entries",
         "New Stock Reconciliation",
@@ -333,18 +362,20 @@ def test_diva_store_action_sections() -> None:
         "Warehouses",
         "Batches",
     ]
-    assert by_suffix["MISC"] == [
+    assert by_suffix["Accounts"] == [
         "Payment Entries",
         "New Payment Entry",
         "Party Statement",
-        "Diva Guard",
+        "Accounts Receivable",
+        "Accounts Payable",
     ]
+    assert "MISC" not in by_suffix
     shortcuts = {row["label"]: row for row in store["shortcuts"]}
     for label, doctype in (
         ("New Sales Invoice", "Sales Invoice"),
         ("New Customer", "Customer"),
-        ("New Purchase Invoice", "Purchase Invoice"),
-        ("New Purchase Receipt", "Purchase Receipt"),
+        ("Purchase with Invoice", "Purchase Invoice"),
+        ("Receive Goods Only", "Purchase Receipt"),
         ("New Supplier", "Supplier"),
         ("New Item", "Item"),
         ("New Payment Entry", "Payment Entry"),
@@ -362,7 +393,7 @@ def test_diva_store_action_sections() -> None:
     source = desk_js()
     assert "function hide_workspace_sections_by_role()" in source
     assert '.closest(".ce-block")' in source
-    for section in ("Sales", "Purchase", "Items", "Inventory", "MISC"):
+    for section in ("Sales", "Purchase", "Inventory", "Accounts"):
         assert f"{section}:" in source, section
     # New labels have Arabic translations (DEC-132).
     app_config = yaml.safe_load(
@@ -376,13 +407,14 @@ def test_diva_store_action_sections() -> None:
     for source_text in (
         "New Sales Invoice",
         "New Customer",
-        "New Purchase Receipt",
+        "Purchase with Invoice",
+        "Receive Goods Only",
         "New Supplier",
         "New Item",
-        "MISC",
         "Inventory",
         "New Stock Entry",
         "Batches",
+        "Quick Actions",
     ):
         assert source_text in translated and _has_arabic(translated[source_text]), source_text
 

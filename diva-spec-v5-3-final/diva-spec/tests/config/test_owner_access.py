@@ -76,7 +76,10 @@ def test_diva_store_has_the_two_entry_points() -> None:
     store = workspaces["Diva Store"]
     labels = {shortcut["label"]: shortcut for shortcut in store["shortcuts"]}
     assert labels["Open POS"]["url"] == "/pos/"
-    assert labels["Diva Guard"]["url"] == "/desk/diva-guard"
+    # DEC-138: the Diva Guard entry point is the Guard sidebar section
+    # (Card Break) on the main workspace, as in the reference sidebar.
+    breaks = [row["label"] for row in store["links"] if row["type"] == "Card Break"]
+    assert "Guard" in breaks
 
 
 def test_non_admin_staff_land_on_diva_store_after_login() -> None:

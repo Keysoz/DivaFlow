@@ -208,6 +208,7 @@ PRINT_FORMAT_FIELDS = (
     "custom_format",
     "default_print_language",
     "disabled",
+    "pdf_generator",
 )
 
 
@@ -227,6 +228,10 @@ def plan_print_formats(
             "standard": "No",
             "custom_format": 1,
             "default_print_language": "ar",
+            # DEC-135: Diva formats render server-side PDFs with Chromium
+            # (wkhtmltopdf's old Qt WebKit breaks the flex layouts and
+            # ignores the bundled woff2 Cairo fonts).
+            "pdf_generator": entry.get("pdf_generator", "chrome"),
             "disabled": 0,
             "html": entry["html"],
             "_html_sha": _html_digest(entry["html"]),

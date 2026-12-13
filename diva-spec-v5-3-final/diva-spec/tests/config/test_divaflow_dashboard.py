@@ -1,0 +1,240 @@
+"""DivaFlow Overview contracts (DEC-139).
+
+The dashboard is one Custom Block fed by two read-only endpoints. These tests
+pin the rules that matter and that a text review can check without a bench:
+the server owns dates, permissions and money; the browser only formats Decimal
+strings; the alert banner counts categories; analytics stays below actions.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+ANALYTICS = ROOT / "apps/custom_reports/custom_reports/analytics.py"
+LOW_STOCK_DATA = ROOT / "apps/custom_reports/custom_reports/low_stock_data.py"
+FLOW_JS = ROOT / "apps/diva_desk/diva_desk/public/js/diva_flow.js"
+FLOW_CSS = ROOT / "apps/diva_desk/diva_desk/public/css/diva_flow.css"
+DESK_YAML = ROOT / "infra/erpnext-config/desk.yaml"
+
+
+def _analytics() -> str:
+    return ANALYTICS.read_text(encoding="utf-8")
+
+
+def _flow() -> str:
+    return FLOW_JS.read_text(encoding="utf-8")
+
+
+def _desk() -> dict[str, Any]:
+    return yaml.safe_load(DESK_YAML.read_text(encoding="utf-8"))
+
+
+def test_overview_resolves_the_preset_on_the_server() -> None:
+    source = _analytics()
+    assert "def get_overview(" in source
+    start = source.index("def get_overview(")
+    signature = source[start : source.index(") -> dict", start)]
+    for argument in ("preset: str", "start: str | None", "end: str | None", "company: str | None"):
+        assert argument in signature, argument
+    # The browser sends a preset or two dates; the rule resolves them.
+    assert "resolve_range(" in source
+    assert "business_date(" in source
+    # A custom range keeps the rules-engine one-year limit.
+    assert "frappe.throw(str(error), frappe.ValidationError)" in source
+
+
+def test_every_metric_is_permission_gated() -> None:
+    source = _analytics()
+    for doctype in ("Sales Invoice", "Purchase Invoice", "Bin", "Item", "Payment Entry"):
+        assert f'frappe.has_permission("{doctype}", "read")' in source, doctype
+    # A missing permission yields None (hidden), never a zero that looks real.
+    assert 'if can["sales"]' in source
+    assert 'if can["inventory"]' in source
+    for kpi in ("sales_today", "sales_range", "stock_value", "active_customers", "receivables"):
+        assert f'"{kpi}"' in source, kpi
+    for alert in ("unbilled_receipts", "low_stock", "overdue_invoices", "pending_approvals"):
+        assert f'"{alert}"' in source, alert
+
+
+def test_money_leaves_the_server_as_decimal_strings() -> None:
+    source = _analytics()
+    # No float() anywhere in the money path; every serialised amount is 2dp.
+    assert "float(" not in source
+    assert "Decimal(str(value if value is not None else 0))" in source
+    assert 'f"{_decimal(value).quantize(MONEY, rounding=ROUND_HALF_UP):.2f}"' in source
+    assert 'f"{value:.2f}"' in source
+    # The five KPIs use the one helper, so a card cannot invent a format.
+    assert "def _kpi(" in source
+    assert 'kind == "money"' in source
+
+
+def test_low_stock_is_scoped_by_warehouse_for_both_surfaces() -> None:
+    loader = LOW_STOCK_DATA.read_text(encoding="utf-8")
+    assert "select_warehouses(" in loader
+    assert "SELLABLE_PREFIXES" in loader
+    # The banner count uses the same loader as the report.
+    source = _analytics()
+    assert "from custom_reports.low_stock_data import" in source
+    assert "SELLABLE_PREFIXES" in source
+    assert "def _low_stock()" in source
+    assert "load_rows(warehouses)" in source
+    # An empty prefix match is a visible configuration warning, not a zero:
+    # the site cannot answer "is stock low?" without a store warehouse.
+    assert "low-stock alerts cannot run" in source
+    assert '"warnings": warnings' in source
+    # No company filter in the loader: stock is a warehouse fact.
+    assert '"company"' not in loader
+    assert 'filters={"warehouse": ["in", selected]}' in loader
+    report = (
+        ROOT
+        / "apps/custom_reports/custom_reports/custom_reports"
+        / "report/diva_low_stock/diva_low_stock.py"
+    ).read_text(encoding="utf-8")
+    assert "pick a warehouse or configure the store warehouses" in report
+    assert "SELLABLE_PREFIXES" in report
+
+
+def test_chart_filters_are_merged_with_the_chart_definition() -> None:
+    """DEC-139: `dashboard_chart.get` replaces `filters_json` when filters are
+    passed, so the endpoint must send the stored conditions back with the
+    date range. Replacing them pulled supplier payments into Payment Modes."""
+    source = _analytics()
+    assert 'chart_doc = frappe.get_doc("Dashboard Chart", chart_name)' in source
+    assert "stored = frappe.parse_json(chart_doc.filters_json) or []" in source
+    assert "filters.extend(" in source
+    # The stored filters are copied, not mutated in place.
+    assert "filters = [list(row) for row in stored" in source
+
+
+def test_chart_endpoint_is_a_whitelist() -> None:
+    source = _analytics()
+    assert "CHART_KEYS" in source
+    assert "if key not in CHART_KEYS:" in source
+    assert 'frappe.throw(_("Unknown chart {0}.")' in source
+    # Each panel is gated on its own document type.
+    assert '("Diva Sales Trend", "Sales Invoice", "bar")' in source
+    assert '("Diva Payments by Mode", "Payment Entry", "donut")' in source
+    assert '("Diva Top Suppliers", "Purchase Invoice", "list")' in source
+    # The ageing panel reuses the Accounts Receivable report, the canonical
+    # GL source, and degrades to an empty panel without permission.
+    assert '"Accounts Receivable"' in source
+    assert '"permitted": False' in source
+    assert '"credits": "0.00"' in source
+
+
+def test_ageing_uses_the_reports_own_columns_not_translated_labels() -> None:
+    source = _analytics()
+    # Buckets are summed by position (`range0` … `range5`), so an Arabic
+    # "121-فوق" label can never drop the last bucket.
+    assert 'field = f"range{index}"' in source
+    assert "for index in range(len(labels))" in source
+    # Credits (unallocated advances) are not receivables: they are reported
+    # separately so the panel total matches the Receivables KPI.
+    assert "credits += -value" in source
+    assert '"credits": f"{credits:.2f}"' in source
+    # The translated labels are display-only.
+    assert "AGEING_LABELS" not in source
+    assert "Customer credits not included" in _flow()
+
+
+def test_the_browser_only_formats_money() -> None:
+    source = _flow()
+    # Decimal strings are grouped character by character, never parsed.
+    assert "function money(value)" in source
+    assert "parseFloat" not in source
+    assert "Number(value)" not in source.split("function share(")[0]
+    # Number() appears only for geometry ratios, after the money formatter.
+    geometry = source[source.index("function share(") :]
+    assert "Number(" in geometry
+    # No client-side money totals: the server sends `total` per panel.
+    assert "reduce((total" not in source
+    assert "data.total" in source or "parts.total" in source
+    # No client-side database access at all.
+    assert "frappe.client.get_list" not in source
+    assert "frappe.db." not in source
+    assert "frappe.desk.query_report.run" not in source
+
+
+def test_alerts_count_categories_not_records() -> None:
+    source = _flow()
+    # Heading is the number of categories with an issue, matching the
+    # reference ("2 items require attention" for receipts + low stock).
+    heading = (
+        'items.length === 1 ? t("1 item requires attention:") '
+        ': t("{0} items require attention:", [items.length])'
+    )
+    assert heading in source
+    # Each category is a chip with its own count and a real destination.
+    assert 'class="df-alert-chip"' in source
+    assert "/desk/purchase-receipt?status=" in source
+    assert "/desk/query-report/Diva%20Low%20Stock" in source
+    assert "/desk/sales-invoice?status=Overdue" in source
+    assert "/desk/diva-override-approval?status=Pending" in source
+    # Categories the caller cannot see are None and never rendered.
+    assert "if (alerts.unbilled_receipts)" in source
+    assert "if (alerts.low_stock)" in source
+
+
+def test_layout_order_is_structural() -> None:
+    source = _flow()
+    # Band order: header, nav, KPIs, alerts, actions, analytics. The shell is
+    # a list, so index order is the rendered order at every breakpoint.
+    order = ["df-head", "df-nav", "df-kpis", "df-alerts", "df-actions", "df-analytics"]
+    positions = [source.index(marker) for marker in order]
+    assert positions == sorted(positions), positions
+    # The reference's four Quick Actions and six panels.
+    for action in ("New Purchase", "Receive Goods", "New Sales Invoice", "Open POS"):
+        assert action in source, action
+    for panel in (
+        "Sales Trend",
+        "Sales by Item Group",
+        "Payment Modes",
+        "Top Customers",
+        "Top Suppliers",
+        "Receivables Ageing",
+    ):
+        assert panel in source, panel
+
+
+def test_css_uses_espresso_tokens_and_logical_properties() -> None:
+    css = FLOW_CSS.read_text(encoding="utf-8")
+    # Espresso tokens only: no second palette, no gold/navy literals.
+    assert "--surface-base" in css
+    assert "--ink-gray-9" in css
+    assert "--outline-gray-1" in css
+    assert "--elevation-sm" in css
+    assert "--diva-" not in css
+    # Charts do not mirror with the interface.
+    assert 'dir="ltr"' in _flow()
+    # Physical left/right properties would mirror wrongly in Arabic.
+    for prop in ("margin-left", "margin-right", "padding-left", "padding-right"):
+        assert prop not in css, prop
+    assert "text-align: left" not in css
+    assert "text-align: right" not in css
+    # Responsive breakpoints keep actions before analytics and one column on
+    # phones; dark mode comes free from the tokens.
+    for width in ("1280px", "1100px", "860px", "720px", "520px"):
+        assert f"max-width: {width}" in css, width
+    assert "prefers-reduced-motion" in css
+
+
+def test_the_block_is_declared_once_and_applied_as_data() -> None:
+    config = _desk()
+    blocks = config["custom_html_blocks"]
+    assert [row["name"] for row in blocks] == ["DivaFlow Dashboard"]
+    entry = blocks[0]
+    assert entry["private"] == 0
+    assert entry["roles"] == []
+    store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
+    block = next(b for b in store["content"] if b["type"] == "custom_block")
+    child = next(row for row in store["custom_blocks"] if row["custom_block_name"] == entry["name"])
+    # The widget matches the child row by label and the content by name.
+    assert child["label"] == entry["name"]
+    assert block["custom_block_name"] == entry["name"]
+    # Legacy bands are cleared so a re-apply deletes the stored rows.
+    for field in ("shortcuts", "charts", "number_cards", "links"):
+        assert store[field] == [], field

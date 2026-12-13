@@ -1,15 +1,18 @@
-// Diva Low Stock — filters (DEC-138). The threshold logic lives server-side
-// in rules_engine.low_stock; this file only declares the public inputs.
+// Diva Low Stock — filters (DEC-138, DEC-139). The threshold logic lives
+// server-side in rules_engine.low_stock; this file only declares the public
+// inputs. Stock is scoped by warehouse: leave the warehouse empty to see every
+// sellable store warehouse, or pick one shelf.
 
 frappe.query_reports["Diva Low Stock"] = {
 	filters: [
 		{
-			fieldname: "company",
-			label: __("Company"),
+			fieldname: "warehouse",
+			label: __("Warehouse"),
 			fieldtype: "Link",
-			options: "Company",
-			reqd: 1,
-			default: frappe.defaults.get_default("company"),
+			options: "Warehouse",
+			get_query: () => ({
+				filters: { is_group: 0, disabled: 0 },
+			}),
 		},
 		{
 			fieldname: "threshold_dozen",

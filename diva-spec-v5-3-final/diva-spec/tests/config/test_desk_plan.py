@@ -1,9 +1,17 @@
 """Unit tests for the Desk layout planner (ENH-E-02)."""
 
+from pathlib import Path
 from typing import Any, cast
 
 from apply import Action
-from apply_desk import _desired, _same, _workspace_content, apply_entries, plan_entries
+from apply_desk import (
+    _desired,
+    _same,
+    _workspace_content,
+    apply_entries,
+    load_block_files,
+    plan_entries,
+)
 
 
 def _chart(**overrides: Any) -> dict[str, Any]:
@@ -126,3 +134,42 @@ class _FakeClient:
     def put(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         self.calls.append(("PUT", path, payload))
         return {}
+
+
+def test_custom_block_content_id_uses_the_block_name() -> None:
+    blocks = [{"type": "custom_block", "custom_block_name": "DivaFlow Dashboard", "col": 12}]
+    content = _workspace_content("Diva Store", blocks)
+    assert '"custom_block_name":"DivaFlow Dashboard"' in content
+    assert '"col":12' in content
+    other = _workspace_content(
+        "Diva Store", [{"type": "custom_block", "custom_block_name": "Another", "col": 12}]
+    )
+    assert other != content
+
+
+def test_block_files_are_loaded_into_reviewable_fields(tmp_path: Path) -> None:
+    """DEC-139: long block bodies live in files, the document stores plain data."""
+    (tmp_path / "blocks").mkdir()
+    (tmp_path / "blocks" / "block.html").write_text("<div></div>", encoding="utf-8")
+    (tmp_path / "blocks" / "block.js").write_text("void 0;", encoding="utf-8")
+    (tmp_path / "blocks" / "block.css").write_text(".a{}", encoding="utf-8")
+    entries = [
+        {
+            "doctype": "Custom HTML Block",
+            "name": "DivaFlow Dashboard",
+            "html_file": "blocks/block.html",
+            "script_file": "blocks/block.js",
+            "style_file": "blocks/block.css",
+        }
+    ]
+    load_block_files(tmp_path, entries)
+    assert entries[0]["html"] == "<div></div>"
+    assert entries[0]["script"] == "void 0;"
+    assert entries[0]["style"] == ".a{}"
+    for key in ("html_file", "script_file", "style_file"):
+        assert key not in entries[0]
+    assert _desired(entries[0]) == {
+        "html": "<div></div>",
+        "script": "void 0;",
+        "style": ".a{}",
+    }

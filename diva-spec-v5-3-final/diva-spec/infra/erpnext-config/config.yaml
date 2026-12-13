@@ -2683,6 +2683,156 @@ records:
     match: { language: ar, source_text: "View Details" }
     set: { translated_text: "عرض التفاصيل" }
 
+  # DEC-139: DivaFlow Overview strings (nav strip, KPI strip, alerts,
+  # Quick Actions, analytics panels and their empty/error states).
+  - doctype: Translation
+    match: { language: ar, source_text: "No store warehouse matches {0}; low-stock alerts cannot run." }
+    set: { translated_text: "لا يوجد مخزن للمتجر مطابق لـ {0}؛ تعذّر تشغيل تنبيهات المخزون المنخفض." }
+  - doctype: Translation
+    match: { language: ar, source_text: "No store warehouse matches {0}; pick a warehouse or configure the store warehouses." }
+    set: { translated_text: "لا يوجد مخزن للمتجر مطابق لـ {0}؛ اختر مخزناً أو اضبط مخازن المتجر." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Customer credits not included" }
+    set: { translated_text: "أرصدة دائنة للعملاء غير محتسبة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Dashboard" }
+    set: { translated_text: "لوحة التحكم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchasing" }
+    set: { translated_text: "المشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Accounts" }
+    set: { translated_text: "الحسابات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reports" }
+    set: { translated_text: "التقارير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva Guard" }
+    set: { translated_text: "حماية ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Diva Store" }
+    set: { translated_text: "متجر ديفا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "DivaFlow navigation" }
+    set: { translated_text: "تنقل ديفا فلو" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Key figures" }
+    set: { translated_text: "المؤشرات الرئيسية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Today" }
+    set: { translated_text: "اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Yesterday" }
+    set: { translated_text: "أمس" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Last 7 Days" }
+    set: { translated_text: "آخر ٧ أيام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "This Month" }
+    set: { translated_text: "هذا الشهر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Last Month" }
+    set: { translated_text: "الشهر الماضي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "This Quarter" }
+    set: { translated_text: "هذا الربع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Custom" }
+    set: { translated_text: "مخصص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Apply" }
+    set: { translated_text: "تطبيق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Retry" }
+    set: { translated_text: "إعادة المحاولة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Welcome back!" }
+    set: { translated_text: "مرحباً بعودتك!" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Welcome back, {0}!" }
+    set: { translated_text: "مرحباً بعودتك، {0}!" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Here's what's happening at {0} today" }
+    set: { translated_text: "إليك ما يحدث في {0} اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "1 item requires attention:" }
+    set: { translated_text: "عنصر واحد يحتاج إلى انتباه:" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Items requiring attention" }
+    set: { translated_text: "عناصر تحتاج إلى انتباه" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Purchase" }
+    set: { translated_text: "طلب شراء جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive Goods" }
+    set: { translated_text: "استلام بضائع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Analytics & Insights" }
+    set: { translated_text: "التحليلات والرؤى" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales Trend" }
+    set: { translated_text: "اتجاه المبيعات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales by Item Group" }
+    set: { translated_text: "المبيعات حسب مجموعة الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Modes" }
+    set: { translated_text: "طرق الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Top Customers" }
+    set: { translated_text: "أفضل العملاء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Top Suppliers" }
+    set: { translated_text: "أفضل الموردين" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receivables Ageing" }
+    set: { translated_text: "أعمار المستحقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Value" }
+    set: { translated_text: "قيمة المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Active Customers" }
+    set: { translated_text: "العملاء النشطون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receivables" }
+    set: { translated_text: "المستحقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Today's Sales" }
+    set: { translated_text: "مبيعات اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "vs yesterday" }
+    set: { translated_text: "مقارنة بالأمس" }
+  - doctype: Translation
+    match: { language: ar, source_text: "vs last month" }
+    set: { translated_text: "مقارنة بالشهر الماضي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "vs previous period" }
+    set: { translated_text: "مقارنة بالفترة السابقة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No data for this period" }
+    set: { translated_text: "لا توجد بيانات لهذه الفترة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load this panel" }
+    set: { translated_text: "تعذّر تحميل هذا القسم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No key figures are available for your role." }
+    set: { translated_text: "لا توجد مؤشرات متاحة لدورك." }
+  - doctype: Translation
+    match: { language: ar, source_text: "You cannot see this report." }
+    set: { translated_text: "لا تملك صلاحية عرض هذا التقرير." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Something went wrong." }
+    set: { translated_text: "حدث خطأ ما." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Pick a valid date range." }
+    set: { translated_text: "اختر فترة زمنية صحيحة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Share of the total" }
+    set: { translated_text: "النسبة من الإجمالي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Other" }
+    set: { translated_text: "أخرى" }
+
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation
     match: { language: ar, source_text: "Share" }

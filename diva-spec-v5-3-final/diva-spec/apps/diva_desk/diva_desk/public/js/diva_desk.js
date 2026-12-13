@@ -1348,7 +1348,9 @@
 			});
 	}
 
-	// DEC-131: one combined main workspace, role-appropriate sections.
+	// DEC-132: the Diva Store action bands were removed by DEC-139 (the whole
+	// Overview is one Custom Block now), so only the workspace link cards the
+	// user's roles do not cover stay hidden. Permissions stay server-side.
 	// Frappe gates whole workspaces by role, so card sections are shown or
 	// hidden cosmetically by the roles the signed-in user already holds;
 	// server permissions on the linked documents remain the real boundary
@@ -1369,38 +1371,6 @@
 		System: [],
 	};
 
-	// DEC-132/DEC-138: the Diva Store action bands (Sales / Purchase /
-	// Inventory / Accounts) hide as a whole when the user holds none of
-	// the band's roles. Band headers are bilingual ("المبيعات · Sales"),
-	// so the English suffix is a language-independent anchor. Fail open
-	// when nothing matches.
-	const SECTION_ROLES = {
-		Sales: ["Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager", "Accounts User"],
-		Purchase: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User", "Accounts Manager", "Accounts User"],
-		Inventory: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager"],
-		Accounts: ["Accounts Manager", "Accounts User", "Sales Manager", "Purchase Manager"],
-	};
-
-	function hide_workspace_sections_by_role() {
-		const route = (frappe.get_route && frappe.get_route()) || [];
-		if (route[0] !== "Workspaces" || route[1] !== "Diva Store") return;
-		const roles = (frappe.boot && frappe.boot.user && frappe.boot.user.roles) || [];
-		if (roles.includes("System Manager")) return;
-		$(".ce-header").each(function () {
-			const text = this.textContent || "";
-			const section = Object.keys(SECTION_ROLES).find((name) => text.includes(`· ${name}`));
-			if (!section) return;
-			if (SECTION_ROLES[section].some((role) => roles.includes(role))) return;
-			// EditorJS wraps every block in .ce-block (see Frappe's shortcut
-			// block); hide this header's block and the blocks after it up
-			// to the next section header.
-			const $block = $(this).closest(".ce-block");
-			if (!$block.length) return;
-			$block.addClass("diva-role-hidden");
-			$block.nextUntil(".ce-block:has(.ce-header)").addClass("diva-role-hidden");
-		});
-	}
-
 	function hide_workspace_cards_by_role() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
 		if (route[0] !== "Workspaces" || !DIVA_CARD_WORKSPACES.has(route[1])) return;
@@ -1415,142 +1385,14 @@
 		});
 	}
 
-	// DEC-138: personalised greeting on the DivaFlow (Diva Store) home.
-	function decorate_workspace_greeting() {
+	// DEC-139: the DivaFlow Overview is a Custom Block rendered inside the
+	// workspace, so it needs the page to use the full width and the block to
+	// sit edge to edge. The route class is the only scope for those two CSS
+	// resets; every other Desk route keeps the stock layout.
+	function sync_divaflow_route() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
-		if (route[0] !== "Workspaces" || route[1] !== "Diva Store") return;
-		const header = document.querySelector(".ce-header");
-		if (!header || header.dataset.divaGreeting) return;
-		header.dataset.divaGreeting = "1";
-		const name =
-			(frappe.session && frappe.session.user_fullname) ||
-			(frappe.boot && frappe.boot.user && frappe.boot.user.full_name) ||
-			"";
-		const arabic = !frappe.boot || frappe.boot.lang !== "en";
-		const title = header.querySelector("b");
-		if (title) {
-			title.textContent = arabic
-				? `مرحباً بعودتك${name ? `، ${name}` : ""}!`
-				: `Welcome back${name ? `, ${name}` : ""}!`;
-		}
-		const subtitle = header.querySelector(".text-muted");
-		if (subtitle) {
-			subtitle.textContent = arabic
-				? "إليك ما يحدث في متجر ديفا اليوم"
-				: "Here's what's happening at Diva Store today";
-		}
-	}
-
-	// DEC-138: mark the Quick Actions band so CSS can render big tiles.
-	function mark_quick_action_band() {
-		document.querySelectorAll(".ce-header").forEach((header) => {
-			if (!(header.textContent || "").includes("Quick Actions")) return;
-			const $block = $(header).closest(".ce-block");
-			if ($block.length) {
-				$block.nextUntil(".ce-block:has(.ce-header)").addClass("diva-quick-band");
-			}
-		});
-	}
-
-	// DEC-138: operational alerts banner from real records only. Counts
-	// come from the same documents the tiles link to; zero-count items
-	// are omitted and an all-clear renders nothing.
-	let alerts_loading = false;
-	async function load_workspace_alerts() {
-		const route = (frappe.get_route && frappe.get_route()) || [];
-		if (route[0] !== "Workspaces" || route[1] !== "Diva Store") return;
-		if (document.querySelector(".diva-alerts-banner") || alerts_loading) return;
-		alerts_loading = true;
-		try {
-			const list = (doctype, filters) =>
-				frappe.xcall("frappe.client.get_list", {
-					doctype,
-					filters,
-					fields: ["name"],
-					limit_page_length: 0,
-				});
-			const company = frappe.defaults.get_default("company");
-			const [receipts, overdue, approvals, lowStock] = await Promise.all([
-				list("Purchase Receipt", { docstatus: 1, per_billed: ["<", 100], is_return: 0 }).catch(() => null),
-				list("Sales Invoice", {
-					docstatus: 1,
-					outstanding_amount: [">", 0],
-					due_date: ["<", frappe.datetime.now_date()],
-				}).catch(() => null),
-				list("Diva Override Approval", { status: "Pending" }).catch(() => null),
-				// frappe.call with a custom error handler: a missing/failing
-				// report must not pop Frappe's server-error dialog (§DEC-138).
-				new Promise((resolve) =>
-					frappe.call({
-						method: "frappe.desk.query_report.run",
-						args: {
-							report_name: "Diva Low Stock",
-							filters: JSON.stringify({ company, threshold_dozen: 10 }),
-						},
-						callback: (r) => resolve(r && r.message),
-						error: () => resolve(null),
-					})
-				),
-			]);
-			const items = [];
-			if (receipts && receipts.length) {
-				items.push({
-					count: receipts.length,
-					label: __("purchase receipts awaiting supplier invoices"),
-					route: ["List", "Purchase Receipt", { docstatus: 1, per_billed: ["<", 100], is_return: 0 }],
-				});
-			}
-			if (lowStock && lowStock.result && lowStock.result.length) {
-				items.push({
-					count: lowStock.result.length,
-					label: __("low-stock items"),
-					route: ["query-report", "Diva Low Stock"],
-				});
-			}
-			if (overdue && overdue.length) {
-				items.push({
-					count: overdue.length,
-					label: __("overdue customer balances"),
-					route: ["List", "Sales Invoice", { docstatus: 1, outstanding_amount: [">", 0], status: "Overdue" }],
-				});
-			}
-			if (approvals && approvals.length) {
-				items.push({
-					count: approvals.length,
-					label: __("pending Diva Guard approvals"),
-					route: ["List", "Diva Override Approval", { status: "Pending" }],
-				});
-			}
-			if (!items.length) return;
-			const total = items.reduce((sum, item) => sum + item.count, 0);
-			const banner = document.createElement("div");
-			banner.className = "diva-alerts-banner";
-			const bullets = items
-				.map((item) => `<span>• ${item.count} ${frappe.utils.escape_html(item.label)}</span>`)
-				.join(" ");
-			banner.innerHTML = `${frappe.utils.icon("bell", "sm")}<strong>${__(
-				"{0} items require attention:",
-				[total]
-			)}</strong> ${bullets} <a href="#" class="diva-alerts-link">${__("View Details")} →</a>`;
-			const link = banner.querySelector(".diva-alerts-link");
-			if (link) {
-				link.addEventListener("click", (event) => {
-					event.preventDefault();
-					frappe.set_route(...items[0].route);
-				});
-			}
-			// Reference position: below the KPI strip, above Quick Actions.
-			let anchor = null;
-			document.querySelectorAll(".ce-header").forEach((header) => {
-				if ((header.textContent || "").includes("Quick Actions")) {
-					anchor = header.closest(".ce-block");
-				}
-			});
-			const firstBlock = anchor || document.querySelector(".ce-block");
-			if (firstBlock) firstBlock.before(banner);
-		} finally {
-			alerts_loading = false;
-		}
+		const on_dashboard = route[0] === "Workspaces" && route[1] === "Diva Store";
+		document.body.classList.toggle("divaflow-route", on_dashboard);
 	}
 
 	function schedule_workspace_shortcuts() {
@@ -1560,10 +1402,7 @@
 			tries += 1;
 			decorate_workspace_shortcuts();
 			hide_workspace_cards_by_role();
-			hide_workspace_sections_by_role();
-			decorate_workspace_greeting();
-			mark_quick_action_band();
-			load_workspace_alerts();
+			sync_divaflow_route();
 			if (tries >= 30) clearInterval(timer);
 		}, 700);
 	}
@@ -1571,6 +1410,7 @@
 	if (frappe.router && typeof frappe.router.on === "function") {
 		frappe.router.on("change", schedule_workspace_shortcuts);
 	}
+	sync_divaflow_route();
 	schedule_workspace_shortcuts();
 
 })();

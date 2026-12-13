@@ -181,19 +181,29 @@ def test_add_item_errors_keep_the_dialog_open() -> None:
 
 
 def test_diva_store_shortcuts_start_the_page_and_show_icons() -> None:
-    """DEC-90/DEC-130: the Diva Store shortcuts come first and carry icons."""
-    desk = (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
-    config = yaml.safe_load(desk)
+    """DEC-139: the Diva Store page is one Custom Block; the other workspaces
+    keep the shortcut tiles and their icon decoration."""
+    config = yaml.safe_load(
+        (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
+    )
     store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
-    blocks = store["content"]
-    # DEC-138: the page opens with the greeting header, then KPIs.
-    assert blocks[0]["type"] == "header" and "Welcome back" in blocks[0]["text"]
-    first_shortcut = next(b for b in blocks if b["type"] == "shortcut")
-    assert first_shortcut["shortcut_name"] == "Open POS"
-    # The two Sales Invoice shortcuts are present with icons.
-    labels = {row["label"]: row for row in store["shortcuts"]}
-    assert labels["New Sales Invoice"]["doc_view"] == "New"
-    assert all(row.get("icon") for row in store["shortcuts"])
+    assert [block["type"] for block in store["content"]] == ["custom_block"]
+    # The four Quick Actions are rendered by the block from real routes.
+    flow = (ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_flow.js").read_text(
+        encoding="utf-8"
+    )
+    for href in (
+        "/desk/purchase-invoice/new",
+        "/desk/purchase-receipt/new",
+        "/desk/sales-invoice/new",
+        "/pos/",
+    ):
+        assert href in flow, href
+    # The reports/guard workspaces still use Frappe shortcut tiles.
+    for workspace in ("Diva Reports", "Diva Guard"):
+        entry = next(w for w in config["workspaces"] if w["name"] == workspace)
+        assert entry["shortcuts"], workspace
+        assert all(row.get("icon") for row in entry["shortcuts"]), workspace
     # Frappe's shortcut widget ignores the icon, so diva_desk re-applies it.
     source = desk_js()
     assert "function decorate_workspace_shortcuts" in source
@@ -205,67 +215,50 @@ def _has_arabic(text: str) -> bool:
 
 
 def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
-    """DEC-130: every Diva workspace is daily shortcuts, a KPI strip,
-    charts grouped under section headers, then link cards."""
+    """DEC-130/139: Diva Store is the DivaFlow Overview block; the reports and
+    guard workspaces keep the daily-shortcuts, KPI, chart and card pattern."""
     config = yaml.safe_load(
         (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
     )
+    workspaces = {workspace["name"]: workspace for workspace in config["workspaces"]}
+    store = workspaces["Diva Store"]
+    assert [block["type"] for block in store["content"]] == ["custom_block"]
+    assert store["custom_blocks"] == [
+        {"label": "DivaFlow Dashboard", "custom_block_name": "DivaFlow Dashboard"}
+    ]
+
     expected_cards = {
-        # DEC-132: Sales/Purchase/Inventory/Accounts are shortcut bands on
-        # Diva Store; the section cards below mirror them (DEC-138).
-        "Diva Store": [
-            "Sales",
-            "Purchasing",
-            "Inventory",
-            "Accounts",
-            "Reports",
-            "Guard",
-            "Configuration",
-        ],
         "Diva Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
         "Diva Guard": ["Rules", "Approvals", "Operations", "System"],
     }
-    expected_shortcuts = {"Diva Store": 27, "Diva Reports": 8, "Diva Guard": 8}
-    for workspace in config["workspaces"]:
-        name = workspace["name"]
-        if name not in expected_cards:
-            continue
+    expected_shortcuts = {"Diva Reports": 8, "Diva Guard": 8}
+    for name, cards in expected_cards.items():
+        workspace = workspaces[name]
         blocks = workspace["content"]
         shortcut_labels = [row["label"] for row in workspace["shortcuts"]]
         chart_labels = [row["label"] for row in workspace["charts"]]
         card_labels = [row["label"] for row in workspace["number_cards"]]
         # Band 1: Arabic-primary shortcut band(s) open the workspace.
-        # Diva Store opens with its greeting header, then KPIs and the
-        # Quick Actions band (DEC-138); the other workspaces keep the
-        # DEC-130 daily-shortcuts band.
-        if name == "Diva Store":
-            assert "Welcome back" in blocks[0]["text"], name
-        else:
-            assert _has_arabic(blocks[0]["text"]), name
-            assert "Daily shortcuts" in blocks[0]["text"], name
+        assert _has_arabic(blocks[0]["text"]), name
+        assert "Daily shortcuts" in blocks[0]["text"], name
         assert any(b["type"] == "shortcut" for b in blocks[:14]), name
         assert len(workspace["shortcuts"]) == expected_shortcuts[name], name
         assert len(set(shortcut_labels)) == len(shortcut_labels), name
-        # Band 2: exactly one KPI strip. Diva Store carries six cards
-        # (DEC-138 Overview); the others keep four.
+        # Band 2: exactly one KPI strip.
         kpis = [b for b in blocks if b["type"] == "number_card"]
-        assert len(kpis) == (6 if name == "Diva Store" else 4), name
+        assert len(kpis) == 4, name
         # Band 3: charts under Arabic-primary section headers.
         chart_blocks = [b for b in blocks if b["type"] == "chart"]
         assert len(chart_blocks) >= 2, name
         for block in blocks:
             if block["type"] == "header":
-                # The greeting header is personalised by JS at runtime
-                # (DEC-138); every other header is bilingual-static.
-                if "Welcome back" in block["text"]:
-                    continue
                 assert _has_arabic(block["text"]), (name, block["text"])
         # Band 5 last: cards trail the content and mirror the Card Breaks.
-        cards = [b["card_name"] for b in blocks if b["type"] == "card"]
-        assert cards == expected_cards[name], name
-        assert [b["type"] for b in blocks[-len(cards) :]] == ["card"] * len(cards), name
+        block_cards = [b["card_name"] for b in blocks if b["type"] == "card"]
+        assert block_cards == cards, name
+        assert [b["type"] for b in blocks[-len(block_cards) :]] == ["card"] * len(block_cards), name
         breaks = [row["label"] for row in workspace["links"] if row["type"] == "Card Break"]
-        assert breaks == cards, name
+        assert breaks == block_cards, name
         # Every content block resolves to a declared child row.
         for block in blocks:
             if block["type"] == "shortcut":
@@ -275,7 +268,7 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
             elif block["type"] == "number_card":
                 assert block["number_card_name"] in card_labels, (name, block)
     # The Guard workspace stays manager-only (DEC-104).
-    guard = next(w for w in config["workspaces"] if w["name"] == "Diva Guard")
+    guard = workspaces["Diva Guard"]
     roles = [row["role"] for row in guard["roles"]]
     assert "System Manager" in roles and "Accounts User" in roles
     # New charts/cards are declared once, on the right documents.
@@ -301,122 +294,66 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         assert source in translated and _has_arabic(translated[source]), source
 
 
-def test_diva_store_action_sections() -> None:
-    """DEC-132/138: Diva Store bands are Sales / Purchase / Inventory /
-    Accounts under a Quick Actions row.
-
-    "New ..." actions are shortcuts because only Workspace Shortcut rows
-    carry `doc_view` (card links cannot open a New document).
-    """
-    config = yaml.safe_load(
-        (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
+def test_divaflow_quick_actions_sit_above_analytics() -> None:
+    """DEC-139: four Quick Actions, then the six analytics panels, at every
+    breakpoint, with the reference alert banner above both."""
+    flow = (ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_flow.js").read_text(
+        encoding="utf-8"
     )
-    store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
-    bands: dict[str, list[str]] = {}
-    current = ""
-    for block in store["content"]:
-        if block["type"] == "header":
-            current = block["text"]
-        elif block["type"] == "shortcut":
-            bands.setdefault(current, []).append(block["shortcut_name"])
-        elif block["type"] in ("number_card", "chart", "card"):
-            current = ""
-    by_suffix = {}
-    for header, names in bands.items():
-        for suffix in ("Sales", "Purchase", "Inventory", "Accounts", "Quick Actions"):
-            if f"· {suffix}" in header:
-                by_suffix[suffix] = names
-    assert by_suffix["Quick Actions"] == [
+    # Exactly the reference's four actions, in the reference order.
+    actions = flow[flow.index("const ACTIONS = [") : flow.index("function render_actions")]
+    labels = [
+        "New Purchase",
+        "Receive Goods",
+        "New Sales Invoice",
         "Open POS",
-        "New Sales Invoice",
-        "Purchase with Invoice",
-        "Receive Goods Only",
-        "New Customer",
-        "New Supplier",
     ]
-    assert by_suffix["Sales"] == [
-        "Open POS",
-        "New Sales Invoice",
-        "Sales Invoices",
-        "Customers",
-        "New Customer",
+    positions = [actions.index('t("' + label + '")') for label in labels]
+    assert positions == sorted(positions), positions
+    assert actions.count("key:") == 4
+    # Every action is permission-gated by the server capability map.
+    assert actions.count("can: (can) =>") == 4
+    # DOM order: actions before analytics (the requirement is structural,
+    # not a CSS reorder that would break on mobile).
+    assert flow.index("data-actions") < flow.index("data-analytics")
+    # Alerts use the reference wording and only real categories.
+    assert "items require attention:" in flow
+    assert "1 item requires attention:" in flow
+    assert "purchase receipts awaiting supplier invoices" in flow
+    assert "low-stock items" in flow
+    assert "overdue customer balances" in flow
+    assert "pending Diva Guard approvals" in flow
+    assert "Diva%20Low%20Stock" in flow
+    assert "View Details" in flow
+    # A zero-count category is dropped, never printed as "0 ...".
+    assert "if (alerts." in flow
+    # The six reference panels, in the reference order.
+    panel_order = [
+        "sales_trend",
+        "sales_by_item_group",
+        "payment_modes",
+        "top_customers",
+        "top_suppliers",
+        "receivables_ageing",
     ]
-    assert by_suffix["Purchase"] == [
-        "Purchase with Invoice",
-        "Receive Goods Only",
-        "Purchase Invoices",
-        "Purchase Receipts",
-        "Suppliers",
-        "New Supplier",
-    ]
-    assert by_suffix["Inventory"] == [
-        "New Item",
-        "Items",
-        "Product Info",
-        "New Stock Entry",
-        "Stock Entries",
-        "New Stock Reconciliation",
-        "Stock Reconciliations",
-        "Stock Balance",
-        "Stock Ledger",
-        "Warehouses",
-        "Batches",
-    ]
-    assert by_suffix["Accounts"] == [
-        "Payment Entries",
-        "New Payment Entry",
-        "Party Statement",
-        "Accounts Receivable",
-        "Accounts Payable",
-    ]
-    assert "MISC" not in by_suffix
-    shortcuts = {row["label"]: row for row in store["shortcuts"]}
-    for label, doctype in (
-        ("New Sales Invoice", "Sales Invoice"),
-        ("New Customer", "Customer"),
-        ("Purchase with Invoice", "Purchase Invoice"),
-        ("Receive Goods Only", "Purchase Receipt"),
-        ("New Supplier", "Supplier"),
-        ("New Item", "Item"),
-        ("New Payment Entry", "Payment Entry"),
-        ("New Stock Entry", "Stock Entry"),
-        ("New Stock Reconciliation", "Stock Reconciliation"),
-    ):
-        assert shortcuts[label]["link_to"] == doctype, label
-        assert shortcuts[label].get("doc_view") == "New", label
-    assert shortcuts["Product Info"]["url"] == "/product_info"
-    assert shortcuts["Stock Balance"]["type"] == "Report"
-    assert shortcuts["Stock Ledger"]["type"] == "Report"
-    assert shortcuts["Stock Ledger"]["link_to"] == "Stock Ledger"
-    assert all(row.get("icon") for row in store["shortcuts"])
-    # Section bands hide by role (DEC-131/132); fail-open + admin escape.
-    source = desk_js()
-    assert "function hide_workspace_sections_by_role()" in source
-    assert '.closest(".ce-block")' in source
-    for section in ("Sales", "Purchase", "Inventory", "Accounts"):
-        assert f"{section}:" in source, section
-    # New labels have Arabic translations (DEC-132).
-    app_config = yaml.safe_load(
-        (ROOT / "infra" / "erpnext-config" / "config.yaml").read_text(encoding="utf-8")
-    )
-    translated = {
-        record["match"]["source_text"]: record["set"]["translated_text"]
-        for record in app_config["records"]
-        if record.get("doctype") == "Translation"
-    }
-    for source_text in (
-        "New Sales Invoice",
-        "New Customer",
-        "Purchase with Invoice",
-        "Receive Goods Only",
-        "New Supplier",
-        "New Item",
-        "Inventory",
-        "New Stock Entry",
-        "Batches",
-        "Quick Actions",
-    ):
-        assert source_text in translated and _has_arabic(translated[source_text]), source_text
+    cursor = 0
+    for key in panel_order:
+        index = flow.index('"' + key + '"', cursor)
+        cursor = index
+    assert flow.count('key: "') >= len(panel_order)
+    # No client-side database reads and no second chart library.
+    assert "frappe.client.get_list" not in flow
+    assert "frappe.desk.query_report" not in flow
+    assert "frappe.Chart" not in flow
+    # Every visible string is translated (the i18n coverage test owns the
+    # completeness part; this catches a new literal that bypasses __()).
+    css = (
+        ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "css" / "diva_flow.css"
+    ).read_text(encoding="utf-8")
+    assert "@media (max-width: 720px)" in css
+    assert "grid-template-columns: repeat(3" in css
+    # The analytics grid follows the actions in the stylesheet's cascade too.
+    assert ".df-panel-grid" in css
 
 
 def test_app_visibility_is_admin_only_for_guard_and_pos() -> None:

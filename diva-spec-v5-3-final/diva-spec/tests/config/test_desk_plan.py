@@ -280,12 +280,18 @@ def test_custom_block_removal_is_detected_and_refused() -> None:
     assert custom_block_removals([removal]) == ["Workspace::Diva Store"]
     # Keeping the mount, adding one, creates and non-workspace updates pass.
     keep = Action(
-        "desk", "Workspace::Diva Store", "update",
-        {"content": with_block}, {"content": with_block},
+        "desk",
+        "Workspace::Diva Store",
+        "update",
+        {"content": with_block},
+        {"content": with_block},
     )
     add = Action(
-        "desk", "Workspace::Diva Store", "update",
-        {"content": without_block}, {"content": with_block},
+        "desk",
+        "Workspace::Diva Store",
+        "update",
+        {"content": without_block},
+        {"content": with_block},
     )
     create = Action("desk", "Workspace::New", "create", None, {"content": without_block})
     other = Action(
@@ -294,7 +300,10 @@ def test_custom_block_removal_is_detected_and_refused() -> None:
     assert custom_block_removals([keep, add, create, other]) == []
     # Unparsable content never blocks a run.
     broken = Action(
-        "desk", "Workspace::Diva Store", "update",
-        {"content": "not json"}, {"content": without_block},
+        "desk",
+        "Workspace::Diva Store",
+        "update",
+        {"content": "not json"},
+        {"content": without_block},
     )
     assert custom_block_removals([broken]) == []

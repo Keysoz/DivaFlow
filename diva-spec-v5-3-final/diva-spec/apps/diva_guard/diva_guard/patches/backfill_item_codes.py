@@ -14,6 +14,4 @@ from diva_guard.item_ids import backfill_catalog_codes
 
 def execute() -> None:
 	updated = backfill_catalog_codes()
-	frappe.logger("diva_guard").info(
-		"DEC-145 backfill: %s Item(s) copied to custom_catalog_code", updated
-	)
+	frappe.logger("diva_guard").info("DEC-145 backfill: %s Item(s) copied to custom_catalog_code", updated)

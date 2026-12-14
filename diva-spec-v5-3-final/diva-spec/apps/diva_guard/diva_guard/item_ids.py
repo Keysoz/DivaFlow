@@ -47,12 +47,12 @@ def next_internal_item_id() -> str:
 def assign_internal_item_id(doc: Any, method: str | None = None) -> None:
 	"""``Item.before_naming`` hook: mint the internal ID, keep typed codes.
 
-	A code typed before DEC-145 (any creation path, including a stale dialog
-or a legacy import template) is preserved as ``custom_catalog_code`` when
-that field is blank; generated codes (``DIV-ITEM-.…``, POS Next's old
-``POS-ITEM-.…``) are never captured. Variants keep ERPNext's variant naming.
-An explicitly supplied free ``DIV-ITEM-.…`` ID (restore/import) is honoured.
-"""
+		A code typed before DEC-145 (any creation path, including a stale dialog
+	or a legacy import template) is preserved as ``custom_catalog_code`` when
+	that field is blank; generated codes (``DIV-ITEM-.…``, POS Next's old
+	``POS-ITEM-.…``) are never captured. Variants keep ERPNext's variant naming.
+	An explicitly supplied free ``DIV-ITEM-.…`` ID (restore/import) is honoured.
+	"""
 	if getattr(doc.flags, "ignore_diva_guard", False):
 		return
 	if str(doc.get("variant_of") or "").strip():
@@ -63,9 +63,7 @@ An explicitly supplied free ``DIV-ITEM-.…`` ID (restore/import) is honoured.
 		doc.item_code = current
 		return
 
-	if not str(doc.get("custom_catalog_code") or "").strip() and doc.meta.has_field(
-		"custom_catalog_code"
-	):
+	if not str(doc.get("custom_catalog_code") or "").strip() and doc.meta.has_field("custom_catalog_code"):
 		candidate = legacy_catalog_candidate(current)
 		if candidate:
 			doc.custom_catalog_code = candidate

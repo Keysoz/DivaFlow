@@ -76,11 +76,7 @@ def create_item_with_opening_stock(
 		if frappe.db.exists("Item", typed_code):
 			frappe.throw(_("Item {0} already exists").format(typed_code))
 		explicit_internal_id = typed_code
-	elif (
-		typed_code
-		and not is_generated_item_code(typed_code)
-		and not catalog
-	):
+	elif typed_code and not is_generated_item_code(typed_code) and not catalog:
 		# Legacy callers typed the employee code into item_code (DEC-145).
 		catalog = typed_code
 	item_name = (item_name or "").strip()
@@ -123,7 +119,7 @@ def create_item_with_opening_stock(
 		# DEC-100: the buying and wholesale prices stay editable on the Item
 		# form; the matching Item Price rows are written by diva_guard.events.
 		"custom_buying_price": buying,
-			"custom_wholesale_price": wholesale,
+		"custom_wholesale_price": wholesale,
 	}
 	if explicit_internal_id:
 		item_values["item_code"] = explicit_internal_id

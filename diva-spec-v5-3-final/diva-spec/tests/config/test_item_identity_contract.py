@@ -103,7 +103,7 @@ def test_rule_module_stays_pure_and_never_picks_duplicates() -> None:
 
 def test_create_endpoint_takes_catalog_and_generates_the_id() -> None:
     source = DESK_API.read_text(encoding="utf-8")
-    assert "catalog_code: str = \"\"" in source
+    assert 'catalog_code: str = ""' in source
     assert '"custom_catalog_code": catalog' not in source  # set conditionally below
     assert 'item_values["custom_catalog_code"] = catalog' in source
     assert "already exists" in source  # only an explicit internal ID can collide

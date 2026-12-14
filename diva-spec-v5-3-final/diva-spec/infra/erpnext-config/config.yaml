@@ -2724,6 +2724,64 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Product Info" }
     set: { translated_text: "معلومات الصنف" }
+  # DEC-144: party Pay button and dialog (diva_party_pay.js, desk_api.pay_party).
+  - doctype: Translation
+    match: { language: ar, source_text: "Allocation" }
+    set: { translated_text: "التوزيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Allocation preview" }
+    set: { translated_text: "معاينة التوزيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the allocation preview." }
+    set: { translated_text: "تعذّر تحميل معاينة التوزيع." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Credit notes are settled separately and are not included." }
+    set: { translated_text: "تُسوّى الإشعارات الدائنة بشكل منفصل ولا تُضمَّن هنا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Leave blank to generate one" }
+    set: { translated_text: "اتركه فارغًا ليتم إنشاؤه تلقائيًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Pay {0}" }
+    set: { translated_text: "دفع {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Posting Date" }
+    set: { translated_text: "تاريخ الترحيل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Remaining after payment" }
+    set: { translated_text: "المتبقي بعد الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select a company to preview the allocation." }
+    set: { translated_text: "اختر شركة لمعاينة التوزيع." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Some invoices are skipped because their currency differs from the company currency." }
+    set: { translated_text: "يتم تخطي بعض الفواتير لاختلاف عملتها عن عملة الشركة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Total outstanding" }
+    set: { translated_text: "إجمالي المستحق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "A payment request token is required" }
+    set: { translated_text: "رمز طلب الدفع مطلوب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Company {0} has no outstanding invoices for this party" }
+    set: { translated_text: "لا توجد فواتير مستحقة لدى الشركة {0} لهذا الطرف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party payment {0}: {1} {2} for {3} ({4}) across {5} invoice(s) by {6}" }
+    set: { translated_text: "دفعة الطرف {0}: {1} {2} لصالح {3} ({4}) على {5} فاتورة بواسطة {6}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party {0} does not exist" }
+    set: { translated_text: "الطرف {0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment {0} created from the party Pay button by {1}" }
+    set: { translated_text: "تم إنشاء الدفعة {0} من زر دفع الطرف بواسطة {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select a company" }
+    set: { translated_text: "اختر شركة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "This payment was already submitted. Refresh the page." }
+    set: { translated_text: "تم إرسال هذه الدفعة مسبقًا. حدّث الصفحة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unknown party type {0}" }
+    set: { translated_text: "نوع طرف غير معروف: {0}" }
   - doctype: Translation
     match: { language: ar, source_text: "Purchasing" }
     set: { translated_text: "المشتريات" }

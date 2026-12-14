@@ -76,6 +76,14 @@ from rules_engine.low_stock import (
 )
 from rules_engine.min_order import validate_min_order
 from rules_engine.moq import validate_moq
+from rules_engine.payment_allocation import (
+    AllocationError,
+    AllocationResult,
+    InvoiceAllocation,
+    PayableInvoice,
+    allocate_payment,
+    total_outstanding,
+)
 from rules_engine.telegram import (
     CALLBACK_ROLES,
     COMMAND_ROLES,
@@ -115,6 +123,12 @@ __all__ = [
     "MAX_RANGE_DAYS",
     "PRESETS",
     "Preset",
+    "AllocationError",
+    "AllocationResult",
+    "InvoiceAllocation",
+    "PayableInvoice",
+    "allocate_payment",
+    "total_outstanding",
     "RangeError",
     "chart_interval",
     "delta_percent",

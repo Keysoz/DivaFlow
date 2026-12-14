@@ -33,7 +33,7 @@ bench set-config -g redis_cache "redis://:${REDIS_CACHE_PASSWORD}@redis-cache:63
 bench set-config -g redis_queue "redis://:${REDIS_QUEUE_PASSWORD}@redis-queue:6379"
 bench set-config -g redis_socketio "redis://:${REDIS_QUEUE_PASSWORD}@redis-queue:6379"
 bench set-config -gp socketio_port 9000
-bench set-config -g host_name "http://localhost:8080"
+bench set-config -g host_name "${SITE_HOST_NAME:-http://localhost:8080}"
 bench set-config -g serve_default_site true
 
 echo "Diva Store: shared configuration written."

@@ -20,6 +20,14 @@ x-app: &app
   image: diva-store:latest
   restart: unless-stopped
   entrypoint: *entrypoint
+  # DEC-135: wkhtmltopdf (server-side PDF) fetches assets from the site URL
+  # from inside the app containers. The site name must therefore resolve
+  # from here: diva.local reaches the frontend published on the host's
+  # HTTP_PORT via the host gateway. ("localhost" cannot be overridden in
+  # /etc/hosts — Docker keeps 127.0.0.1 first — so the configurator writes
+  # host_name http://diva.local:8080; see configure.sh.)
+  extra_hosts:
+    - "diva.local:host-gateway"
   volumes:
     - sites:/home/frappe/frappe-bench/sites
     - logs:/home/frappe/frappe-bench/logs
@@ -78,6 +86,9 @@ services:
     environment:
       REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
       REDIS_QUEUE_PASSWORD: ${REDIS_QUEUE_PASSWORD}
+      # DEC-135: reachable from inside the app containers (extra_hosts in
+      # x-app), so wkhtmltopdf can fetch assets when generating PDFs.
+      SITE_HOST_NAME: ${SITE_HOST_NAME:-http://diva.local:8080}
     volumes:
       - sites:/home/frappe/frappe-bench/sites
     depends_on:

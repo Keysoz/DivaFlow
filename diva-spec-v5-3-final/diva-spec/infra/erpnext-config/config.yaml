@@ -4282,6 +4282,29 @@ records:
     match: { language: ar, source_text: "Via Goods In Transit" }
     set: { translated_text: "عبر بضاعة في الطريق" }
 
+  # DEC-149: Ops Invoices sharing screen strings (E-18). Draft Arabic;
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the invoices list." }
+    set: { translated_text: "تعذر تحميل قائمة الفواتير." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not prepare the WhatsApp message." }
+    set: { translated_text: "تعذر تجهيز رسالة واتساب." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Message Language" }
+    set: { translated_text: "لغة الرسالة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No submitted documents you can read are available to share." }
+    set: { translated_text: "لا توجد مستندات مرحّلة متاحة للمشاركة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Receipts" }
+    set: { translated_text: "إيصالات الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Refresh" }
+    set: { translated_text: "تحديث" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Share Invoices" }
+    set: { translated_text: "مشاركة الفواتير" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /desk/diva-store after login.

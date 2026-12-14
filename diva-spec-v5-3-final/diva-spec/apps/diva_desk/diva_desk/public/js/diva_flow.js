@@ -650,6 +650,7 @@
 			tiles: [
 				{ label: () => t("New Sales Invoice"), icon: "file-plus", href: "/desk/sales-invoice/new", can: (can) => can.sales },
 				{ label: () => t("Sales Invoices"), icon: "receipt", href: "/desk/sales-invoice", can: (can) => can.sales },
+				{ label: () => t("Share Invoices"), icon: "share", href: "/desk/diva-invoices", can: (can) => can.sales },
 				{ label: () => t("New Customer"), icon: "user-plus", href: "/desk/customer/new", can: (can) => can.sales },
 				{ label: () => t("Customers"), icon: "users", href: "/desk/customer", can: (can) => can.sales },
 			],

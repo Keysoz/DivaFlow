@@ -38,7 +38,7 @@ def test_party_pay_endpoints_exist_with_server_side_guards() -> None:
     assert "set_value(cache_key, 1, expires_in_sec=600)" in source
     assert "This payment was already submitted. Refresh the page." in source
     # The server recomputes the ladder from live invoices via the pure rule.
-    assert "result = allocate_payment(amount_value, scoped)" in source
+    assert "result = allocate_payment(amount_value, scoped2)" in source
     assert '"outstanding_amount": [">", 0]' in source
     assert '"is_return": 0' in source
     # One Payment Entry with one reference row per touched invoice.
@@ -46,6 +46,13 @@ def test_party_pay_endpoints_exist_with_server_side_guards() -> None:
     assert "payment.submit()" in source
     # Audit + per-invoice comment, like the per-invoice Pay buttons.
     assert "_audit_party_payment(" in source
+    # Unallocated advances are netted and reconciled before posting, so
+    # the dialog matches the GL party balance behind the dashboard stats.
+    assert "def _unallocated_payments(" in source
+    assert "def _apply_unallocated_advances(" in source
+    assert "reconcile_against_document(args)" in source
+    assert '"net_outstanding"' in source
+    assert '"advance_allocated"' in source
     assert "created from the party Pay button" in source
 
 

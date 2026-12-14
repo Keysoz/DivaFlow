@@ -2783,6 +2783,24 @@ records:
     match: { language: ar, source_text: "Unknown party type {0}" }
     set: { translated_text: "نوع طرف غير معروف: {0}" }
   - doctype: Translation
+    match: { language: ar, source_text: "Applied from unallocated payments" }
+    set: { translated_text: "المطبق من دفعات غير موزعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unallocated payments: {0}" }
+    set: { translated_text: "دفعات غير موزعة: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Net outstanding: {0}" }
+    set: { translated_text: "الصافي المستحق: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Existing unallocated payments will be applied to the oldest invoices first." }
+    set: { translated_text: "سيتم تطبيق الدفعات غير الموزعة الحالية على أقدم الفواتير أولاً." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unallocated payments applied." }
+    set: { translated_text: "تم تطبيق الدفعات غير الموزعة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Applied unallocated payments: {0} {1} for {2} by {3}" }
+    set: { translated_text: "تم تطبيق دفعات غير موزعة: {0} {1} لصالح {2} بواسطة {3}" }
+  - doctype: Translation
     match: { language: ar, source_text: "Purchasing" }
     set: { translated_text: "المشتريات" }
   - doctype: Translation

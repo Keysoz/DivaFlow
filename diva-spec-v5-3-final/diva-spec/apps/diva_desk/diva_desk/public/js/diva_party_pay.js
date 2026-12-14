@@ -45,8 +45,13 @@
 		let preview_timer = null;
 
 		const company_total = (company) => {
+			// Net of unallocated advances: the most that can still be paid
+			// in cash (DEC-144 amendment, matches the GL party balance).
 			const row = companies.find((entry) => entry.company === company);
-			return row ? flt(row.total_outstanding) : 0;
+			if (!row) return 0;
+			return row.net_outstanding != null
+				? flt(row.net_outstanding)
+				: flt(row.total_outstanding);
 		};
 		const company_currency = (company) => {
 			const row = companies.find((entry) => entry.company === company);
@@ -108,21 +113,35 @@
 						`<td>${esc(row.posting_date)}</td>` +
 						`<td>${esc(row.due_date)}</td>` +
 						`<td class="text-right">${esc(money(row.outstanding, currency))}</td>` +
+						`<td class="text-right">${esc(money(row.advance_allocated, currency))}</td>` +
 						`<td class="text-right"><strong>${esc(money(row.allocated, currency))}</strong></td>` +
 						`<td class="text-right">${esc(money(row.remaining_after, currency))}</td>` +
 						"</tr>"
 				)
 				.join("");
+			let totals_line =
+				__("Total outstanding") + ": " + money(data.total_outstanding, currency);
+			if (flt(data.unallocated_total) > 0) {
+				totals_line +=
+					" · " +
+					__("Unallocated payments: {0}", [money(data.unallocated_total, currency)]) +
+					" · " +
+					__("Net outstanding: {0}", [money(data.net_outstanding, currency)]);
+			}
 			let html =
-				`<div class="text-muted small" style="margin-bottom: 6px;">${esc(
-					__("Total outstanding") + ": " + money(data.total_outstanding, currency)
-				)}</div>` +
+				`<div class="text-muted small" style="margin-bottom: 6px;">${esc(totals_line)}</div>` +
+				(flt(data.unallocated_total) > 0
+					? `<div class="text-muted small" style="margin-bottom: 6px;">${esc(
+							__("Existing unallocated payments will be applied to the oldest invoices first.")
+						)}</div>`
+					: "") +
 				'<div class="table-responsive"><table class="table table-sm table-bordered">' +
 				"<thead><tr>" +
 				`<th>${esc(__("Invoice"))}</th>` +
 				`<th>${esc(__("Posting Date"))}</th>` +
 				`<th>${esc(__("Due Date"))}</th>` +
 				`<th class="text-right">${esc(__("Outstanding"))}</th>` +
+				`<th class="text-right">${esc(__("Applied from unallocated payments"))}</th>` +
 				`<th class="text-right">${esc(__("Allocation"))}</th>` +
 				`<th class="text-right">${esc(__("Remaining after payment"))}</th>` +
 				"</tr></thead>" +
@@ -180,7 +199,7 @@
 					companies.length > 1 ? values.company : default_company;
 				const amount = flt(values.amount);
 				const total = company_total(company);
-				if (amount <= 0 || amount > total + 0.005) {
+				if (amount < 0 || amount > total + 0.005) {
 					frappe.msgprint(
 						__("Enter an amount between 0 and {0}", [
 							money(total, company_currency(company)),
@@ -203,16 +222,23 @@
 					})
 					.then((result) => {
 						dialog.hide();
-						const link =
-							'<a href="/desk/payment-entry/' +
-							encodeURIComponent(result.payment_entry) +
-							'">' +
-							esc(result.payment_entry) +
-							"</a>";
-						frappe.show_alert({
-							message: __("Payment {0} submitted.", [link]),
-							indicator: "green",
-						});
+						if (result.payment_entry) {
+							const link =
+								'<a href="/desk/payment-entry/' +
+								encodeURIComponent(result.payment_entry) +
+								'">' +
+								esc(result.payment_entry) +
+								"</a>";
+							frappe.show_alert({
+								message: __("Payment {0} submitted.", [link]),
+								indicator: "green",
+							});
+						} else {
+							frappe.show_alert({
+								message: __("Unallocated payments applied."),
+								indicator: "green",
+							});
+						}
 						frm.reload_doc();
 					})
 					.catch((error) => {

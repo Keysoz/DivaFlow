@@ -74,12 +74,18 @@ def test_product_info_uses_the_dashboard_palette() -> None:
     rendered Desk tokens (probed live): #e6f4ff -> #f8f8f8 canvas,
     #0d8ef8 accent, #f1f8fe/#f0faf3 price tints, transparent header.
     """
-    html = (ROOT / "apps/diva_desk/diva_desk/www/product_info.html").read_text(
-        encoding="utf-8"
-    )
+    html = (ROOT / "apps/diva_desk/diva_desk/www/product_info.html").read_text(encoding="utf-8")
     literals = (
-        "#e6f4ff", "#f8f8f8", "#0d8ef8", "#f1f8fe", "#f0faf3", "#43ac79",
-        "#0a2e5c", "#0f233d", "#072716", "#2480cc",
+        "#e6f4ff",
+        "#f8f8f8",
+        "#0d8ef8",
+        "#f1f8fe",
+        "#f0faf3",
+        "#43ac79",
+        "#0a2e5c",
+        "#0f233d",
+        "#072716",
+        "#2480cc",
     )
     for literal in literals:
         assert literal in html, literal

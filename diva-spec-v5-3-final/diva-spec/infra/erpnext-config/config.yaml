@@ -4087,6 +4087,81 @@ records:
     match: { language: ar, source_text: "The workbook has no worksheet" }
     set: { translated_text: "لا يحتوي المصنف على ورقة عمل" }
 
+  # DEC-148: Ops API server messages (E-13/E-10). Draft Arabic; native
+  # Egyptian review requested in the pull request.
+  - doctype: Translation
+    match: { language: ar, source_text: "Amount must be greater than zero" }
+    set: { translated_text: "يجب أن يكون المبلغ أكبر من صفر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "At least one item line is required" }
+    set: { translated_text: "يلزم سطر صنف واحد على الأقل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Conversion Factor" }
+    set: { translated_text: "معامل التحويل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expense Account" }
+    set: { translated_text: "حساب المصروف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item {0} does not exist" }
+    set: { translated_text: "الصنف {0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item {0} has no {1} unit" }
+    set: { translated_text: "لا توجد وحدة {1} للصنف {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No Goods In Transit warehouse exists for this company" }
+    set: { translated_text: "لا يوجد مخزن بضاعة في الطريق لهذه الشركة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paid Amount" }
+    set: { translated_text: "المبلغ المدفوع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paid From" }
+    set: { translated_text: "مدفوع من" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Price" }
+    set: { translated_text: "السعر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quantity" }
+    set: { translated_text: "الكمية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quantity in Dozen must be a whole number" }
+    set: { translated_text: "يجب أن تكون الكمية بالدستة عددًا صحيحًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quantity must be greater than zero" }
+    set: { translated_text: "يجب أن تكون الكمية أكبر من صفر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Rate cannot be negative" }
+    set: { translated_text: "لا يمكن أن يكون السعر سالبًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Rate is required for every received line" }
+    set: { translated_text: "السعر مطلوب لكل سطر مستلم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Set the default company before using Ops" }
+    set: { translated_text: "عيّن الشركة الافتراضية قبل استخدام العمليات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Source and destination warehouses must differ" }
+    set: { translated_text: "يجب اختلاف مخزن المصدر عن مخزن الوجهة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The items list could not be read" }
+    set: { translated_text: "تعذر قراءة قائمة الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The receipt file is larger than 5 MB" }
+    set: { translated_text: "ملف الإيصال أكبر من 5 ميجابايت" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Warehouse {0} does not exist" }
+    set: { translated_text: "المخزن {0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "You do not have permission to read items" }
+    set: { translated_text: "ليس لديك صلاحية قراءة الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "You do not have permission to {0} {1}" }
+    set: { translated_text: "ليس لديك صلاحية {0} {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "{0} does not exist" }
+    set: { translated_text: "{0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "{0} must be a number" }
+    set: { translated_text: "يجب أن يكون {0} رقمًا" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /desk/diva-store after login.

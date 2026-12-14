@@ -1,0 +1,658 @@
+/* Diva counter Ops page (E-13/E-10, DEC-148).
+ *
+ * One Desk page for the daily counter operations: item labels (dozen and
+ * piece), Receive (Purchase Invoice with Update Stock), Transfer (Stock
+ * Entry, optionally via Goods In Transit), Count (Stock Reconciliation),
+ * Collect (party payment through the DEC-144 endpoints) and Expenses
+ * (marked Journal Entry with an optional receipt). The page only draws
+ * forms; diva_guard.ops_api / desk_api own validation and permissions.
+ */
+(function () {
+	"use strict";
+
+	function esc(value) {
+		return frappe.utils.escape_html(value == null ? "" : String(value));
+	}
+
+	function alert_ok(message) {
+		frappe.show_alert({ message: message, indicator: "green" }, 8);
+	}
+
+	function options_html(values, selected) {
+		return (values || [])
+			.map(function (value) {
+				const text = typeof value === "string" ? value : value.name || value.label || "";
+				const sel = text === selected ? " selected" : "";
+				return '<option value="' + esc(text) + '"' + sel + ">" + esc(text) + "</option>";
+			})
+			.join("");
+	}
+
+	function read_file_base64(file) {
+		return new Promise(function (resolve, reject) {
+			const reader = new FileReader();
+			reader.onload = function () {
+				const data_url = String(reader.result || "");
+				resolve(data_url.slice(data_url.indexOf(",") + 1));
+			};
+			reader.onerror = function () {
+				reject(new Error("read failed"));
+			};
+			reader.readAsDataURL(file);
+		});
+	}
+
+	function request_token() {
+		return "diva" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+	}
+
+	function line_row(container, with_rate) {
+		const row = $(
+			'<div class="diva-ops-line">' +
+				'<input type="text" class="form-control diva-ops-item" placeholder="' +
+				esc(__("Item Code")) +
+				'">' +
+				'<input type="number" step="any" min="0" class="form-control diva-ops-qty" placeholder="' +
+				esc(__("Qty (Dozen)")) +
+				'">' +
+				(with_rate
+					? '<input type="number" step="any" min="0" class="form-control diva-ops-rate" placeholder="' +
+                      esc(__("Rate / Dozen")) +
+                      '">'
+					: "") +
+				'<button type="button" class="btn btn-default btn-sm diva-ops-remove">' +
+				esc(__("Remove")) +
+				"</button>" +
+				"</div>"
+		).appendTo(container);
+		row.find(".diva-ops-remove").on("click", function () {
+			row.remove();
+		});
+		return row;
+	}
+
+	function collect_lines(container, with_rate) {
+		const lines = [];
+		container.find(".diva-ops-line").each(function () {
+			const item = $(this).find(".diva-ops-item").val();
+			const qty = $(this).find(".diva-ops-qty").val();
+			if (!item || qty === "") return;
+			const line = { item_code: item.trim(), qty: qty };
+			if (with_rate) line.rate = $(this).find(".diva-ops-rate").val();
+			lines.push(line);
+		});
+		return lines;
+	}
+
+	function barcode_svg(spans, modules_len) {
+		if (!spans || !spans.length) return "";
+		const rects = spans
+			.map(function (span) {
+				return (
+					'<rect x="' +
+					(span[0] + 10) +
+					'" y="0" width="' +
+					span[1] +
+					'" height="24" fill="#000"></rect>'
+				);
+			})
+			.join("");
+		return (
+			'<svg class="diva-label-svg" viewBox="0 0 ' +
+			(modules_len + 20) +
+			' 26" preserveAspectRatio="none">' +
+			rects +
+			"</svg>"
+		);
+	}
+
+	window.diva_ops = {
+		render(wrapper) {
+			const page = frappe.ui.make_app_page({
+				parent: wrapper,
+				title: __("Stock Ops"),
+				single_column: true,
+			});
+			const $body = $('<div class="diva-settings diva-ops"></div>').appendTo(page.body);
+			const $print = $('<div id="diva-ops-print"></div>').appendTo($body);
+			let options = null;
+			let label_codes = [];
+
+			function section(title) {
+				const $s = $(
+					'<section class="diva-ops-section"><h3>' + esc(title) + "</h3></section>"
+				).appendTo($body);
+				return $s;
+			}
+
+			function field(label, control_html) {
+				return (
+					'<label class="diva-ops-field"><span>' +
+					esc(label) +
+					"</span>" +
+					control_html +
+					"</label>"
+				);
+			}
+
+			function text_input(cls, placeholder) {
+				return (
+					'<input type="text" class="form-control ' +
+					cls +
+					'" placeholder="' +
+					esc(placeholder || "") +
+					'">'
+				);
+			}
+
+			// ---- Labels -------------------------------------------------
+			const $labels = section(__("Labels"));
+			const $label_search = $(
+				'<div class="diva-ops-row">' +
+					field(__("Search items"), text_input("diva-ops-label-query")) +
+					'<button type="button" class="btn btn-default btn-sm diva-ops-label-search">' +
+					esc(__("Search")) +
+					"</button>" +
+					'<button type="button" class="btn btn-primary btn-sm diva-ops-label-print">' +
+					esc(__("Print Labels")) +
+					"</button>" +
+					"</div>" +
+					'<div class="diva-ops-results"></div>' +
+					'<div class="diva-ops-selected"></div>'
+			).appendTo($labels);
+			const $results = $label_search.filter(".diva-ops-results");
+			const $selected = $label_search.filter(".diva-ops-selected");
+
+			function render_selected() {
+				$selected.empty();
+				if (!label_codes.length) return;
+				$(
+					"<div>" +
+						esc(__("Selected for labels")) +
+						": " +
+						label_codes.map(esc).join(", ") +
+						"</div>"
+				).appendTo($selected);
+			}
+
+			$labels.find(".diva-ops-label-search").on("click", function () {
+				const query = $labels.find(".diva-ops-label-query").val();
+				frappe
+					.xcall("diva_guard.desk_api.global_search", { query: query || "" })
+					.then(function (results) {
+						$results.empty();
+						(results || [])
+							.filter(function (r) {
+								return r.doctype === "Item";
+							})
+							.forEach(function (r) {
+								const $row = $(
+									'<div class="diva-ops-result"><span>' +
+										esc(r.title || r.name) +
+										" — " +
+										esc(r.name) +
+										"</span></div>"
+								).appendTo($results);
+								const $btn = $(
+									'<button type="button" class="btn btn-default btn-sm">' +
+										esc(__("Add")) +
+										"</button>"
+								).appendTo($row);
+								$btn.on("click", function () {
+									if (!label_codes.includes(r.name)) label_codes.push(r.name);
+									render_selected();
+								});
+							});
+					})
+					.catch(function () {
+						$results.html(
+							'<div class="text-danger">' + esc(__("Could not search items.")) + "</div>"
+						);
+					});
+			});
+
+			$labels.find(".diva-ops-label-print").on("click", function () {
+				if (!label_codes.length) {
+					frappe.show_alert({ message: __("Search and add at least one item"), indicator: "orange" });
+					return;
+				}
+				frappe
+					.xcall("diva_guard.ops_api.ops_labels_data", {
+						items_json: JSON.stringify(
+							label_codes.map(function (code) {
+								return { item_code: code };
+							})
+						),
+					})
+					.then(function (data) {
+						$print.empty();
+						(data.labels || []).forEach(function (label) {
+							const barcode = (label.barcodes || [])[0] || { code: "", spans: [] };
+							const modules_len = barcode.spans && barcode.spans.length ? Math.max.apply(null, barcode.spans.map(function (span) { return span[0] + span[1]; })) : 0;
+							const variants = [
+								{ price: label.price_dozen, uom: __("Dozen") },
+								{ price: label.price_nos, uom: __("Nos") },
+							];
+							variants.forEach(function (variant) {
+								$(
+									'<div class="diva-label-card">' +
+										'<div class="diva-label-name">' +
+										esc(label.item_name) +
+										"</div>" +
+										'<div class="diva-label-code">' +
+										esc(label.catalog_code || label.item_code) +
+										" · " +
+										esc(variant.uom) +
+										"</div>" +
+										barcode_svg(barcode.spans, modules_len) +
+										'<div class="diva-label-barcode">' +
+										esc(barcode.code || "") +
+										"</div>" +
+										'<div class="diva-label-price">' +
+										esc(variant.price) +
+										"</div>" +
+										"</div>"
+								).appendTo($print);
+							});
+						});
+						document.body.classList.add("diva-printing-labels");
+						window.print();
+						setTimeout(function () {
+							document.body.classList.remove("diva-printing-labels");
+						}, 800);
+					});
+			});
+
+			// ---- Receive ------------------------------------------------
+			const $receive = section(__("Receive purchase"));
+			const $receive_form = $(
+				'<div class="diva-ops-row">' +
+					field(__("Supplier"), '<select class="form-control diva-ops-rec-supplier"></select>') +
+					field(__("Warehouse"), '<select class="form-control diva-ops-rec-warehouse"></select>') +
+					field(__("Supplier Invoice No"), text_input("diva-ops-rec-bill")) +
+					"</div>" +
+					'<div class="diva-ops-lines"></div>' +
+					'<div class="diva-ops-row">' +
+					'<button type="button" class="btn btn-default btn-sm diva-ops-rec-add">' +
+					esc(__("Add line")) +
+					"</button></div>" +
+					'<div class="diva-ops-row">' +
+					field(__("Payment Mode"), '<select class="form-control diva-ops-rec-mode"></select>') +
+					field(__("Paid Amount"), text_input("diva-ops-rec-paid")) +
+					field(__("Reference No"), text_input("diva-ops-rec-ref")) +
+					'<button type="button" class="btn btn-primary btn-sm diva-ops-rec-submit">' +
+					esc(__("Receive")) +
+					"</button></div>"
+			).appendTo($receive);
+			const $rec_lines = $receive_form.filter(".diva-ops-lines");
+			line_row($rec_lines, true);
+			$receive_form.filter(".diva-ops-rec-add").on("click", function () {
+				line_row($rec_lines, true);
+			});
+			$receive_form.filter(".diva-ops-rec-submit").on("click", function () {
+				frappe
+					.xcall("diva_guard.ops_api.receive_purchase", {
+						supplier: $receive_form.find(".diva-ops-rec-supplier").val(),
+						warehouse: $receive_form.find(".diva-ops-rec-warehouse").val(),
+						bill_no: $receive_form.find(".diva-ops-rec-bill").val() || "",
+						items_json: JSON.stringify(collect_lines($rec_lines, true)),
+						payment_mode: $receive_form.find(".diva-ops-rec-mode").val() || "",
+						paid_amount: $receive_form.find(".diva-ops-rec-paid").val() || "",
+						reference_no: $receive_form.find(".diva-ops-rec-ref").val() || "",
+					})
+					.then(function (result) {
+						alert_ok(
+							__("Received: Purchase Invoice {0}", [
+								'<a href="/desk/purchase-invoice/' +
+									encodeURIComponent(result.purchase_invoice) +
+									'">' +
+									esc(result.purchase_invoice) +
+									"</a>",
+							])
+						);
+					});
+			});
+
+			// ---- Transfer -----------------------------------------------
+			const $transfer = section(__("Transfer stock"));
+			const $transfer_form = $(
+				'<div class="diva-ops-row">' +
+					field(__("From Warehouse"), '<select class="form-control diva-ops-tr-from"></select>') +
+					field(__("To Warehouse"), '<select class="form-control diva-ops-tr-to"></select>') +
+					'<label class="diva-ops-field"><span>' +
+					esc(__("Via Goods In Transit")) +
+					'</span><input type="checkbox" class="diva-ops-tr-via"></label>' +
+					"</div>" +
+					'<div class="diva-ops-lines"></div>' +
+					'<div class="diva-ops-row">' +
+					'<button type="button" class="btn btn-default btn-sm diva-ops-tr-add">' +
+					esc(__("Add line")) +
+					"</button>" +
+					'<button type="button" class="btn btn-primary btn-sm diva-ops-tr-submit">' +
+					esc(__("Transfer")) +
+					"</button></div>"
+			).appendTo($transfer);
+			const $tr_lines = $transfer_form.filter(".diva-ops-lines");
+			line_row($tr_lines, false);
+			$transfer_form.filter(".diva-ops-tr-add").on("click", function () {
+				line_row($tr_lines, false);
+			});
+			$transfer_form.filter(".diva-ops-tr-submit").on("click", function () {
+				frappe
+					.xcall("diva_guard.ops_api.transfer_stock", {
+						from_warehouse: $transfer_form.find(".diva-ops-tr-from").val(),
+						to_warehouse: $transfer_form.find(".diva-ops-tr-to").val(),
+						items_json: JSON.stringify(collect_lines($tr_lines, false)),
+						via_in_transit: $transfer_form.find(".diva-ops-tr-via").is(":checked") ? 1 : 0,
+					})
+					.then(function (result) {
+						alert_ok(
+							__("Transferred: {0}", [
+								(result.stock_entries || []).map(esc).join(", "),
+							])
+						);
+					});
+			});
+
+			// ---- Count ----------------------------------------------------
+			const $count = section(__("Count stock"));
+			const $count_form = $(
+				'<div class="diva-ops-row">' +
+					field(__("Warehouse"), '<select class="form-control diva-ops-ct-warehouse"></select>') +
+					"</div>" +
+					'<div class="diva-ops-lines"></div>' +
+					'<div class="diva-ops-row">' +
+					'<button type="button" class="btn btn-default btn-sm diva-ops-ct-add">' +
+					esc(__("Add line")) +
+					"</button>" +
+					'<button type="button" class="btn btn-primary btn-sm diva-ops-ct-submit">' +
+					esc(__("Save count")) +
+					"</button></div>"
+			).appendTo($count);
+			const $ct_lines = $count_form.filter(".diva-ops-lines");
+			line_row($ct_lines, false);
+			$count_form.filter(".diva-ops-ct-add").on("click", function () {
+				line_row($ct_lines, false);
+			});
+			$count_form.filter(".diva-ops-ct-submit").on("click", function () {
+				frappe
+					.xcall("diva_guard.ops_api.count_stock", {
+						warehouse: $count_form.find(".diva-ops-ct-warehouse").val(),
+						items_json: JSON.stringify(collect_lines($ct_lines, false)),
+					})
+					.then(function (result) {
+						alert_ok(
+							__("Count saved: {0}", [
+								'<a href="/desk/stock-reconciliation/' +
+									encodeURIComponent(result.stock_reconciliation) +
+									'">' +
+									esc(result.stock_reconciliation) +
+									"</a>",
+							])
+						);
+					});
+			});
+
+			// ---- Collect --------------------------------------------------
+			const $collect = section(__("Collect payment"));
+			const $collect_form = $(
+				'<div class="diva-ops-row">' +
+					field(
+						__("Party Type"),
+						'<select class="form-control diva-ops-co-type">' +
+							'<option value="Customer">' +
+							esc(__("Customer")) +
+							"</option>" +
+							'<option value="Supplier">' +
+							esc(__("Supplier")) +
+							"</option></select>"
+					) +
+					field(__("Party"), text_input("diva-ops-co-party")) +
+					'<button type="button" class="btn btn-default btn-sm diva-ops-co-load">' +
+					esc(__("Load balance")) +
+					"</button></div>" +
+					'<div class="diva-ops-co-summary"></div>' +
+					'<div class="diva-ops-row">' +
+					field(__("Amount"), text_input("diva-ops-co-amount")) +
+					field(__("Payment Mode"), '<select class="form-control diva-ops-co-mode"></select>') +
+					field(__("Reference No"), text_input("diva-ops-co-ref")) +
+					'<button type="button" class="btn btn-default btn-sm diva-ops-co-preview">' +
+					esc(__("Preview")) +
+					"</button>" +
+					'<button type="button" class="btn btn-primary btn-sm diva-ops-co-pay">' +
+					esc(__("Collect payment")) +
+					"</button></div>" +
+					'<div class="diva-ops-co-preview-result"></div>'
+			).appendTo($collect);
+			const $co_summary = $collect_form.filter(".diva-ops-co-summary");
+			const $co_preview = $collect_form.filter(".diva-ops-co-preview-result");
+			let collect_company = "";
+
+			function co_args() {
+				return {
+					party_type: $collect_form.find(".diva-ops-co-type").val(),
+					party: ($collect_form.find(".diva-ops-co-party").val() || "").trim(),
+				};
+			}
+
+			$collect_form.find(".diva-ops-co-load").on("click", function () {
+				const args = co_args();
+				frappe
+					.xcall("diva_guard.desk_api.party_payment_summary", args)
+					.then(function (summary) {
+						collect_company =
+							summary.companies && summary.companies.length === 1
+								? summary.companies[0].company
+								: "";
+						$co_summary.html(
+							"<div>" +
+								esc(__("Net outstanding")) +
+								": <strong>" +
+								esc(summary.net_outstanding) +
+								" " +
+								esc(
+									(summary.companies &&
+										summary.companies[0] &&
+										summary.companies[0].currency) ||
+										""
+								) +
+								"</strong></div>"
+						);
+					});
+			});
+
+			$collect_form.find(".diva-ops-co-preview").on("click", function () {
+				const args = co_args();
+				args.company = collect_company;
+				args.amount = $collect_form.find(".diva-ops-co-amount").val() || 0;
+				frappe
+					.xcall("diva_guard.desk_api.preview_party_payment", args)
+					.then(function (preview) {
+						collect_company = preview.company;
+						const rows = (preview.allocations || [])
+							.map(function (row) {
+								return (
+									"<tr><td>" +
+									esc(row.invoice) +
+									"</td><td>" +
+									esc(row.outstanding) +
+									"</td><td>" +
+									esc(row.allocated) +
+									"</td><td>" +
+									esc(row.remaining_after) +
+									"</td></tr>"
+								);
+							})
+							.join("");
+						$co_preview.html(
+							'<div class="table-responsive"><table class="table table-sm"><thead><tr><th>' +
+								esc(__("Invoice")) +
+								"</th><th>" +
+								esc(__("Outstanding")) +
+								"</th><th>" +
+								esc(__("Allocated")) +
+								"</th><th>" +
+								esc(__("Remaining")) +
+								"</th></tr></thead><tbody>" +
+								rows +
+								"</tbody></table></div>"
+						);
+					});
+			});
+
+			$collect_form.find(".diva-ops-co-pay").on("click", function () {
+				const args = co_args();
+				frappe
+					.xcall("diva_guard.desk_api.pay_party", {
+						party_type: args.party_type,
+						party: args.party,
+						company: collect_company,
+						amount: $collect_form.find(".diva-ops-co-amount").val() || 0,
+						mode_of_payment: $collect_form.find(".diva-ops-co-mode").val() || "",
+						reference_no: $collect_form.find(".diva-ops-co-ref").val() || "",
+						request_token: request_token(),
+					})
+					.then(function (result) {
+						alert_ok(
+							result.payment_entry
+								? __("Payment {0} submitted.", [
+										'<a href="/desk/payment-entry/' +
+											encodeURIComponent(result.payment_entry) +
+											'">' +
+											esc(result.payment_entry) +
+											"</a>",
+                                  ])
+								: __("Unallocated payments applied.")
+						);
+						$collect_form.find(".diva-ops-co-load").click();
+					});
+			});
+
+			// ---- Expenses ---------------------------------------------------
+			const $expense = section(__("Expenses"));
+			const $expense_form = $(
+				'<div class="diva-ops-row">' +
+					field(__("Expense Account"), '<select class="form-control diva-ops-ex-account"></select>') +
+					field(__("Paid From"), '<select class="form-control diva-ops-ex-from"></select>') +
+					field(__("Amount"), text_input("diva-ops-ex-amount")) +
+					field(__("Date"), '<input type="date" class="form-control diva-ops-ex-date">') +
+					"</div>" +
+					'<div class="diva-ops-row">' +
+					field(__("Category"), text_input("diva-ops-ex-category")) +
+					field(__("Remark"), text_input("diva-ops-ex-remark")) +
+					field(__("Receipt"), '<input type="file" class="diva-ops-ex-receipt">') +
+					'<button type="button" class="btn btn-primary btn-sm diva-ops-ex-submit">' +
+					esc(__("Record expense")) +
+					"</button></div>" +
+					'<div class="diva-ops-ex-list"></div>'
+			).appendTo($expense);
+			const $ex_list = $expense_form.filter(".diva-ops-ex-list");
+
+			function load_expenses() {
+				frappe.xcall("diva_guard.ops_api.list_expenses", { limit: 20 }).then(function (data) {
+					const rows = (data.expenses || [])
+						.map(function (row) {
+							return (
+								"<tr><td>" +
+								esc(row.posting_date) +
+								"</td><td>" +
+								esc(row.account) +
+								"</td><td>" +
+								esc(row.amount) +
+								"</td><td>" +
+								esc(row.remark) +
+								"</td><td>" +
+								(row.has_receipt ? esc(__("Receipt attached")) : "") +
+								"</td></tr>"
+							);
+						})
+						.join("");
+					$ex_list.html(
+						'<div class="table-responsive"><table class="table table-sm"><thead><tr><th>' +
+							esc(__("Date")) +
+							"</th><th>" +
+							esc(__("Expense Account")) +
+							"</th><th>" +
+							esc(__("Amount")) +
+							"</th><th>" +
+							esc(__("Remark")) +
+							"</th><th>" +
+							esc(__("Receipt")) +
+							"</th></tr></thead><tbody>" +
+							rows +
+							"</tbody></table></div>"
+					);
+				});
+			}
+
+			$expense_form.find(".diva-ops-ex-submit").on("click", async function () {
+				const file = $expense_form.find(".diva-ops-ex-receipt")[0].files[0];
+				let receipt_b64 = "";
+				let receipt_filename = "";
+				if (file) {
+					receipt_b64 = await read_file_base64(file);
+					receipt_filename = file.name;
+				}
+				frappe
+					.xcall("diva_guard.ops_api.create_expense", {
+						account: $expense_form.find(".diva-ops-ex-account").val(),
+						paid_from: $expense_form.find(".diva-ops-ex-from").val(),
+						amount: $expense_form.find(".diva-ops-ex-amount").val() || "",
+						posting_date: $expense_form.find(".diva-ops-ex-date").val() || "",
+						category: $expense_form.find(".diva-ops-ex-category").val() || "",
+						remark: $expense_form.find(".diva-ops-ex-remark").val() || "",
+						receipt_b64: receipt_b64,
+						receipt_filename: receipt_filename,
+					})
+					.then(function (result) {
+						alert_ok(__("Expense recorded: {0}", [esc(result.journal_entry)]));
+						load_expenses();
+					});
+			});
+
+			// ---- Options ------------------------------------------------------
+			frappe
+				.xcall("diva_guard.ops_api.get_ops_options", {})
+				.then(function (data) {
+					options = data;
+					$receive_form.find(".diva-ops-rec-supplier").html(
+						options_html(
+							(data.suppliers || []).map(function (s) {
+								return s.name;
+							})
+						)
+					);
+					$receive_form.find(".diva-ops-rec-warehouse").html(
+						options_html(data.warehouses, data.default_warehouse)
+					);
+					$receive_form.find(".diva-ops-rec-mode").html(
+						'<option value=""></option>' + options_html(data.payment_modes)
+					);
+					$transfer_form.find(".diva-ops-tr-from").html(
+						options_html(data.warehouses, data.default_warehouse)
+					);
+					$transfer_form.find(".diva-ops-tr-to").html(options_html(data.warehouses));
+					$count_form.find(".diva-ops-ct-warehouse").html(
+						options_html(data.warehouses, data.default_warehouse)
+					);
+					$collect_form.find(".diva-ops-co-mode").html(
+						options_html(data.payment_modes)
+					);
+					$expense_form.find(".diva-ops-ex-account").html(
+						options_html(data.expense_accounts)
+					);
+					$expense_form.find(".diva-ops-ex-from").html(
+						options_html(data.cash_bank_accounts)
+					);
+					load_expenses();
+				})
+				.catch(function () {
+					$body.prepend(
+						'<div class="text-danger">' +
+							esc(__("Could not load the Ops page.")) +
+							"</div>"
+					);
+				});
+		},
+	};
+})();

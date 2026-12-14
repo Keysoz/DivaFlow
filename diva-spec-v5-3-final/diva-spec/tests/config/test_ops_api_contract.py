@@ -89,3 +89,31 @@ def test_labels_use_rules_engine_ean_spans_and_decimal_prices() -> None:
     rules = BARCODE.read_text(encoding="utf-8")
     for fn in ("def ean13_modules(", "def ean8_modules(", "def bar_spans("):
         assert fn in rules, fn
+
+
+def test_ops_desk_page_wiring() -> None:
+    page_dir = ROOT / "apps/diva_desk/diva_desk/diva_desk/page/diva_ops"
+    assert (page_dir / "diva_ops.json").exists()
+    assert (page_dir / "diva_ops.js").exists()
+    stub = (page_dir / "diva_ops.js").read_text(encoding="utf-8")
+    assert 'frappe.pages["diva-ops"].on_page_load' in stub
+    assert "/assets/diva_desk/js/diva_ops.js" in stub
+    renderer = (ROOT / "apps/diva_desk/diva_desk/public/js/diva_ops.js").read_text(encoding="utf-8")
+    for method in (
+        "diva_guard.ops_api.get_ops_options",
+        "diva_guard.ops_api.receive_purchase",
+        "diva_guard.ops_api.transfer_stock",
+        "diva_guard.ops_api.count_stock",
+        "diva_guard.ops_api.create_expense",
+        "diva_guard.ops_api.list_expenses",
+        "diva_guard.ops_api.ops_labels_data",
+        "diva_guard.desk_api.global_search",
+        "diva_guard.desk_api.party_payment_summary",
+        "diva_guard.desk_api.preview_party_payment",
+        "diva_guard.desk_api.pay_party",
+    ):
+        assert method in renderer, method
+    desk_js = (ROOT / "apps/diva_desk/diva_desk/public/js/diva_desk.js").read_text(encoding="utf-8")
+    assert '"diva-ops"' in desk_js
+    flow_js = (ROOT / "apps/diva_desk/diva_desk/public/js/diva_flow.js").read_text(encoding="utf-8")
+    assert "/desk/diva-ops" in flow_js

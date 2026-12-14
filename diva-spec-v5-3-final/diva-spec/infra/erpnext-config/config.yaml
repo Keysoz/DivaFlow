@@ -4162,6 +4162,126 @@ records:
     match: { language: ar, source_text: "{0} must be a number" }
     set: { translated_text: "يجب أن يكون {0} رقمًا" }
 
+  # DEC-148: Desk Ops page strings (E-13/E-10). Draft Arabic; native
+  # Egyptian review requested in the pull request.
+  - doctype: Translation
+    match: { language: ar, source_text: "Add" }
+    set: { translated_text: "إضافة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Add line" }
+    set: { translated_text: "إضافة سطر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Category" }
+    set: { translated_text: "التصنيف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Collect payment" }
+    set: { translated_text: "تحصيل دفعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the Ops page." }
+    set: { translated_text: "تعذر تحميل صفحة العمليات." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not search items." }
+    set: { translated_text: "تعذر البحث في الأصناف." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Count saved: {0}" }
+    set: { translated_text: "تم حفظ الجرد: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Count stock" }
+    set: { translated_text: "جرد المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expense recorded: {0}" }
+    set: { translated_text: "تم تسجيل المصروف: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expenses" }
+    set: { translated_text: "المصروفات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "From Warehouse" }
+    set: { translated_text: "من مخزن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Labels" }
+    set: { translated_text: "الملصقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Load balance" }
+    set: { translated_text: "تحميل الرصيد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Net outstanding" }
+    set: { translated_text: "الصافي المستحق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party" }
+    set: { translated_text: "الطرف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party Type" }
+    set: { translated_text: "نوع الطرف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Mode" }
+    set: { translated_text: "طريقة الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Qty (Dozen)" }
+    set: { translated_text: "الكمية (دستة)" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Rate / Dozen" }
+    set: { translated_text: "السعر / دستة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receipt" }
+    set: { translated_text: "الإيصال" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receipt attached" }
+    set: { translated_text: "يوجد إيصال" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive" }
+    set: { translated_text: "استلام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive purchase" }
+    set: { translated_text: "استلام مشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Received: Purchase Invoice {0}" }
+    set: { translated_text: "تم الاستلام: فاتورة مشتريات {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Record expense" }
+    set: { translated_text: "تسجيل مصروف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Remark" }
+    set: { translated_text: "ملاحظة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Remove" }
+    set: { translated_text: "إزالة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Save count" }
+    set: { translated_text: "حفظ الجرد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Search" }
+    set: { translated_text: "بحث" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Search and add at least one item" }
+    set: { translated_text: "ابحث وأضف صنفًا واحدًا على الأقل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Search items" }
+    set: { translated_text: "البحث في الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Selected for labels" }
+    set: { translated_text: "المحدد للملصقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Ops" }
+    set: { translated_text: "عمليات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplier Invoice No" }
+    set: { translated_text: "رقم فاتورة المورد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "To Warehouse" }
+    set: { translated_text: "إلى مخزن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transfer" }
+    set: { translated_text: "نقل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transfer stock" }
+    set: { translated_text: "نقل المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transferred: {0}" }
+    set: { translated_text: "تم النقل: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Via Goods In Transit" }
+    set: { translated_text: "عبر بضاعة في الطريق" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /desk/diva-store after login.

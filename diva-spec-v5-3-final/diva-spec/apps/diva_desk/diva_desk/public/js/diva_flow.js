@@ -681,6 +681,7 @@
 				{ label: () => t("New Stock Entry"), icon: "clipboard", href: "/desk/stock-entry/new", can: (can) => can.inventory },
 				{ label: () => t("Stock Entries"), icon: "clipboard", href: "/desk/stock-entry", can: (can) => can.inventory },
 				{ label: () => t("Product Info"), icon: "search", href: "/product_info", can: () => true },
+				{ label: () => t("Stock Ops"), icon: "clipboard", href: "/desk/diva-ops", can: () => true },
 			],
 		},
 		{

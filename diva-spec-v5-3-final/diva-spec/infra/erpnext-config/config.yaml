@@ -2228,7 +2228,7 @@ records:
     set: { translated_text: "يُرجى السماح بالنوافذ المنبثقة لطباعة الملصق." }
   - doctype: Translation
     match: { language: ar, source_text: "Pay" }
-    set: { translated_text: "سداد" }
+    set: { translated_text: "تسديد" }
   - doctype: Translation
     match: { language: ar, source_text: "Print" }
     set: { translated_text: "طباعة" }

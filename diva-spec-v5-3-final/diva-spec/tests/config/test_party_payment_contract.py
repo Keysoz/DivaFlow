@@ -67,6 +67,10 @@ def test_party_pay_js_is_loaded_and_gated() -> None:
     assert '"diva_guard.desk_api.preview_party_payment"' in source
     assert '"diva_guard.desk_api.pay_party"' in source
     assert "add_custom_button" in source
+    # Plain Pay label (no amount); the amount is always typed manually.
+    assert 'add_custom_button(__("Pay")' in source
+    assert '__("Pay {0}", [money' not in source
+    assert "default: default_company" not in source
     assert "disable_primary_action" in source
     assert "request_token: token" in source
     # The client never posts a Payment Entry itself.

@@ -69,7 +69,6 @@
 				label: __("Amount to pay"),
 				fieldtype: "Currency",
 				reqd: 1,
-				default: default_company ? company_total(default_company) : "",
 			},
 			{
 				fieldname: "mode_of_payment",
@@ -232,11 +231,7 @@
 
 		dialog.show();
 		if (companies.length > 1) {
-			dialog.fields_dict.company.$input.on("change", () => {
-				const total = company_total(dialog.get_value("company"));
-				if (total > 0) dialog.set_value("amount", total);
-				schedule_preview();
-			});
+			dialog.fields_dict.company.$input.on("change", schedule_preview);
 		}
 		dialog.fields_dict.amount.$input.on("input", schedule_preview);
 		setTimeout(() => dialog.fields_dict.amount.$input.trigger("focus"), 150);
@@ -253,14 +248,7 @@
 			.then((summary) => {
 				if (!summary || !summary.can_pay) return;
 				if (flt(summary.total_outstanding) <= 0) return;
-				const single =
-					(summary.companies || []).length === 1
-						? summary.companies[0]
-						: null;
-				const label = single
-					? __("Pay {0}", [money(single.total_outstanding, single.currency)])
-					: __("Pay");
-				frm.add_custom_button(label, () =>
+				frm.add_custom_button(__("Pay"), () =>
 					open_party_pay_dialog(frm, summary, party_type)
 				);
 			})

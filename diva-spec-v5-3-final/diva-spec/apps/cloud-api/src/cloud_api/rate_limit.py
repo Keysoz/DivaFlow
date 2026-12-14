@@ -57,10 +57,7 @@ class RateLimitMiddleware:
             return
         settings = get_settings()
         path = str(scope.get("path", ""))
-        if (
-            not settings.rate_limit_enabled
-            or not path.startswith(AUTH_PATH_PREFIXES)
-        ):
+        if not settings.rate_limit_enabled or not path.startswith(AUTH_PATH_PREFIXES):
             await self.app(scope, receive, send)
             return
         request = Request(scope, receive=receive)

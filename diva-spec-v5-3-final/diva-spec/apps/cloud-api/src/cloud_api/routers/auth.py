@@ -273,11 +273,7 @@ def login(
         )
         db.commit()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
-    if (
-        settings.require_email_verified
-        and user.role != "owner"
-        and user.email_verified_at is None
-    ):
+    if settings.require_email_verified and user.role != "owner" and user.email_verified_at is None:
         record_audit(
             db,
             actor=user.email,
@@ -325,9 +321,7 @@ def _revoke_all(db: Session, user_id: int) -> None:
 
 
 @router.get("/verify-email")
-def verify_email(
-    request: Request, token: str, db: Session = Depends(get_db)
-) -> dict[str, str]:
+def verify_email(request: Request, token: str, db: Session = Depends(get_db)) -> dict[str, str]:
     """Consume a verification token (link from the invite email)."""
     user = verify_email_token(db, token)
     if user is None:

@@ -173,3 +173,89 @@ def test_block_files_are_loaded_into_reviewable_fields(tmp_path: Path) -> None:
         "script": "void 0;",
         "style": ".a{}",
     }
+
+
+class _FakeSidebarClient:
+    """List + document reads for one Custom Sidebar layer, calls recorded."""
+
+    def __init__(self, existing: dict[str, Any] | None = None) -> None:
+        self.calls: list[tuple[str, str, dict[str, Any]]] = []
+        self.existing = existing
+
+    def get(self, path: str) -> dict[str, Any]:
+        if "/Custom%20Sidebar?" in path or path.endswith("/Custom%20Sidebar"):
+            if self.existing is None:
+                return {"data": []}
+            return {
+                "data": [
+                    {
+                        "name": self.existing["name"],
+                        "module": self.existing["module"],
+                        "user": self.existing.get("user") or "",
+                    }
+                ]
+            }
+        return {"data": self.existing}
+
+    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        self.calls.append(("POST", path, payload))
+        return {}
+
+    def put(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        self.calls.append(("PUT", path, payload))
+        return {}
+
+
+def _sidebar_entry() -> dict[str, Any]:
+    return {
+        "module": "Custom Reports",
+        "user": "",
+        "sidebar_items": [
+            {
+                "type": "Link",
+                "label": "Dashboard",
+                "link_type": "Workspace",
+                "link_to": "Diva Store",
+                "icon": "house",
+                "added": 1,
+                "hidden": 0,
+            },
+            {
+                "type": "Link",
+                "label": "Analytics",
+                "link_type": "URL",
+                "url": "/desk/diva-store#analytics",
+                "icon": "chart-column",
+                "added": 1,
+                "hidden": 0,
+            },
+        ],
+    }
+
+
+def test_custom_sidebar_create_noop_update() -> None:
+    from apply_desk import apply_custom_sidebars
+
+    entry = _sidebar_entry()
+    # Create: no layer for the module yet.
+    client = _FakeSidebarClient()
+    assert apply_custom_sidebars(cast(Any, client), [entry], apply=True) == 1
+    assert client.calls[0][0] == "POST"
+    assert client.calls[0][2]["module"] == "Custom Reports"
+    assert client.calls[0][2]["sidebar_items"] == entry["sidebar_items"]
+    # Noop: stored rows already match the desired ones.
+    stored = {
+        "name": "abc123",
+        "module": "Custom Reports",
+        "user": "",
+        "sidebar_items": [dict(row) for row in entry["sidebar_items"]],
+    }
+    client = _FakeSidebarClient(stored)
+    assert apply_custom_sidebars(cast(Any, client), [entry], apply=True) == 0
+    assert client.calls == []
+    # Update: one stored label drifted.
+    stored["sidebar_items"][0]["label"] = "Home"
+    client = _FakeSidebarClient(stored)
+    assert apply_custom_sidebars(cast(Any, client), [entry], apply=True) == 1
+    assert client.calls[0][0] == "PUT"
+    assert "abc123" in client.calls[0][1]

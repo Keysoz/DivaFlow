@@ -150,6 +150,12 @@ def test_the_browser_only_formats_money() -> None:
     # Number() appears only for geometry ratios, after the money formatter.
     geometry = source[source.index("function share(") :]
     assert "Number(" in geometry
+    # DEC-140: compact KPI display is string maths only, exact value in title.
+    compact = source[source.index("function compact_money") : source.index("function share(")]
+    assert "Number(" not in compact
+    assert "parseFloat" not in compact
+    assert 'title="' in source and "kpi_display(kpi)" in source
+    assert 't("K")' in source and 't("M")' in source and 't("B")' in source
     # No client-side money totals: the server sends `total` per panel.
     assert "reduce((total" not in source
     assert "data.total" in source or "parts.total" in source
@@ -163,11 +169,14 @@ def test_alerts_count_categories_not_records() -> None:
     source = _flow()
     # Heading is the number of categories with an issue, matching the
     # reference ("2 items require attention" for receipts + low stock).
-    heading = (
-        'items.length === 1 ? t("1 item requires attention:") '
-        ': t("{0} items require attention:", [items.length])'
-    )
-    assert heading in source
+    assert 't("1 item requires attention:")' in source
+    assert 't("{0} items require attention:", [items.length])' in source
+    # DEC-140: exactly one bar; warnings merge into it, no second strip.
+    assert "function render_alerts(alerts, warnings)" in source
+    assert "df-alert-warning" in source
+    assert "render_warnings" not in source
+    assert "data-config" not in source
+    assert source.count('<div class="df-alerts" data-alerts') == 1
     # Each category is a chip with its own count and a real destination.
     assert 'class="df-alert-chip"' in source
     assert "/desk/purchase-receipt?status=" in source
@@ -181,9 +190,12 @@ def test_alerts_count_categories_not_records() -> None:
 
 def test_layout_order_is_structural() -> None:
     source = _flow()
-    # Band order: header, nav, KPIs, alerts, actions, analytics. The shell is
-    # a list, so index order is the rendered order at every breakpoint.
-    order = ["df-head", "df-nav", "df-kpis", "df-alerts", "df-actions", "df-analytics"]
+    # Band order: header, KPIs, alerts, actions, analytics (DEC-140: the
+    # nav strip moved to the ERPNext sidebar). The shell is a list, so index
+    # order is the rendered order at every breakpoint.
+    assert "df-nav" not in source
+    assert "render_nav" not in source
+    order = ["df-head", "df-kpis", "df-alerts", "df-actions", "df-analytics"]
     positions = [source.index(marker) for marker in order]
     assert positions == sorted(positions), positions
     # The reference's four Quick Actions and six panels.
@@ -238,3 +250,51 @@ def test_the_block_is_declared_once_and_applied_as_data() -> None:
     # Legacy bands are cleared so a re-apply deletes the stored rows.
     for field in ("shortcuts", "charts", "number_cards", "links"):
         assert store[field] == [], field
+
+
+def test_panels_are_equal_and_analytics_hash_scrolls() -> None:
+    source = _flow()
+    # DEC-140: six equal panels; no wide/full spans, sub-label under title.
+    assert "wide: true" not in source
+    assert "full: true" not in source
+    assert "panel_class" not in source
+    assert "df-panel-title-row" in source
+    assert 'id="analytics"' in source
+    assert "scroll_to_analytics" in source
+    assert "hashchange" in source
+
+
+def test_sidebar_rows_are_declared_in_desk_yaml() -> None:
+    import hashlib
+
+    config = _desk()
+    sidebars = config["custom_sidebars"]
+    assert len(sidebars) == 1
+    layer = sidebars[0]
+    assert layer["module"] == "Custom Reports"
+    assert layer.get("user", "") == ""
+    rows = layer["sidebar_items"]
+    visible = [row for row in rows if not row.get("hidden")]
+    assert [row["label"] for row in visible] == [
+        "Dashboard",
+        "Sales",
+        "Purchasing",
+        "Inventory",
+        "Accounts",
+        "Reports",
+        "Diva Guard",
+        "Settings",
+        "Analytics",
+    ]
+    assert all(row.get("added") == 1 for row in visible)
+    assert visible[-1]["url"] == "/desk/diva-store#analytics"
+    hidden = [row for row in rows if row.get("hidden")]
+    assert [row["label"] for row in hidden] == [
+        "Reports",
+        "Party Statement",
+        "Diva Low Stock",
+        "Diva Reports",
+    ]
+    assert all(row.get("added", 0) == 0 for row in hidden)
+    section = hidden[0]
+    assert section["key"] == hashlib.sha1(b"Section Break|Reports").hexdigest()[:10]

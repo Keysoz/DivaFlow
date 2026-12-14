@@ -2697,6 +2697,26 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Dashboard" }
     set: { translated_text: "لوحة التحكم" }
+  # DEC-140: sidebar labels, Quick Action hints and the single alerts bar.
+  # Draft Arabic; a native reviewer owns the final wording (DEC-102).
+  - doctype: Translation
+    match: { language: ar, source_text: "Analytics" }
+    set: { translated_text: "التحليلات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Create purchase order" }
+    set: { translated_text: "إنشاء أمر شراء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Update stock" }
+    set: { translated_text: "تحديث المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Create invoice" }
+    set: { translated_text: "إنشاء فاتورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Start selling" }
+    set: { translated_text: "ابدأ البيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Configuration notice:" }
+    set: { translated_text: "ملاحظة إعداد:" }
   - doctype: Translation
     match: { language: ar, source_text: "Purchasing" }
     set: { translated_text: "المشتريات" }

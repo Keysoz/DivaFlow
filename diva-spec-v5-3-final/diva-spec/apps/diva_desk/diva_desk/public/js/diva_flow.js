@@ -1,4 +1,4 @@
-/* DivaFlow Overview renderer (DEC-139).
+/* DivaFlow Overview renderer (DEC-139, refined DEC-140).
  *
  * One Workspace Custom Block mounts this file inside its shadow root; the
  * block document holds a copy of this text, so it stays data applied through
@@ -111,12 +111,78 @@
 		return t(code) + " " + money(value);
 	}
 
+	/* Compact display (DEC-140): shift the decimal point of the server's
+	   Decimal string with character maths only, never with a numeric conversion.
+	   The exact amount stays in the `title` tooltip (see render_kpis). */
+	function increment_digits(digits) {
+		let carry = 1;
+		let out = digits;
+		for (let i = out.length - 1; i >= 0 && carry; i--) {
+			const next = String.fromCharCode(out.charCodeAt(i) + carry);
+			carry = next === ":" ? 1 : 0;
+			out = out.slice(0, i) + (carry ? "0" : next) + out.slice(i + 1);
+		}
+		return carry ? "1" + out : out;
+	}
+
+	function decimal_parts(value) {
+		const text = String(value === null || value === undefined ? "0" : value).trim();
+		const negative = text.charAt(0) === "-";
+		const body = negative ? text.slice(1) : text;
+		const parts = body.split(".");
+		return { negative: negative, whole: (parts[0] || "0").replace(/^0+(?=\d)/, ""), fraction: parts[1] || "" };
+	}
+
+	function scaled_decimal(value, places) {
+		const parsed = decimal_parts(value);
+		const all = parsed.whole + parsed.fraction;
+		const point = parsed.whole.length - places;
+		let whole;
+		let fraction;
+		if (point <= 0) {
+			whole = "0";
+			fraction = "0".repeat(-point) + all;
+		} else {
+			whole = all.slice(0, point) || "0";
+			fraction = all.slice(point);
+		}
+		let kept = (fraction + "00").slice(0, 2);
+		if (fraction.charAt(2) >= "5") {
+			if (kept === "99") {
+				whole = increment_digits(whole);
+				kept = "00";
+			} else {
+				kept = increment_digits(kept.padStart(2, "0")).slice(-2);
+			}
+		}
+		whole = whole.replace(/^0+(?=\d)/, "") || "0";
+		return (parsed.negative ? "-" : "") + whole + "." + kept;
+	}
+
+	function compact_money(value) {
+		const parsed = decimal_parts(value);
+		const digits = parsed.whole.replace(/^0+(?=\d)/, "").length;
+		if (digits <= 3) return money(value);
+		if (digits <= 6) return scaled_decimal(value, 3) + " " + t("K");
+		if (digits <= 9) return scaled_decimal(value, 6) + " " + t("M");
+		return scaled_decimal(value, 9) + " " + t("B");
+	}
+
+	function compact_currency(value) {
+		const code = (state.overview && state.overview.currency) || "EGP";
+		return t(code) + " " + compact_money(value);
+	}
+
 	function count(value) {
 		return String(value === null || value === undefined ? "0" : value);
 	}
 
 	function kpi_value(kpi) {
 		return kpi.kind === "money" ? currency(kpi.value) : count(kpi.value);
+	}
+
+	function kpi_display(kpi) {
+		return kpi.kind === "money" ? compact_currency(kpi.value) : count(kpi.value);
 	}
 
 	function percent(value) {
@@ -168,7 +234,8 @@
 	}
 
 	// ------------------------------------------------------------------
-	// Static shell: header, nav, KPI strip, alerts, actions, analytics.
+	// Static shell: header, KPI strip, alerts, actions, analytics (DEC-140:
+	// navigation lives in the ERPNext sidebar, not in this block).
 	// ------------------------------------------------------------------
 	const shell = [
 		'<header class="df-head">',
@@ -192,15 +259,13 @@
 		'  <span data-error-text></span>',
 		'  <button type="button" class="df-btn" data-retry>' + t("Retry") + "</button>",
 		"</div>",
-		'<nav class="df-nav" data-nav aria-label="' + esc(t("DivaFlow navigation")) + '" hidden></nav>',
 		'<section class="df-kpis" data-kpis aria-label="' + esc(t("Key figures")) + '"></section>',
 		'<div class="df-alerts" data-alerts role="status" hidden></div>',
-		'<div class="df-config" data-config role="alert" hidden></div>',
 		'<section class="df-actions" data-actions aria-labelledby="df-actions-title" hidden>',
 		'  <h2 class="df-section-title" id="df-actions-title">' + icon("bolt") + "<span>" + t("Quick Actions") + "</span></h2>",
 		'  <div class="df-action-grid" data-action-grid></div>',
 		"</section>",
-		'<section class="df-analytics" data-analytics aria-labelledby="df-analytics-title" hidden>',
+		'<section class="df-analytics" id="analytics" data-analytics aria-labelledby="df-analytics-title" hidden>',
 		'  <h2 class="df-section-title" id="df-analytics-title">' + icon("chart") + "<span>" + t("Analytics & Insights") + "</span></h2>",
 		'  <div class="df-panel-grid" data-panel-grid></div>',
 		"</section>",
@@ -243,25 +308,18 @@
 		const grid = host.querySelector("[data-panel-grid]");
 		grid.innerHTML = PANELS.map(
 			(panel) =>
-				'<article class="df-panel df-card ' +
-				panel_class(panel) +
-				'"><header class="df-panel-head">' +
+				'<article class="df-panel df-card"><header class="df-panel-head">' +
+				'<span class="df-panel-title-row">' +
 				icon(panel.icon) +
 				"<h3>" +
 				esc(panel.title()) +
-				"</h3></header>" +
+				"</h3></span></header>" +
 				'<div class="df-panel-body"><span class="df-skeleton df-skeleton--chart"></span></div></article>'
 		).join("");
 	}
 
-	function panel_class(panel) {
-		if (panel.full) return "df-panel--full";
-		if (panel.wide) return "df-panel--wide";
-		return "";
-	}
-
 	// ------------------------------------------------------------------
-	// Overview: greeting, nav, KPIs, alerts, actions, panels.
+	// Overview: greeting, KPIs, alerts, actions, panels.
 	// ------------------------------------------------------------------
 	function render_overview() {
 		const overview = state.overview;
@@ -273,49 +331,12 @@
 		const select = host.querySelector("[data-range-select]");
 		select.value = state.preset;
 		select.title = range_label();
-		render_nav(overview.can);
 		render_kpis(overview.kpis);
-		render_alerts(overview.alerts);
-		render_warnings(overview.warnings);
+		render_alerts(overview.alerts, overview.warnings);
 		render_actions(overview.can);
 		render_panels(overview.can);
+		scroll_to_analytics();
 		load_charts();
-	}
-
-	function render_nav(can) {
-		const items = [
-			{ label: t("Dashboard"), href: "/desk/diva-store", active: true },
-			{ label: t("Sales"), href: "/desk/sales-invoice", can: can.sales },
-			{ label: t("Purchasing"), href: "/desk/purchase-invoice", can: can.purchasing },
-			{ label: t("Inventory"), href: "/desk/item", can: can.inventory },
-			{ label: t("Accounts"), href: "/desk/payment-entry", can: can.accounts },
-			{ label: t("Reports"), href: "/desk/diva-reports", can: can.accounts || can.sales },
-		];
-		const extra = [
-			{ label: t("Diva Guard"), href: "/desk/diva-guard", can: can.approvals, icon: "shield" },
-			{ label: t("Settings"), href: "/desk/diva-store-settings", can: can.settings, icon: "settings" },
-		];
-		const link = (item) =>
-			'<a class="df-nav-link' +
-			(item.active ? " is-active" : "") +
-			'" href="' +
-			esc(item.href) +
-			'"' +
-			(item.active ? ' aria-current="page"' : "") +
-			">" +
-			(item.icon ? icon(item.icon) : "") +
-			"<span>" +
-			esc(item.label) +
-			"</span></a>";
-		const nav = host.querySelector("[data-nav]");
-		nav.innerHTML =
-			'<div class="df-nav-group">' +
-			items.filter((item) => item.can !== false).map(link).join("") +
-			"</div>" +
-			'<div class="df-nav-group df-nav-group--end">' +
-			extra.filter((item) => item.can !== false).map(link).join("") +
-			"</div>";
-		nav.hidden = false;
 	}
 
 	const KPI_ORDER = ["sales_today", "sales_range", "stock_value", "active_customers", "receivables"];
@@ -377,8 +398,10 @@
 					icon(meta.icon) +
 					'</span><div class="df-kpi-copy"><p class="df-kpi-label">' +
 					esc(meta.label) +
-					'</p><p class="df-kpi-value" dir="ltr">' +
+					'</p><p class="df-kpi-value" dir="ltr" title="' +
 					esc(kpi_value(kpi)) +
+					'">' +
+					esc(kpi_display(kpi)) +
 					"</p>" +
 					(meta.delta ? delta_markup(kpi) : "") +
 					"</div></article>"
@@ -424,89 +447,95 @@
 		return items;
 	}
 
-	function render_alerts(alerts) {
+	/* One bar below the KPIs (DEC-140): alert categories as chips, then any
+	   configuration warnings inline. A warning says the server could not
+	   evaluate a metric (for example no store warehouse is configured), so a
+	   hidden all-clear would be a lie; it never gets a second strip. */
+	function render_alerts(alerts, warnings) {
 		const banner = host.querySelector("[data-alerts]");
+		if (!banner) return;
 		const items = alert_items(alerts);
-		if (!items.length) {
+		const messages = (warnings || []).filter(Boolean);
+		if (!items.length && !messages.length) {
 			banner.hidden = true;
 			banner.innerHTML = "";
 			return;
 		}
-		const heading =
-			items.length === 1 ? t("1 item requires attention:") : t("{0} items require attention:", [items.length]);
+		const heading = items.length
+			? items.length === 1
+				? t("1 item requires attention:")
+				: t("{0} items require attention:", [items.length])
+			: t("Configuration notice:");
+		const chips = items
+			.map(
+				(item) =>
+					'<a class="df-alert-chip" href="' +
+					esc(item.href) +
+					'"><span aria-hidden="true">•</span> ' +
+					esc(item.count + " " + item.label) +
+					"</a>"
+			)
+			.join("");
+		const notes = messages
+			.map(
+				(message) =>
+					'<span class="df-alert-warning"><span aria-hidden="true">•</span> ' + esc(message) + "</span>"
+			)
+			.join("");
+		const more = items.length
+			? '<button type="button" class="df-alerts-more" data-alerts-more>' +
+				esc(t("View Details")) +
+				icon("arrow-right") +
+				"</button>"
+			: "";
 		banner.innerHTML =
 			icon("bell") +
 			'<strong class="df-alerts-title">' +
 			esc(heading) +
 			"</strong>" +
 			'<div class="df-alerts-list">' +
-			items
-				.map(
-					(item) =>
-						'<a class="df-alert-chip" href="' +
-						esc(item.href) +
-						'"><span aria-hidden="true">•</span> ' +
-						esc(item.count + " " + item.label) +
-						"</a>"
-				)
-				.join("") +
+			chips +
+			notes +
 			"</div>" +
-			'<button type="button" class="df-alerts-more" data-alerts-more>' +
-			esc(t("View Details")) +
-			icon("arrow-right") +
-			"</button>";
+			more;
 		banner.hidden = false;
 		banner.style.setProperty("--df-alert-total", String(items.length));
-	}
-
-	/* Configuration warnings, not alert categories: they say the server could
-	   not evaluate a metric (for example no store warehouse is configured), so
-	   a hidden all-clear would be a lie. */
-	function render_warnings(warnings) {
-		const strip = host.querySelector("[data-config]");
-		const messages = (warnings || []).filter(Boolean);
-		if (!messages.length) {
-			strip.hidden = true;
-			strip.innerHTML = "";
-			return;
-		}
-		strip.innerHTML =
-			icon("shield") +
-			'<span class="df-config-text">' +
-			messages.map((message) => esc(message)).join(" ") +
-			"</span>" +
-			'<a class="df-config-link" href="/desk/query-report/Diva%20Low%20Stock">' +
-			esc(t("View Details")) +
-			"</a>";
-		strip.hidden = false;
 	}
 
 	const ACTIONS = [
 		{
 			key: "purchase",
 			label: () => t("New Purchase"),
-			icon: "file-plus",
+			hint: () => t("Create purchase order"),
+			icon: "cart",
+			tone: "purple",
 			href: "/desk/purchase-invoice/new",
 			can: (can) => can.purchasing,
 		},
 		{
 			key: "receive",
 			label: () => t("Receive Goods"),
-			icon: "package-check",
+			hint: () => t("Update stock"),
+			icon: "box",
+			tone: "green",
 			href: "/desk/purchase-receipt/new",
 			can: (can) => can.purchasing,
 		},
 		{
 			key: "sell",
 			label: () => t("New Sales Invoice"),
-			icon: "cart",
+			hint: () => t("Create invoice"),
+			icon: "file-plus",
+			tone: "blue",
 			href: "/desk/sales-invoice/new",
 			can: (can) => can.sales,
 		},
 		{
 			key: "pos",
 			label: () => t("Open POS"),
+			hint: () => t("Start selling"),
 			icon: "monitor",
+			tone: "cyan",
 			href: "/pos/",
 			can: (can) => can.sales,
 		},
@@ -523,12 +552,16 @@
 		grid.innerHTML = allowed
 			.map(
 				(action) =>
-					'<a class="df-action" href="' +
+					'<a class="df-action df-action--' +
+					esc(action.tone || "teal") +
+					'" href="' +
 					esc(action.href) +
 					'" target="_blank" rel="noopener">' +
 					icon(action.icon) +
-					"<span>" +
+					'<span class="df-action-title">' +
 					esc(action.label()) +
+					'</span><span class="df-action-hint">' +
+					esc(action.hint()) +
 					"</span></a>"
 			)
 			.join("");
@@ -540,7 +573,6 @@
 			key: "sales_trend",
 			title: () => t("Sales Trend"),
 			icon: "chart",
-			wide: true,
 			can: (can) => can.sales,
 		},
 		{
@@ -571,7 +603,6 @@
 			key: "receivables_ageing",
 			title: () => t("Receivables Ageing"),
 			icon: "wallet",
-			full: true,
 			can: (can) => can.accounts && can.sales,
 		},
 	];
@@ -587,17 +618,16 @@
 		grid.innerHTML = allowed
 			.map(
 				(panel) =>
-					'<article class="df-panel df-card ' +
-					panel_class(panel) +
-					'" data-panel="' +
+					'<article class="df-panel df-card" data-panel="' +
 					panel.key +
-					'"><header class="df-panel-head">' +
+					'"><header class="df-panel-head"><span class="df-panel-title-row">' +
 					icon(panel.icon) +
 					"<h3>" +
 					esc(panel.title()) +
-					'</h3><span class="df-panel-sub">' +
+					'</h3></span><span class="df-panel-sub">' +
 					esc(range_label()) +
-					'</span></header><div class="df-panel-body">' +
+					"</span></header>" +
+					'<div class="df-panel-body">' +
 					skeleton() +
 					"</div></article>"
 			)
@@ -970,6 +1000,43 @@
 			event.preventDefault();
 			load();
 		}
+	});
+
+	/* The sidebar Analytics item points at /desk/diva-store#analytics
+	   (DEC-140); bring that section into view when the hash arrives or is
+	   already present once the panels render. */
+	function scroll_to_analytics(force) {
+		// The sidebar click sets a window flag because the Desk router strips
+		// the hash in the SPA and the block may remount before data arrives.
+		const wanted =
+			force || window.location.hash === "#analytics" || window.__divaflow_seek_analytics;
+		if (!wanted) return;
+		const section = host.querySelector("[data-analytics]");
+		if (!section || section.hidden) return;
+		window.__divaflow_seek_analytics = false;
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+		section.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+	}
+
+	window.addEventListener("hashchange", function () {
+		scroll_to_analytics(false);
+	});
+	document.addEventListener("click", function (event) {
+		const anchor =
+			event.target && event.target.closest
+				? event.target.closest('a[href$="#analytics"]')
+				: null;
+		if (!anchor) return;
+		window.__divaflow_seek_analytics = true;
+		window.setTimeout(function () {
+			scroll_to_analytics(true);
+		}, 400);
+		window.setTimeout(function () {
+			scroll_to_analytics(true);
+		}, 2000);
+		window.setTimeout(function () {
+			scroll_to_analytics(true);
+		}, 4500);
 	});
 
 	// ------------------------------------------------------------------

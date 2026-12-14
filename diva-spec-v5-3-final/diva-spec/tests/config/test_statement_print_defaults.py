@@ -151,3 +151,11 @@ def test_party_statement_defaults_follow_party_type() -> None:
     assert 'values.party_type === "Supplier" ? SUPPLIER_STATEMENT_FORMAT' in source
     # The Print Statement button resolves the format at click time.
     assert "const printFormat = statementPrintFormat(report);" in source
+
+
+def test_diva_low_stock_has_a_report_print_format() -> None:
+    """DEC-142: our own script report prints with the shared Diva template,
+    named exactly like the report so Frappe picks it as the default."""
+    install = INSTALL_PY.read_text(encoding="utf-8")
+    assert '"Diva Low Stock": "diva_report.html"' in install
+    assert (FORMAT_DIR / "diva_report.html").exists()

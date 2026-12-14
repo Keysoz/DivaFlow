@@ -5,6 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>معلومات الصنف · Product Info</title>
 <style>
+	/* DEC-142: same Cairo stack as the Desk theme (bundled asset, no CDN). */
+	@font-face {
+		font-family: "Diva Cairo";
+		font-style: normal;
+		font-weight: 400;
+		font-display: swap;
+		src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2");
+		unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF;
+	}
+	@font-face {
+		font-family: "Diva Cairo";
+		font-style: normal;
+		font-weight: 500 700;
+		font-display: swap;
+		src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2");
+		unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA;
+	}
 	:root {
 		color-scheme: light;
 		--page: var(--gray-50, #f8f8f8);
@@ -36,9 +53,9 @@
 	* { box-sizing: border-box; }
 	body {
 		margin: 0;
-		background: var(--page);
+		background: linear-gradient(180deg, #dbeafe 0, var(--page) 320px);
 		color: var(--text);
-		font-family: Inter, "Noto Sans Arabic", "Noto Naskh Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+		font-family: "Diva Cairo", "Cairo", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 		min-height: 100vh;
 	}
 	header {
@@ -52,7 +69,8 @@
 	header .brand { font-weight: 700; font-size: 18px; }
 	header .brand span { color: var(--gold); }
 	header .sub { color: var(--muted); font-size: 13px; }
-	main { max-width: 980px; margin: 0 auto; padding: 20px; }
+	main { max-width: 70vw; margin: 0 auto; padding: 20px; }
+	@media (max-width: 1100px) { main { max-width: none; } }
 	form {
 		display: flex;
 		gap: 10px;
@@ -91,6 +109,7 @@
 		background: var(--panel);
 		border: 1px solid var(--border);
 		border-radius: 16px;
+		box-shadow: 0 1px 2px rgb(20 35 58 / 0.06), 0 4px 16px rgb(20 35 58 / 0.04);
 		padding: 20px;
 	}
 	@media (max-width: 760px) { .card { grid-template-columns: 1fr; } }

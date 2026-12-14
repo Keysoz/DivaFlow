@@ -321,6 +321,7 @@ doc_events = {
 		"on_submit": "diva_guard.desk_api.auto_create_from_purchase_receipt",
 	},
 	"Item": {
+		"before_naming": "diva_guard.item_ids.assign_internal_item_id",
 		"validate": "diva_guard.events.apply_quick_barcode",
 		"after_insert": [
 			"diva_guard.events.sync_quick_price",

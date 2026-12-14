@@ -17,6 +17,7 @@ import http.cookiejar
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -164,6 +165,11 @@ CUSTOM_FIELD_FIELDS = (
     "reqd",
     "read_only",
     "hidden",
+    "unique",
+    "search_index",
+    "in_global_search",
+    "in_list_view",
+    "in_standard_filter",
 )
 
 
@@ -296,6 +302,10 @@ class ApiError(RuntimeError):
         self.code = code
 
 
+TRANSIENT_STATUS_CODES = {502, 503, 504}
+RETRY_DELAYS = (2, 4, 8, 16, 30)
+
+
 @dataclass
 class Client:
     base: str
@@ -312,15 +322,25 @@ class Client:
         if payload is not None:
             data = json.dumps(payload).encode()
             headers["Content-Type"] = "application/json"
-        request = urllib.request.Request(
-            self.base + path, data=data, headers=headers, method=method
-        )
-        try:
-            with self.opener.open(request) as response:
-                return json.loads(response.read() or b"{}")
-        except urllib.error.HTTPError as exc:
-            message = f"{method} {path} failed: {exc.code} {exc.read()[:200]!r}"
-            raise ApiError(message, exc.code) from exc
+        # A config run makes ~1,200 requests; a backend restart or a worker
+        # recycle mid-run surfaces as nginx 502/503/504 (or a refused
+        # connection) and must not abort the whole plan. Retry those
+        # transient failures with backoff; real 4xx/5xx errors still fail fast.
+        for attempt in range(len(RETRY_DELAYS) + 1):
+            request = urllib.request.Request(
+                self.base + path, data=data, headers=headers, method=method
+            )
+            try:
+                with self.opener.open(request, timeout=120) as response:
+                    return json.loads(response.read() or b"{}")
+            except urllib.error.HTTPError as exc:
+                if exc.code not in TRANSIENT_STATUS_CODES or attempt == len(RETRY_DELAYS):
+                    message = f"{method} {path} failed: {exc.code} {exc.read()[:200]!r}"
+                    raise ApiError(message, exc.code) from exc
+            except urllib.error.URLError as exc:
+                if attempt == len(RETRY_DELAYS):
+                    raise ApiError(f"{method} {path} failed: {exc.reason}", 0) from exc
+            time.sleep(RETRY_DELAYS[attempt])
 
     def get(self, path: str) -> Any:
         return self._request("GET", path)
@@ -345,11 +365,20 @@ def fetch_existing_property_setters(
 ) -> dict[tuple[str, str, str], str]:
     existing: dict[tuple[str, str, str], str] = {}
     for entry in entries:
-        filters = [
-            ["doc_type", "=", entry["doctype"]],
-            ["field_name", "=", entry["fieldname"]],
-            ["property", "=", entry["property"]],
-        ]
+        if not entry.get("fieldname"):
+            # DocType-level setter (e.g. Item.search_fields): rows carry a
+            # null field_name, so match on doctype_or_field instead.
+            filters = [
+                ["doc_type", "=", entry["doctype"]],
+                ["property", "=", entry["property"]],
+                ["doctype_or_field", "=", "DocType"],
+            ]
+        else:
+            filters = [
+                ["doc_type", "=", entry["doctype"]],
+                ["field_name", "=", entry["fieldname"]],
+                ["property", "=", entry["property"]],
+            ]
         rows = client.get(
             "/api/resource/" + _quoted("Property Setter") + _query(filters, ["name", "value"])
         )["data"]
@@ -529,9 +558,10 @@ def apply_actions(
             entry = entries_by_target.get(action.target, {})
             payload = {
                 "doctype": "Property Setter",
-                "doctype_or_field": "DocField",
+                "doctype_or_field": entry.get("doctype_or_field")
+                or ("DocType" if not fieldname else "DocField"),
                 "doc_type": doctype,
-                "field_name": fieldname,
+                "field_name": fieldname or None,
                 "property": prop,
                 "value": action.desired,
                 "property_type": entry.get("property_type", "Check"),
@@ -539,11 +569,18 @@ def apply_actions(
             if action.action == "create":
                 client.post("/api/resource/" + _quoted("Property Setter"), payload)
             else:
-                filters = [
-                    ["doc_type", "=", doctype],
-                    ["field_name", "=", fieldname],
-                    ["property", "=", prop],
-                ]
+                if fieldname:
+                    filters = [
+                        ["doc_type", "=", doctype],
+                        ["field_name", "=", fieldname],
+                        ["property", "=", prop],
+                    ]
+                else:
+                    filters = [
+                        ["doc_type", "=", doctype],
+                        ["property", "=", prop],
+                        ["doctype_or_field", "=", "DocType"],
+                    ]
                 rows = client.get(
                     "/api/resource/" + _quoted("Property Setter") + _query(filters, ["name"])
                 )["data"]

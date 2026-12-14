@@ -73,6 +73,14 @@ def test_install_scripts_run_the_ensure_script() -> None:
         assert "ensure-apps-registered.sh" in source, name
 
 
+def test_desk_install_publishes_css_assets_not_only_js() -> None:
+    """The 70vw route width + hero gradient live in diva_desk.css; a JS-only
+    publish left the frontend serving the stale 900px stylesheet."""
+    source = (ROOT / "scripts" / "install_diva_desk.sh").read_text(encoding="utf-8")
+    assert "public/css" in source
+    assert "assets/${APP}/css" in source
+
+
 def test_start_dev_script_stops_the_configurator_from_clobbering_apps_txt() -> None:
     """DEC-103: `ls -1 apps > sites/apps.txt` in the stock configurator unregisters
     every app its image does not ship; only a first-boot write keeps them."""

@@ -342,3 +342,28 @@ def test_sidebar_rows_are_declared_in_desk_yaml() -> None:
     assert all(row.get("added", 0) == 0 for row in hidden)
     section = hidden[0]
     assert section["key"] == hashlib.sha1(b"Section Break|Reports").hexdigest()[:10]
+
+
+def test_hero_frame_wraps_welcome_and_kpis_only() -> None:
+    """DEC-146: the reference blue frame wraps header + KPIs in both shells;
+    the single alerts bar stays outside, directly below the hero."""
+    source = _flow()
+    assert source.count('<section class="df-hero">') == 2
+    hero_open = source.index('<section class="df-hero">')
+    assert hero_open < source.index('<header class="df-head">')
+    kpis = source.index('<section class="df-kpis"')
+    alerts = source.index('<div class="df-alerts"')
+    assert hero_open < kpis < alerts
+    # The hero closes between the KPI grid and the alerts bar.
+    assert '"</section>"' in source[kpis:alerts]
+    # Analytics shell: framed header, then the panels outside the hero.
+    second_hero = source.index('<section class="df-hero">', hero_open + 1)
+    analytics = source.index('<section class="df-analytics"')
+    assert second_hero < analytics
+    assert '"</section>"' in source[source.index("</header>", second_hero) : analytics]
+
+    css = FLOW_CSS.read_text(encoding="utf-8")
+    hero_rule = css[css.index(".df-hero {") : css.index(".df-hero {") + 400]
+    assert "--surface-blue-2" in hero_rule
+    assert "border-radius: 16px" in hero_rule
+    assert "padding: 20px" in hero_rule

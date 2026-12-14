@@ -9,6 +9,7 @@ from apply_desk import (
     _same,
     _workspace_content,
     apply_entries,
+    custom_block_removals,
     load_block_files,
     plan_entries,
 )
@@ -259,3 +260,50 @@ def test_custom_sidebar_create_noop_update() -> None:
     assert apply_custom_sidebars(cast(Any, client), [entry], apply=True) == 1
     assert client.calls[0][0] == "PUT"
     assert "abc123" in client.calls[0][1]
+
+
+def test_custom_block_removal_is_detected_and_refused() -> None:
+    """A stale config must not silently unmount a workspace Custom Block."""
+    with_block = _workspace_content(
+        "Diva Store", [{"type": "custom_block", "custom_block_name": "DivaFlow Dashboard"}]
+    )
+    without_block = _workspace_content(
+        "Diva Store", [{"type": "header", "text": "Welcome back!", "col": 12}]
+    )
+    removal = Action(
+        "desk",
+        "Workspace::Diva Store",
+        "update",
+        {"content": with_block},
+        {"content": without_block},
+    )
+    assert custom_block_removals([removal]) == ["Workspace::Diva Store"]
+    # Keeping the mount, adding one, creates and non-workspace updates pass.
+    keep = Action(
+        "desk",
+        "Workspace::Diva Store",
+        "update",
+        {"content": with_block},
+        {"content": with_block},
+    )
+    add = Action(
+        "desk",
+        "Workspace::Diva Store",
+        "update",
+        {"content": without_block},
+        {"content": with_block},
+    )
+    create = Action("desk", "Workspace::New", "create", None, {"content": without_block})
+    other = Action(
+        "desk", "Number Card::X", "update", {"content": with_block}, {"content": without_block}
+    )
+    assert custom_block_removals([keep, add, create, other]) == []
+    # Unparsable content never blocks a run.
+    broken = Action(
+        "desk",
+        "Workspace::Diva Store",
+        "update",
+        {"content": "not json"},
+        {"content": without_block},
+    )
+    assert custom_block_removals([broken]) == []

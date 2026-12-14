@@ -38,6 +38,12 @@ def _columns() -> list[dict]:
             "width": 120,
         },
         {
+            "fieldname": "catalog_code",
+            "label": _("Item Code"),
+            "fieldtype": "Data",
+            "width": 130,
+        },
+        {
             "fieldname": "item_name",
             "label": _("Item Name"),
             "fieldtype": "Data",
@@ -88,6 +94,7 @@ def execute(filters: Any = None) -> tuple[list[dict], list[dict]]:
         {
             "warehouse": row.warehouse,
             "item_code": row.item_code,
+            "catalog_code": row.catalog_code,
             "item_name": row.item_name,
             "qty": float(row.qty),
             "uom": row.stock_uom,

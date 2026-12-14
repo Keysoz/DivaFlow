@@ -1,0 +1,228 @@
+"""Bulk Excel item import (ENH-ITEM-IMPORT, DEC-147).
+
+Staff upload one workbook for one supplier; the Desk page previews every
+row before anything is written. Preview validates through the pure
+``rules_engine.item_import`` rules and persists nothing. Commit
+re-validates and creates every Item through
+``desk_api.create_item_with_opening_stock`` (DEC-90/100/145) inside one
+transaction: the internal ID is always generated, catalog codes may
+repeat, and each new Item is linked to the chosen supplier through an
+Item Supplier row. Any failure rolls the whole file back and is written
+to the Activity Log only on success — a failed import created nothing.
+"""
+
+import base64
+import hashlib
+import io
+
+import frappe
+from frappe import _
+from frappe.utils import now_datetime
+from rules_engine.item_import import rows_from_sheet, validate_import_rows
+
+MAX_FILE_BYTES = 5 * 1024 * 1024
+MAX_ROWS = 5000
+
+TEMPLATE_HEADERS = [
+	"Item Code",
+	"Item Name",
+	"Item Group",
+	"Buying Price",
+	"Selling Price",
+	"Wholesale Price",
+	"Opening Qty",
+	"Barcode",
+]
+
+
+def _require_item_create() -> None:
+	if not frappe.has_permission("Item", "create"):
+		frappe.throw(_("You do not have permission to create items"), frappe.PermissionError)
+
+
+def _decode_upload(file_b64: str, filename: str) -> bytes:
+	if filename and not filename.lower().endswith(".xlsx"):
+		frappe.throw(_("Only .xlsx Excel files are supported"))
+	try:
+		payload = base64.b64decode(file_b64 or "", validate=True)
+	except Exception:
+		frappe.throw(_("The uploaded file could not be read"))
+	if not payload:
+		frappe.throw(_("The uploaded file is empty"))
+	if len(payload) > MAX_FILE_BYTES:
+		frappe.throw(_("The file is larger than 5 MB"))
+	return payload
+
+
+def _read_sheet(payload: bytes) -> list[list[object]]:
+	import openpyxl
+
+	try:
+		workbook = openpyxl.load_workbook(io.BytesIO(payload), read_only=True, data_only=True)
+	except Exception:
+		frappe.throw(_("The uploaded file could not be read as an Excel workbook"))
+	sheet = workbook.active
+	if sheet is None:
+		frappe.throw(_("The workbook has no worksheet"))
+	values = [list(row) for row in sheet.iter_rows(values_only=True)]
+	workbook.close()
+	return values
+
+
+def _validate(supplier: str, warehouse: str, payload: bytes) -> dict:
+	"""Shared preview/commit validation. Returns the preview payload."""
+	errors: list[dict] = []
+	supplier = (supplier or "").strip()
+	if not supplier or not frappe.db.exists("Supplier", supplier):
+		errors.append({"line": 0, "code": "supplier_not_found", "field": "supplier"})
+	elif frappe.db.get_value("Supplier", supplier, "disabled"):
+		errors.append({"line": 0, "code": "supplier_disabled", "field": "supplier"})
+
+	values = _read_sheet(payload)
+	rows = rows_from_sheet(values)
+	if len(rows) > MAX_ROWS:
+		frappe.throw(_("The file has more than {0} rows").format(MAX_ROWS))
+	known_groups = set(frappe.get_all("Item Group", pluck="name", limit_page_length=0))
+	valid, row_errors = validate_import_rows(rows, known_groups)
+	errors.extend(row_errors)
+
+	warehouse = (warehouse or "").strip()
+	needs_warehouse = any(float(row["opening_qty"]) > 0 for row in valid)
+	if needs_warehouse and not warehouse:
+		errors.append({"line": 0, "code": "warehouse_required", "field": "warehouse"})
+	elif warehouse and not frappe.db.exists("Warehouse", warehouse):
+		errors.append({"line": 0, "code": "unknown_warehouse", "field": "warehouse"})
+
+	return {
+		"supplier": supplier,
+		"warehouse": warehouse,
+		"valid": valid,
+		"errors": errors,
+		"total_rows": len(rows),
+		"sha256": hashlib.sha256(payload).hexdigest(),
+	}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def get_item_import_options() -> dict:
+	"""Suppliers, groups and warehouses for the import page dropdowns."""
+	_require_item_create()
+	suppliers = frappe.get_all(
+		"Supplier",
+		filters={"disabled": 0},
+		fields=["name", "supplier_name"],
+		order_by="supplier_name asc",
+		limit_page_length=0,
+	)
+	warehouses = frappe.get_all(
+		"Warehouse", filters={"disabled": 0}, fields=["name"], order_by="name asc", limit_page_length=0
+	)
+	default_warehouse = frappe.defaults.get_user_default("Warehouse") or ""
+	names = [row.name for row in warehouses]
+	if "Stores - DSC" in names:
+		default_warehouse = "Stores - DSC"
+	return {
+		"suppliers": suppliers,
+		"item_groups": frappe.get_all("Item Group", pluck="name", order_by="name asc", limit_page_length=0),
+		"warehouses": names,
+		"default_warehouse": default_warehouse,
+	}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def preview_item_import(
+	supplier: str = "", warehouse: str = "", file_b64: str = "", filename: str = ""
+) -> dict:
+	"""Validate the workbook and return per-row results. Writes nothing."""
+	_require_item_create()
+	payload = _decode_upload(file_b64, filename)
+	result = _validate(supplier, warehouse, payload)
+	return {
+		"supplier": result["supplier"],
+		"warehouse": result["warehouse"],
+		"valid": result["valid"],
+		"errors": result["errors"],
+		"total_rows": result["total_rows"],
+	}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def commit_item_import(
+	supplier: str = "", warehouse: str = "", file_b64: str = "", filename: str = ""
+) -> dict:
+	"""Create every valid row in one transaction (all-or-nothing)."""
+	_require_item_create()
+	payload = _decode_upload(file_b64, filename)
+	result = _validate(supplier, warehouse, payload)
+	if result["errors"]:
+		frappe.throw(_("Import cancelled: {0} problem(s) in the file").format(len(result["errors"])))
+	if not result["valid"]:
+		frappe.throw(_("The file has no item rows to import"))
+
+	from diva_guard.desk_api import create_item_with_opening_stock
+
+	created: list[dict] = []
+	try:
+		for row in result["valid"]:
+			opening_qty = float(row["opening_qty"])
+			created_item = create_item_with_opening_stock(
+				catalog_code=row["catalog_code"],
+				item_name=row["item_name"],
+				item_group=row["item_group"],
+				barcode=row["barcode"],
+				selling_price=row["selling_price"],
+				wholesale_price=row["wholesale_price"],
+				buying_price=row["buying_price"],
+				accepted_qty=row["opening_qty"],
+				warehouse=result["warehouse"] if opening_qty > 0 else "",
+				post_opening_stock=1 if opening_qty > 0 else 0,
+			)
+			item = frappe.get_doc("Item", created_item["item_code"])
+			item.append(
+				"supplier_items",
+				{"supplier": result["supplier"], "supplier_part_no": row["catalog_code"]},
+			)
+			item.save(ignore_permissions=True)
+			created.append(
+				{
+					"item_code": created_item["item_code"],
+					"catalog_code": row["catalog_code"],
+					"item_name": row["item_name"],
+				}
+			)
+	except Exception as error:
+		frappe.db.rollback()
+		frappe.throw(_("Import failed and was rolled back: {0}").format(error))
+
+	frappe.get_doc(
+		{
+			"doctype": "Activity Log",
+			"subject": "Item import: {0} items for supplier {1} ({2})".format(
+				len(created), result["supplier"], result["sha256"][:12]
+			),
+			"user": frappe.session.user,
+			"full_name": frappe.utils.get_fullname(frappe.session.user),
+			"status": "Success",
+			"event_time": now_datetime(),
+		}
+	).insert(ignore_permissions=True)
+
+	return {"created": created, "count": len(created), "supplier": result["supplier"]}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def item_import_template() -> dict:
+	"""A blank workbook with the expected headers (base64 for the page)."""
+	_require_item_create()
+	import openpyxl
+
+	workbook = openpyxl.Workbook()
+	sheet = workbook.active
+	sheet.append(TEMPLATE_HEADERS)
+	sheet.append(["RD-001", "Example item", "Accessories", "120", "144", "132", "10", ""])
+	buffer = io.BytesIO()
+	workbook.save(buffer)
+	return {
+		"filename": "diva-item-import-template.xlsx",
+		"content_base64": base64.b64encode(buffer.getvalue()).decode("ascii"),
+	}

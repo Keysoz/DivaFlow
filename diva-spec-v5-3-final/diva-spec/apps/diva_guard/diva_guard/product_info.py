@@ -14,6 +14,7 @@ from urllib.parse import quote
 
 import frappe  # type: ignore[import-not-found]
 from frappe import _
+from rules_engine.item_identity import pick_catalog_match
 from werkzeug.wrappers import Response
 
 DEFAULT_PRICE_LIST = "Standard Selling"
@@ -22,14 +23,28 @@ _MEDIA_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp", "image/svg
 
 
 def _resolve_item(query: str) -> str | None:
-	"""Item code (exact) or barcode (Item Barcode / custom_barcode)."""
+	"""Internal ID or barcode (exact), then a unique catalog code (DEC-145).
+
+	A catalog code shared by several Items resolves to None so the caller
+	shows the matches instead of silently picking the first.
+	"""
 	if frappe.db.exists("Item", query):
 		return query
 	parent = frappe.db.get_value("Item Barcode", {"barcode": query}, "parent")
 	if parent:
 		return str(parent)
 	parent = frappe.db.get_value("Item", {"custom_barcode": query}, "name")
-	return str(parent) if parent else None
+	if parent:
+		return str(parent)
+	if frappe.get_meta("Item").has_field("custom_catalog_code"):
+		matches = frappe.get_all(
+			"Item",
+			filters={"custom_catalog_code": query},
+			pluck="name",
+			limit_page_length=0,
+		)
+		return pick_catalog_match([str(name) for name in matches])
+	return None
 
 
 def image_endpoint_url(item_code: str) -> str:
@@ -66,6 +81,8 @@ def _item_card(item_code: str) -> dict[str, Any]:
 
 	return {
 		"item_code": item.name,
+		"internal_item_id": item.name,
+		"catalog_code": str(item.get("custom_catalog_code") or ""),
 		"item_name": item.item_name,
 		"item_group": item.item_group,
 		"barcode": barcode,
@@ -160,7 +177,7 @@ def product_info_image(item_code: str) -> Response:
 
 @frappe.whitelist()  # type: ignore[untyped-decorator]
 def product_info(query: str) -> dict[str, Any]:
-	"""Barcode or item code -> one card; otherwise search matches to pick from."""
+	"""Internal ID, barcode or unique catalog code -> one card; else matches."""
 	query = (query or "").strip()
 	if not query:
 		return {"matched": False, "matches": []}
@@ -173,10 +190,18 @@ def product_info(query: str) -> dict[str, Any]:
 		return {"matched": True, "item": _item_card(item_code)}
 
 	like = f"%{query}%"
+	or_filters: list[list[str]] = [
+		["item_code", "like", like],
+		["item_name", "like", like],
+	]
+	fields = ["item_code", "item_name", "item_group"]
+	if frappe.get_meta("Item").has_field("custom_catalog_code"):
+		or_filters.append(["custom_catalog_code", "like", like])
+		fields.append("custom_catalog_code")
 	matches = frappe.get_list(
 		"Item",
-		or_filters=[["item_code", "like", like], ["item_name", "like", like]],
-		fields=["item_code", "item_name", "item_group"],
+		or_filters=or_filters,
+		fields=fields,
 		limit_page_length=10,
 	)
 	return {"matched": False, "matches": matches}

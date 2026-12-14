@@ -246,11 +246,14 @@
 	}
 
 	// ------------------------------------------------------------------
-	// Static shells (DEC-140/141): the dashboard is header, KPIs, alerts,
-	// Quick Actions and the icon sections; analytics lives on its own
-	// expanded workspace page (analytics mode). Navigation is in the sidebar.
+	// Static shells (DEC-140/141, hero DEC-146): the dashboard is a framed
+	// hero (header + KPIs on the reference blue panel), then the single
+	// alerts bar, Quick Actions and the icon sections; analytics lives on
+	// its own expanded workspace page (analytics mode). Navigation is in
+	// the sidebar.
 	// ------------------------------------------------------------------
 	const shell_head = [
+		'<section class="df-hero">',
 		'<header class="df-head">',
 		'  <div class="df-welcome">',
 		'    <h1 class="df-title" data-greeting></h1>',
@@ -273,6 +276,7 @@
 		'  <button type="button" class="df-btn" data-retry>' + t("Retry") + "</button>",
 		"</div>",
 		'<section class="df-kpis" data-kpis aria-label="' + esc(t("Key figures")) + '"></section>',
+		"</section>",
 		'<div class="df-alerts" data-alerts role="status" hidden></div>',
 		'<section class="df-actions" data-actions aria-labelledby="df-actions-title" hidden>',
 		'  <h2 class="df-section-title" id="df-actions-title">' + icon("bolt") + "<span>" + t("Quick Actions") + "</span></h2>",
@@ -282,6 +286,7 @@
 	].join("\n");
 
 	const shell_analytics = [
+		'<section class="df-hero">',
 		'<header class="df-head">',
 		'  <div class="df-welcome">',
 		'    <h1 class="df-title" data-greeting></h1>',
@@ -303,6 +308,7 @@
 		'  <span data-error-text></span>',
 		'  <button type="button" class="df-btn" data-retry>' + t("Retry") + "</button>",
 		"</div>",
+		"</section>",
 		'<section class="df-analytics" id="analytics" data-analytics aria-labelledby="df-analytics-title">',
 		'  <h2 class="df-section-title" id="df-analytics-title">' + icon("chart") + "<span>" + t("Analytics & Insights") + "</span></h2>",
 		'  <div class="df-panel-grid" data-panel-grid></div>',

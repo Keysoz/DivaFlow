@@ -79,12 +79,15 @@ def load_rows(warehouses: Iterable[str], threshold_dozen: int = 10) -> list[LowS
         for row in reorders
     }
     item_codes = sorted({row.item_code for row in bins} | {row.parent for row in reorders})
+    item_fields = ["name", "item_name", "stock_uom"]
+    if frappe.get_meta("Item").has_field("custom_catalog_code"):
+        item_fields.append("custom_catalog_code")
     items = {
         row.name: row
         for row in frappe.get_all(
             "Item",
             filters={"name": ["in", item_codes], "disabled": 0, "is_stock_item": 1},
-            fields=["name", "item_name", "stock_uom"],
+            fields=item_fields,
             limit_page_length=0,
         )
     }
@@ -96,6 +99,7 @@ def load_rows(warehouses: Iterable[str], threshold_dozen: int = 10) -> list[LowS
             stock_uom=items[code].stock_uom or "",
             warehouse=warehouse,
             qty=qty_by_key.get((code, warehouse), Decimal(0)),
+            catalog_code=str(items[code].get("custom_catalog_code") or ""),
         )
         for code in sorted(items)
         for warehouse in selected

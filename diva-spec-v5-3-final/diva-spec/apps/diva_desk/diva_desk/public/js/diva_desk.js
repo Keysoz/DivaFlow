@@ -201,7 +201,7 @@
 	function label_block(item) {
 		const esc = frappe.utils.escape_html;
 		const barcode = String(item.barcode || item.custom_barcode || "").trim();
-		const code = String(item.item_code || item.name || "").trim();
+		const code = String(item.catalog_code || item.item_code || item.name || "").trim();
 		const svg = ean13Svg(barcode);
 		return `<div class="label"><div class="code">${esc(code)}</div>${
 			svg ? `<div class="barcode">${svg}</div>` : `<div class="code">${esc(barcode)}</div>`
@@ -258,7 +258,7 @@
 	function print_label_dialog(item) {
 		const opening = Math.floor(flt(item.opening_stock) || 0);
 		const dialog = new frappe.ui.Dialog({
-			title: __("Print Labels — {0}", [item.item_code || item.name || ""]),
+			title: __("Print Labels — {0}", [item.catalog_code || item.item_code || item.name || ""]),
 			fields: [
 				{
 					fieldname: "count",
@@ -284,6 +284,7 @@
 			.filter(Boolean)
 			.map((row) => ({
 				item_code: row.item_code || row.name,
+				catalog_code: row.catalog_code || row.custom_catalog_code || "",
 				barcode: row.barcode || row.custom_barcode,
 				opening_stock: row.opening_stock,
 			}));
@@ -303,7 +304,7 @@
 			const opening = Math.floor(flt(item.opening_stock) || 0);
 			fields.push({
 				fieldname: `count_${index}`,
-				label: __("{0} (opening stock {1})", [item.item_code, opening]),
+				label: __("{0} (opening stock {1})", [item.catalog_code || item.item_code, opening]),
 				fieldtype: "Int",
 				default: Math.max(1, opening),
 				reqd: 1,
@@ -319,6 +320,7 @@
 				print_item_labels(
 					items.map((item, index) => ({
 						item_code: item.item_code,
+						catalog_code: item.catalog_code,
 						barcode: item.barcode,
 						count: values[`count_${index}`],
 					}))
@@ -423,7 +425,7 @@
 		show_dialog_error(dialog, server_error_message(error));
 		// The dialog stays open so nothing typed is lost; put the cursor on the
 		// field to fix (a duplicate Item Code is the common case).
-		const field = dialog && dialog.fields_dict && dialog.fields_dict.item_code;
+		const field = dialog && dialog.fields_dict && dialog.fields_dict.catalog_code;
 		if (field && field.$input && field.$input.length) {
 			field.$input.trigger("focus");
 			const input = field.$input.get(0);
@@ -439,7 +441,8 @@
 	function item_form_defaults(values) {
 		const opts = { stock_uom: "Dozen" };
 		const text = (value) => String(value || "").trim();
-		if (text(values.item_code)) opts.item_code = text(values.item_code);
+		if (text(values.catalog_code)) opts.custom_catalog_code = text(values.catalog_code);
+		else if (text(values.item_code)) opts.custom_catalog_code = text(values.item_code);
 		if (text(values.item_name)) opts.item_name = text(values.item_name);
 		if (text(values.item_group)) opts.item_group = text(values.item_group);
 		if (text(values.barcode)) opts.custom_barcode = text(values.barcode);
@@ -478,7 +481,7 @@
 		if (window._diva_item_dialog) {
 			const existing = window._diva_item_dialog;
 			existing.set_values({
-				item_code: "",
+				catalog_code: "",
 				item_name: "",
 				item_group: "Accessories",
 				barcode: "",
@@ -499,7 +502,15 @@
 			size: "large",
 			fields: [
 				{ fieldtype: "Section Break", label: __("Item") },
-				{ fieldname: "item_code", label: __("Item Code"), fieldtype: "Data", reqd: 1 },
+				{
+					fieldname: "catalog_code",
+					label: __("Item Code"),
+					fieldtype: "Data",
+					reqd: 1,
+					description: __(
+						"Repeatable employee code. The internal ID is generated automatically."
+					),
+				},
 				{ fieldname: "item_name", label: __("Item Name"), fieldtype: "Data", reqd: 1 },
 				{
 					fieldname: "item_group",
@@ -569,7 +580,7 @@
 				clear_dialog_error(dialog);
 				frappe.dom.freeze(__("Creating the item..."));
 				call_server("diva_guard.desk_api.create_item_with_opening_stock", {
-					item_code: values.item_code,
+					catalog_code: values.catalog_code,
 					item_name: values.item_name,
 					item_group: values.item_group,
 					barcode: values.barcode || "",
@@ -583,7 +594,9 @@
 					.then((result) => {
 						dialog.hide();
 						frappe.show_alert({
-							message: __("Item {0} created with opening stock", [result.item_code]),
+							message: __("Item {0} created with opening stock", [
+								result.catalog_code || result.item_code,
+							]),
 							indicator: "green",
 						});
 						if (window.cur_list && typeof cur_list.refresh === "function") {
@@ -629,7 +642,7 @@
 		if (frm._diva_add_item_dialog) {
 			const existing = frm._diva_add_item_dialog;
 			existing.set_values({
-				item_code: "",
+				catalog_code: "",
 				item_name: "",
 				item_group: "Accessories",
 				barcode: "",
@@ -650,7 +663,15 @@
 			size: "large",
 			fields: [
 				{ fieldtype: "Section Break", label: __("Item") },
-				{ fieldname: "item_code", label: __("Item Code"), fieldtype: "Data", reqd: 1 },
+				{
+					fieldname: "catalog_code",
+					label: __("Item Code"),
+					fieldtype: "Data",
+					reqd: 1,
+					description: __(
+						"Repeatable employee code. The internal ID is generated automatically."
+					),
+				},
 				{ fieldname: "item_name", label: __("Item Name"), fieldtype: "Data", reqd: 1 },
 				{
 					fieldname: "item_group",
@@ -714,7 +735,7 @@
 				clear_dialog_error(dialog);
 				frappe.dom.freeze(__("Creating the item..."));
 				call_server("diva_guard.desk_api.create_item_with_opening_stock", {
-					item_code: values.item_code,
+					catalog_code: values.catalog_code,
 					item_name: values.item_name,
 					item_group: values.item_group,
 					barcode: values.barcode || "",
@@ -740,7 +761,7 @@
 						frm.refresh_field("items");
 						if (values.print_label) print_item_label(item);
 						frappe.show_alert({
-							message: __("Item {0} added", [item.item_code]),
+							message: __("Item {0} added", [item.catalog_code || item.item_code]),
 							indicator: "green",
 						});
 					})
@@ -811,6 +832,7 @@
 				frm.add_custom_button(__("Print Label"), () =>
 					print_label_dialog({
 						item_code: frm.doc.item_code || frm.doc.name,
+						catalog_code: frm.doc.custom_catalog_code || "",
 						barcode: frm.doc.custom_barcode,
 						opening_stock: frm.doc.opening_stock,
 					})
@@ -1249,6 +1271,7 @@
 					print_labels_dialog(
 						rows.map((row) => ({
 							item_code: row.name,
+							catalog_code: row.custom_catalog_code || "",
 							barcode: row.custom_barcode,
 							opening_stock:
 								(opening && opening[row.name]) || row.opening_stock || 0,
@@ -1264,6 +1287,28 @@
 				type: "Field",
 				df: { fieldname: "left_stock", label: __("Left stock"), fieldtype: "Float" },
 			});
+		}
+		// Employee-facing catalog code right after the internal ID (DEC-145);
+		// duplicates stay on separate rows, distinguished by name/UOM/stock.
+		if (
+			!(listview.columns || []).some(
+				(column) => column.df && column.df.fieldname === "custom_catalog_code"
+			)
+		) {
+			const catalog_column = {
+				type: "Field",
+				df: {
+					fieldname: "custom_catalog_code",
+					label: __("Item Code"),
+					fieldtype: "Data",
+					width: 130,
+				},
+			};
+			const code_index = (listview.columns || []).findIndex(
+				(column) => column.df && column.df.fieldname === "item_code"
+			);
+			if (code_index >= 0) listview.columns.splice(code_index + 1, 0, catalog_column);
+			else listview.columns.push(catalog_column);
 		}
 		if (listview.header) listview.render_header(true);
 		const original_refresh = listview.refresh.bind(listview);
@@ -1402,6 +1447,7 @@
 		"diva-guard-config",
 		"diva-license-settings",
 		"diva-telegram-settings",
+		"diva-item-import",
 	]);
 
 	function sync_divaflow_route() {

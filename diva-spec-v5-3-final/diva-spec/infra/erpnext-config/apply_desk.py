@@ -148,6 +148,37 @@ def plan_entries(
     return actions
 
 
+def _content_block_types(content: Any) -> set[str]:
+    """Block types in a workspace `content` value (JSON text or parsed list)."""
+    try:
+        blocks = json.loads(content) if isinstance(content, str) else content
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(blocks, list):
+        return set()
+    return {str(block.get("type")) for block in blocks if isinstance(block, dict)}
+
+
+def custom_block_removals(actions: list[Action]) -> list[str]:
+    """Workspace updates that would unmount a Custom HTML Block.
+
+    A stale config copy (e.g. the one baked into a container image) once
+    rewrote the Diva Store workspace with the pre-block layout, silently
+    unhooking the dashboard. Refusing that shape turns the next stale run
+    into a loud failure instead of a missing dashboard; `--force` is the
+    explicit override for an intentional removal.
+    """
+    offenders: list[str] = []
+    for action in actions:
+        if action.action != "update" or not action.target.startswith("Workspace::"):
+            continue
+        current_types = _content_block_types((action.current or {}).get("content"))
+        desired_types = _content_block_types((action.desired or {}).get("content"))
+        if "custom_block" in current_types and "custom_block" not in desired_types:
+            offenders.append(action.target)
+    return offenders
+
+
 def _summary(values: dict[str, Any]) -> dict[str, Any]:
     return {
         key: (value if not isinstance(value, (list, dict)) else f"<{type(value).__name__}>")
@@ -336,6 +367,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
     parser.add_argument("--apply", action="store_true", help="write the changes (default: dry run)")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="allow removing a mounted custom_block from a workspace (dangerous)",
+    )
     args = parser.parse_args()
 
     base = os.environ.get("ERPNEXT_URL", "").rstrip("/")
@@ -379,6 +415,17 @@ def main() -> int:
             f"current={_short(action.current)} desired={_short(action.desired)}"
         )
     changed = [action for action in actions if action.action in {"create", "update"}]
+    removals = custom_block_removals(actions)
+    if removals and not args.force:
+        for target in removals:
+            print(
+                f"refusing to unmount custom HTML Block in {target}: "
+                "the desired content has no custom_block. If this is a stale "
+                "config copy, re-apply from the repository config; pass "
+                "--force only for an intentional removal.",
+                file=sys.stderr,
+            )
+        return 2
     shortcut_changes = apply_standard_shortcuts(
         client, config.get("standard_shortcuts", []), apply=args.apply
     )

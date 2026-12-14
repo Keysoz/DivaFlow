@@ -17,6 +17,7 @@ import http.cookiejar
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -301,6 +302,10 @@ class ApiError(RuntimeError):
         self.code = code
 
 
+TRANSIENT_STATUS_CODES = {502, 503, 504}
+RETRY_DELAYS = (2, 4, 8, 16, 30)
+
+
 @dataclass
 class Client:
     base: str
@@ -317,15 +322,25 @@ class Client:
         if payload is not None:
             data = json.dumps(payload).encode()
             headers["Content-Type"] = "application/json"
-        request = urllib.request.Request(
-            self.base + path, data=data, headers=headers, method=method
-        )
-        try:
-            with self.opener.open(request) as response:
-                return json.loads(response.read() or b"{}")
-        except urllib.error.HTTPError as exc:
-            message = f"{method} {path} failed: {exc.code} {exc.read()[:200]!r}"
-            raise ApiError(message, exc.code) from exc
+        # A config run makes ~1,200 requests; a backend restart or a worker
+        # recycle mid-run surfaces as nginx 502/503/504 (or a refused
+        # connection) and must not abort the whole plan. Retry those
+        # transient failures with backoff; real 4xx/5xx errors still fail fast.
+        for attempt in range(len(RETRY_DELAYS) + 1):
+            request = urllib.request.Request(
+                self.base + path, data=data, headers=headers, method=method
+            )
+            try:
+                with self.opener.open(request, timeout=120) as response:
+                    return json.loads(response.read() or b"{}")
+            except urllib.error.HTTPError as exc:
+                if exc.code not in TRANSIENT_STATUS_CODES or attempt == len(RETRY_DELAYS):
+                    message = f"{method} {path} failed: {exc.code} {exc.read()[:200]!r}"
+                    raise ApiError(message, exc.code) from exc
+            except urllib.error.URLError as exc:
+                if attempt == len(RETRY_DELAYS):
+                    raise ApiError(f"{method} {path} failed: {exc.reason}", 0) from exc
+            time.sleep(RETRY_DELAYS[attempt])
 
     def get(self, path: str) -> Any:
         return self._request("GET", path)

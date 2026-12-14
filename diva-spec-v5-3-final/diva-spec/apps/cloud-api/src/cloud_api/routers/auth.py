@@ -14,6 +14,7 @@ from cloud_api.audit import record_audit
 from cloud_api.config import get_settings
 from cloud_api.db import get_db
 from cloud_api.deps import get_current_user, require_owner
+from cloud_api.email_verification import create_verification_token, verify_email_token
 from cloud_api.models import AuditLog, RefreshToken, User
 from cloud_api.schemas import (
     AuditOut,
@@ -132,6 +133,7 @@ def bootstrap(
         role="owner",
         totp_secret_encrypted=encrypt_secret(secret),
         mfa_enabled=False,
+        email_verified_at=datetime.now(UTC),
     )
     db.add(user)
     try:
@@ -271,6 +273,23 @@ def login(
         )
         db.commit()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user")
+    if (
+        settings.require_email_verified
+        and user.role != "owner"
+        and user.email_verified_at is None
+    ):
+        record_audit(
+            db,
+            actor=user.email,
+            action="auth.login",
+            result="failed",
+            detail="email not verified",
+            request=request,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Email verification required"
+        )
     if user.role == "owner" and not user.mfa_enabled:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="MFA setup required for the owner"
@@ -303,6 +322,33 @@ def login(
 
 def _revoke_all(db: Session, user_id: int) -> None:
     db.execute(update(RefreshToken).where(RefreshToken.user_id == user_id).values(revoked=True))
+
+
+@router.get("/verify-email")
+def verify_email(
+    request: Request, token: str, db: Session = Depends(get_db)
+) -> dict[str, str]:
+    """Consume a verification token (link from the invite email)."""
+    user = verify_email_token(db, token)
+    if user is None:
+        record_audit(
+            db,
+            actor=None,
+            action="auth.email_verify",
+            result="failed",
+            detail="invalid or expired token",
+            request=request,
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification token",
+        )
+    record_audit(
+        db, actor=user.email, action="auth.email_verify", target=user.email, request=request
+    )
+    db.commit()
+    return {"detail": "Email verified"}
 
 
 @router.post("/refresh", response_model=TokenPair)
@@ -403,6 +449,7 @@ def me(user: User = Depends(get_current_user)) -> UserOut:
         mfa_enabled=user.mfa_enabled,
         is_active=user.is_active,
         created_at=user.created_at,
+        email_verified=user.email_verified,
     )
 
 
@@ -442,8 +489,16 @@ def create_user(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="Email already exists"
         ) from exc
+    # The plaintext token is never returned or logged; delivery happens
+    # through the configured mailer (deployment step, see email_verification).
+    create_verification_token(db, user)
     record_audit(
-        db, actor=owner.email, action="admin.user_create", target=user.email, request=request
+        db,
+        actor=owner.email,
+        action="admin.user_create",
+        target=user.email,
+        detail="verification token issued",
+        request=request,
     )
     db.commit()
     return UserOut(
@@ -453,7 +508,31 @@ def create_user(
         mfa_enabled=user.mfa_enabled,
         is_active=user.is_active,
         created_at=user.created_at,
+        email_verified=user.email_verified,
     )
+
+
+@admin_router.post("/users/{user_id}/resend-verification", status_code=202)
+def resend_verification(
+    user_id: int,
+    request: Request,
+    owner: User = Depends(require_owner),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Issue a fresh verification token for a staff user (owner only)."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    create_verification_token(db, user)
+    record_audit(
+        db,
+        actor=owner.email,
+        action="admin.user_resend_verification",
+        target=user.email,
+        request=request,
+    )
+    db.commit()
+    return {"detail": "Verification email queued"}
 
 
 @admin_router.get("/audit", response_model=list[AuditOut])

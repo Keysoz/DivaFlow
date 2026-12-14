@@ -40,10 +40,14 @@ else
   docker exec "${CONTAINER}" bash -lc "cd ${BENCH} && bench --site ${SITE} install-app ${APP}"
 fi
 
-echo "==> publish the JS asset to the containers that serve /assets"
+echo "==> publish the JS and CSS assets to the containers that serve /assets"
+# Both are needed: the route width/canvas rules live in diva_desk.css, and a
+# JS-only sync once left the frontend serving a stale stylesheet (900px stock
+# width, no hero gradient) while the repository CSS was already correct.
 for target in "${CONTAINER}" "${FRONTEND_CONTAINER}"; do
-  docker exec "${target}" mkdir -p "${BENCH}/assets/${APP}/js"
+  docker exec "${target}" mkdir -p "${BENCH}/assets/${APP}/js" "${BENCH}/assets/${APP}/css"
   docker cp "${ROOT}/apps/${APP}/${APP}/public/js/." "${target}:${BENCH}/assets/${APP}/js/"
+  docker cp "${ROOT}/apps/${APP}/${APP}/public/css/." "${target}:${BENCH}/assets/${APP}/css/"
 done
 
 echo "==> clear cache"

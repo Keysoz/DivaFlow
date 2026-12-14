@@ -27,6 +27,9 @@
 		String((frappe.boot && frappe.boot.lang) || "").toLowerCase().startsWith("ar");
 	const USER = (frappe.boot && frappe.boot.user) || {};
 	const USER_NAME = USER.full_name || USER.name || "";
+	// DEC-141: the same renderer serves the dashboard and, in analytics
+	// mode, the expanded Analytics workspace page.
+	const ANALYTICS_MODE = host.dataset.mode === "analytics";
 
 	const PRESET_LABELS = {
 		today: __("Today"),
@@ -91,6 +94,15 @@
 		"trending-down": '<path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/>',
 		chart: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
 		shield: '<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3Z"/><path d="m9 12 2 2 4-4"/>',
+		receipt:
+			'<path d="M5 2h14v20l-2-1.5L15 22l-2-1.5L11 22l-2-1.5L7 22l-2-1.5Z"/><path d="M8 7h8M8 11h8M8 15h5"/>',
+		user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+		"user-plus":
+			'<path d="M2 21v-2a4 4 0 0 0 4-4h4"/><circle cx="10" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+		clipboard:
+			'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h4"/>',
+		book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+		search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
 		settings:
 			'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.4a2 2 0 0 1-1 1.7l-.4.2a2 2 0 0 1-2 0l-.3-.2a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.3.2a2 2 0 0 1 1 1.7v.4a2 2 0 0 1-1 1.7l-.3.2a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.3-.2a2 2 0 0 1 2 0l.4.2a2 2 0 0 1 1 1.7v.4a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.4a2 2 0 0 1 1-1.7l.4-.2a2 2 0 0 1 2 0l.3.2a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.3-.2a2 2 0 0 1-1-1.7v-.4a2 2 0 0 1 1-1.7l.3-.2a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.3.2a2 2 0 0 1-2 0l-.4-.2a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/>',
 	};
@@ -234,10 +246,11 @@
 	}
 
 	// ------------------------------------------------------------------
-	// Static shell: header, KPI strip, alerts, actions, analytics (DEC-140:
-	// navigation lives in the ERPNext sidebar, not in this block).
+	// Static shells (DEC-140/141): the dashboard is header, KPIs, alerts,
+	// Quick Actions and the icon sections; analytics lives on its own
+	// expanded workspace page (analytics mode). Navigation is in the sidebar.
 	// ------------------------------------------------------------------
-	const shell = [
+	const shell_head = [
 		'<header class="df-head">',
 		'  <div class="df-welcome">',
 		'    <h1 class="df-title" data-greeting></h1>',
@@ -265,7 +278,32 @@
 		'  <h2 class="df-section-title" id="df-actions-title">' + icon("bolt") + "<span>" + t("Quick Actions") + "</span></h2>",
 		'  <div class="df-action-grid" data-action-grid></div>',
 		"</section>",
-		'<section class="df-analytics" id="analytics" data-analytics aria-labelledby="df-analytics-title" hidden>',
+		'<div data-tile-sections></div>',
+	].join("\n");
+
+	const shell_analytics = [
+		'<header class="df-head">',
+		'  <div class="df-welcome">',
+		'    <h1 class="df-title" data-greeting></h1>',
+		'    <p class="df-subtitle" data-subtitle></p>',
+		"  </div>",
+		'  <div class="df-range" data-range>',
+		'    <label class="df-range-icon" for="df-range-select">' + icon("calendar") + "</label>",
+		'    <select id="df-range-select" class="df-range-select" data-range-select></select>',
+		'    <form class="df-range-custom" data-range-form hidden>',
+		'      <input type="date" name="start" data-range-start required>',
+		'      <span class="df-range-dash" aria-hidden="true">–</span>',
+		'      <input type="date" name="end" data-range-end required>',
+		'      <button type="submit" class="df-btn df-btn--primary">' + t("Apply") + "</button>",
+		"    </form>",
+		"  </div>",
+		"</header>",
+		'<div class="df-error" data-error hidden role="alert">',
+		icon("bell"),
+		'  <span data-error-text></span>',
+		'  <button type="button" class="df-btn" data-retry>' + t("Retry") + "</button>",
+		"</div>",
+		'<section class="df-analytics" id="analytics" data-analytics aria-labelledby="df-analytics-title">',
 		'  <h2 class="df-section-title" id="df-analytics-title">' + icon("chart") + "<span>" + t("Analytics & Insights") + "</span></h2>",
 		'  <div class="df-panel-grid" data-panel-grid></div>',
 		"</section>",
@@ -275,7 +313,8 @@
 		host.classList.toggle("df-rtl", RTL);
 		host.classList.toggle("df-ltr", !RTL);
 		host.setAttribute("dir", RTL ? "rtl" : "ltr");
-		host.innerHTML = shell;
+		host.classList.toggle("df-mode-analytics", ANALYTICS_MODE);
+		host.innerHTML = ANALYTICS_MODE ? shell_analytics : shell_head;
 
 		const select = host.querySelector("[data-range-select]");
 		Object.keys(PRESET_LABELS).forEach((key) => {
@@ -286,9 +325,11 @@
 		});
 		select.value = state.preset;
 
-		host.querySelector("[data-greeting]").textContent = USER_NAME
-			? t("Welcome back, {0}!", [USER_NAME])
-			: t("Welcome back!");
+		host.querySelector("[data-greeting]").textContent = ANALYTICS_MODE
+			? t("Analytics & Insights")
+			: USER_NAME
+				? t("Welcome back, {0}!", [USER_NAME])
+				: t("Welcome back!");
 		host.querySelector("[data-subtitle]").textContent = t("Here's what's happening at {0} today", [
 			t("Diva Store"),
 		]);
@@ -297,6 +338,22 @@
 
 	function render_skeleton() {
 		const kpis = host.querySelector("[data-kpis]");
+		if (!kpis) {
+			const grid_only = host.querySelector("[data-panel-grid]");
+			if (grid_only) {
+				grid_only.innerHTML = PANELS.map(
+					(panel) =>
+						'<article class="df-panel df-card"><header class="df-panel-head">' +
+						'<span class="df-panel-title-row">' +
+						icon(panel.icon) +
+						"<h3>" +
+						esc(panel.title()) +
+						"</h3></span></header>" +
+						'<div class="df-panel-body"><span class="df-skeleton df-skeleton--chart"></span></div></article>'
+				).join("");
+			}
+			return;
+		}
 		kpis.innerHTML = Array.from({ length: 5 })
 			.map(
 				() =>
@@ -306,6 +363,7 @@
 			)
 			.join("");
 		const grid = host.querySelector("[data-panel-grid]");
+		if (!grid) return;
 		grid.innerHTML = PANELS.map(
 			(panel) =>
 				'<article class="df-panel df-card"><header class="df-panel-head">' +
@@ -331,11 +389,15 @@
 		const select = host.querySelector("[data-range-select]");
 		select.value = state.preset;
 		select.title = range_label();
+		if (ANALYTICS_MODE) {
+			render_panels(overview.can);
+			load_charts();
+			return;
+		}
 		render_kpis(overview.kpis);
 		render_alerts(overview.alerts, overview.warnings);
 		render_actions(overview.can);
-		render_panels(overview.can);
-		scroll_to_analytics();
+		render_tiles(overview.can);
 		load_charts();
 	}
 
@@ -566,6 +628,105 @@
 			)
 			.join("");
 		section.hidden = false;
+	}
+
+
+	/* Icon sections (DEC-141): the daily destinations per area, in the same
+	   tinted-tile style as Quick Actions. Each tile is gated by the server
+	   capability map; the destination itself re-checks permissions. */
+	const TILE_SECTIONS = [
+		{
+			key: "sales",
+			title: () => t("Sales"),
+			icon: "cart",
+			tone: "blue",
+			can: (can) => can.sales,
+			tiles: [
+				{ label: () => t("New Sales Invoice"), icon: "file-plus", href: "/desk/sales-invoice/new", can: (can) => can.sales },
+				{ label: () => t("Sales Invoices"), icon: "receipt", href: "/desk/sales-invoice", can: (can) => can.sales },
+				{ label: () => t("New Customer"), icon: "user-plus", href: "/desk/customer/new", can: (can) => can.sales },
+				{ label: () => t("Customers"), icon: "users", href: "/desk/customer", can: (can) => can.sales },
+			],
+		},
+		{
+			key: "purchasing",
+			title: () => t("Purchasing"),
+			icon: "cart",
+			tone: "purple",
+			can: (can) => can.purchasing,
+			tiles: [
+				{ label: () => t("New Purchase Invoice"), icon: "file-plus", href: "/desk/purchase-invoice/new", can: (can) => can.purchasing },
+				{ label: () => t("Purchase Invoices"), icon: "receipt", href: "/desk/purchase-invoice", can: (can) => can.purchasing },
+				{ label: () => t("New Purchase Receipt"), icon: "package-check", href: "/desk/purchase-receipt/new", can: (can) => can.purchasing },
+				{ label: () => t("Purchase Receipts"), icon: "clipboard", href: "/desk/purchase-receipt", can: (can) => can.purchasing },
+				{ label: () => t("New Supplier"), icon: "user-plus", href: "/desk/supplier/new", can: (can) => can.purchasing },
+				{ label: () => t("Suppliers"), icon: "users", href: "/desk/supplier", can: (can) => can.purchasing },
+			],
+		},
+		{
+			key: "inventory",
+			title: () => t("Inventory"),
+			icon: "box",
+			tone: "green",
+			can: () => true,
+			tiles: [
+				{ label: () => t("New Item"), icon: "file-plus", href: "/desk/item/new", can: (can) => can.inventory },
+				{ label: () => t("Items"), icon: "box", href: "/desk/item", can: (can) => can.inventory },
+				{ label: () => t("New Stock Entry"), icon: "clipboard", href: "/desk/stock-entry/new", can: (can) => can.inventory },
+				{ label: () => t("Stock Entries"), icon: "clipboard", href: "/desk/stock-entry", can: (can) => can.inventory },
+				{ label: () => t("Product Info"), icon: "search", href: "/product_info", can: () => true },
+			],
+		},
+		{
+			key: "accounts",
+			title: () => t("Accounts"),
+			icon: "wallet",
+			tone: "orange",
+			can: (can) => can.accounts,
+			tiles: [
+				{ label: () => t("Payment Entry"), icon: "wallet", href: "/desk/payment-entry", can: (can) => can.accounts },
+				{ label: () => t("Journal Entry"), icon: "book", href: "/desk/journal-entry", can: (can) => can.accounts },
+				{ label: () => t("Party Statement"), icon: "receipt", href: "/desk/query-report/Party%20Statement", can: (can) => can.accounts },
+			],
+		},
+	];
+
+	function render_tiles(can) {
+		const wrap = host.querySelector("[data-tile-sections]");
+		if (!wrap) return;
+		wrap.innerHTML = TILE_SECTIONS.map((section) => {
+			if (!section.can(can)) return "";
+			const tiles = section.tiles.filter((tile) => tile.can(can));
+			if (!tiles.length) return "";
+			const title_id = "df-tiles-" + section.key + "-title";
+			return (
+				'<section class="df-tiles" aria-labelledby="' +
+				title_id +
+				'"><h2 class="df-section-title" id="' +
+				title_id +
+				'">' +
+				icon(section.icon) +
+				"<span>" +
+				esc(section.title()) +
+				"</span></h2>" +
+				'<div class="df-tile-grid">' +
+				tiles
+					.map(
+						(tile) =>
+							'<a class="df-action df-tile df-action--' +
+							esc(section.tone) +
+							'" href="' +
+							esc(tile.href) +
+							'" target="_blank" rel="noopener">' +
+							icon(tile.icon) +
+							'<span class="df-action-title">' +
+							esc(tile.label()) +
+							"</span></a>"
+					)
+					.join("") +
+				"</div></section>"
+			);
+		}).join("");
 	}
 
 	const PANELS = [
@@ -881,6 +1042,7 @@
 	// Data loading.
 	// ------------------------------------------------------------------
 	function load_charts() {
+		if (!ANALYTICS_MODE) return;
 		const request = state.request;
 		const resolved = state.overview.range;
 		PANELS.forEach((panel) => {

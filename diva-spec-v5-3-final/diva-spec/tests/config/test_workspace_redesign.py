@@ -31,7 +31,8 @@ def test_main_workspace_is_titled_divaflow_on_the_same_route() -> None:
     # Route/docname unchanged: DEC-122 short form /desk/diva-store intact.
     assert store["name"] == "Diva Store"
     reports = next(w for w in config["workspaces"] if w["name"] == "Diva Reports")
-    assert reports["is_hidden"] == 1
+    # DEC-141: visible again; the sidebar Reports row opens this page.
+    assert reports["is_hidden"] == 0
 
 
 def test_reference_charts_are_bars_and_declared() -> None:

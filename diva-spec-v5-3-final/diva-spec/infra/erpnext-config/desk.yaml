@@ -455,6 +455,13 @@ custom_html_blocks:
   style_file: ../../apps/diva_desk/diva_desk/public/css/diva_flow.css
   private: 0
   roles: []
+# DEC-141: same renderer, analytics mode, on its own workspace page.
+- name: DivaFlow Analytics
+  html_file: blocks/diva_analytics.html
+  script_file: ../../apps/diva_desk/diva_desk/public/js/diva_flow.js
+  style_file: ../../apps/diva_desk/diva_desk/public/css/diva_flow.css
+  private: 0
+  roles: []
 
 # DEC-140: navigation lives in the ERPNext sidebar, not in the block. A
 # site-wide Custom Sidebar layer for module "Custom Reports" (user empty)
@@ -466,9 +473,9 @@ custom_html_blocks:
 # rows are references (`added: 0`) that hide the computed Reports section
 # and its two report links; the Section Break is named by its stored key
 # sha1("Section Break|Reports")[:10]. The sidebar header stays
-# "Custom Reports" (empty label). Reports is a URL row so the hidden
-# Diva Reports workspace (DEC-138) is not un-hidden; it stays reachable
-# there, together with Party Statement and Diva Low Stock.
+# "Custom Reports" (empty label). DEC-141: Reports and Analytics are
+# Workspace rows on their own pages in this shell (Diva Reports un-hidden),
+# so they open like Dashboard instead of leaving the shell.
 custom_sidebars:
 - module: Custom Reports
   user: ""
@@ -510,8 +517,8 @@ custom_sidebars:
     hidden: 0
   - type: Link
     label: Reports
-    link_type: URL
-    url: /desk/diva-reports
+    link_type: Workspace
+    link_to: Diva Reports
     icon: file-text
     added: 1
     hidden: 0
@@ -531,8 +538,8 @@ custom_sidebars:
     hidden: 0
   - type: Link
     label: Analytics
-    link_type: URL
-    url: /desk/diva-store#analytics
+    link_type: Workspace
+    link_to: Diva Analytics
     icon: chart-column
     added: 1
     hidden: 0
@@ -551,12 +558,6 @@ custom_sidebars:
     label: Diva Low Stock
     link_type: Report
     link_to: Diva Low Stock
-    added: 0
-    hidden: 1
-  - type: Link
-    label: Diva Reports
-    link_type: Workspace
-    link_to: Diva Reports
     added: 0
     hidden: 1
 
@@ -595,7 +596,9 @@ workspaces:
   module: Custom Reports
   type: Workspace
   public: 1
-  is_hidden: 1
+  # DEC-141: visible again — the sidebar Reports row opens this page in the
+  # Custom Reports shell, like Dashboard (supersedes the DEC-138 hide).
+  is_hidden: 0
   standard: 0
   sequence_id: 1.5
   icon: file-text
@@ -621,6 +624,9 @@ workspaces:
     col: 3
   - type: shortcut
     shortcut_name: Stock Balance
+    col: 3
+  - type: shortcut
+    shortcut_name: Diva Low Stock
     col: 3
   - type: shortcut
     shortcut_name: Store Home
@@ -714,6 +720,11 @@ workspaces:
     type: Report
     link_to: Stock Balance
     report_ref_doctype: Stock Ledger Entry
+    icon: package-search
+  - label: Diva Low Stock
+    type: Report
+    link_to: Diva Low Stock
+    report_ref_doctype: Item
     icon: package-search
   - label: Store Home
     type: URL
@@ -1050,6 +1061,30 @@ workspaces:
     link_type: Page
     link_to: diva-telegram-settings
     icon: send
+# DEC-141: expanded Analytics page — same renderer in analytics mode.
+- name: Diva Analytics
+  label: Diva Analytics
+  title: Analytics & Insights
+  module: Custom Reports
+  type: Workspace
+  public: 1
+  is_hidden: 0
+  standard: 0
+  sequence_id: 3.5
+  icon: chart-column
+  indicator_color: blue
+  content:
+  - type: custom_block
+    custom_block_name: DivaFlow Analytics
+    col: 12
+  shortcuts: []
+  charts: []
+  number_cards: []
+  links: []
+  custom_blocks:
+  - label: DivaFlow Analytics
+    custom_block_name: DivaFlow Analytics
+
 # Append-only shortcuts for the standard ERPNext workspaces (the file above
 # declares Diva's own workspaces; these are merged into the stock ones).
 standard_shortcuts:

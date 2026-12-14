@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -67,11 +68,29 @@ def _workspace_content(name: str, blocks: list[dict[str, Any]]) -> str:
             or data.get("chart_name")
             or data.get("number_card_name")
             or data.get("card_name")
+            or data.get("custom_block_name")
             or str(index)
         )
         digest = hashlib.sha1(f"{name}:{index}:{block_type}:{key}".encode()).hexdigest()[:10]
         out.append({"id": digest, "type": block_type, "data": data})
     return json.dumps(out, separators=(",", ":"))
+
+
+# Long-form block content lives in reviewable files, not in YAML literals; the
+# applier reads them and writes the plain field, so the stored document is
+# still pure data and a second dry run reports no change.
+FILE_FIELDS = {"html": "html_file", "script": "script_file", "style": "style_file"}
+
+
+def load_block_files(config_dir: Path, entries: list[dict[str, Any]]) -> None:
+    """Replace `html_file`/`script_file`/`style_file` with the file contents."""
+    for entry in entries:
+        for field, key in FILE_FIELDS.items():
+            relative = entry.pop(key, None)
+            if not relative:
+                continue
+            path = (config_dir / str(relative)).resolve()
+            entry[field] = path.read_text(encoding="utf-8")
 
 
 def _desired(entry: dict[str, Any]) -> dict[str, Any]:
@@ -275,6 +294,7 @@ def main() -> int:
     for section, doctype in (
         ("dashboard_charts", "Dashboard Chart"),
         ("number_cards", "Number Card"),
+        ("custom_html_blocks", "Custom HTML Block"),
         ("workspaces", "Workspace"),
     ):
         for raw in config.get(section, []):
@@ -282,6 +302,8 @@ def main() -> int:
             if not name:
                 sys.exit(f"{section} entry is missing a name")
             entries.append({"doctype": doctype, "name": str(name), **raw})
+
+    load_block_files(Path(args.config).resolve().parent, entries)
 
     client = Client(base)
     key, secret = os.environ.get("ERPNEXT_API_KEY"), os.environ.get("ERPNEXT_API_SECRET")

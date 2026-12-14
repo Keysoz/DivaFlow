@@ -72,14 +72,22 @@ def test_diva_guard_workspace_is_manager_only() -> None:
 
 
 def test_diva_store_has_the_two_entry_points() -> None:
+    """DEC-139: POS and Diva Guard are entry points in the block's nav strip
+    and Quick Actions, not workspace shortcut rows (the page is one block)."""
     workspaces = {entry["name"]: entry for entry in _desk()["workspaces"]}
     store = workspaces["Diva Store"]
-    labels = {shortcut["label"]: shortcut for shortcut in store["shortcuts"]}
-    assert labels["Open POS"]["url"] == "/pos/"
-    # DEC-138: the Diva Guard entry point is the Guard sidebar section
-    # (Card Break) on the main workspace, as in the reference sidebar.
-    breaks = [row["label"] for row in store["links"] if row["type"] == "Card Break"]
-    assert "Guard" in breaks
+    assert [block["type"] for block in store["content"]] == ["custom_block"]
+    flow = (ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_flow.js").read_text(
+        encoding="utf-8"
+    )
+    assert 'href: "/pos/"' in flow
+    assert 'href: "/desk/diva-guard"' in flow
+    assert "can: can.approvals" in flow
+    # POS and Guard stay off the apps screen (DEC-105).
+    permissions = (ROOT / "apps" / "diva_guard" / "diva_guard" / "permissions.py").read_text(
+        encoding="utf-8"
+    )
+    assert "def can_see_admin_apps" in permissions
 
 
 def test_non_admin_staff_land_on_diva_store_after_login() -> None:

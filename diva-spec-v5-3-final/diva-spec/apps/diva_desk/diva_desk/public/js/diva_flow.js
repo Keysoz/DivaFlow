@@ -1,0 +1,980 @@
+/* DivaFlow Overview renderer (DEC-139).
+ *
+ * One Workspace Custom Block mounts this file inside its shadow root; the
+ * block document holds a copy of this text, so it stays data applied through
+ * infra/erpnext-config. Everything is read-only: the two endpoints
+ * (custom_reports.analytics.get_overview / get_chart) do the permission
+ * checks and the money arithmetic, and send Decimal strings. This file only
+ * formats those strings; it never adds money with Number().
+ *
+ * Rules honoured here:
+ *  - Arabic RTL primary, English LTR, every string through __().
+ *  - Real data only: zeros and permissions come from the server; a hidden
+ *    card is hidden because the server sent null, never because of a guess.
+ *  - Brand-neutral: ERPNext Espresso tokens only (--surface-*, --ink-*,
+ *    --outline-*), so light/dark follow the Desk theme (owner decision 5).
+ *  - Analytics always sits below Quick Actions at every breakpoint.
+ */
+(function () {
+	"use strict";
+
+	const host = root_element.querySelector("[data-diva-flow]");
+	if (!host) return;
+
+	const METHOD = "custom_reports.analytics.";
+	const RTL =
+		(document.documentElement.getAttribute("dir") === "rtl") ||
+		String((frappe.boot && frappe.boot.lang) || "").toLowerCase().startsWith("ar");
+	const USER = (frappe.boot && frappe.boot.user) || {};
+	const USER_NAME = USER.full_name || USER.name || "";
+
+	const PRESET_LABELS = {
+		today: __("Today"),
+		yesterday: __("Yesterday"),
+		last_7_days: __("Last 7 Days"),
+		this_month: __("This Month"),
+		last_month: __("Last Month"),
+		this_quarter: __("This Quarter"),
+		custom: __("Custom"),
+	};
+
+	const state = {
+		preset: "this_month",
+		start: null,
+		end: null,
+		overview: null,
+		request: 0,
+	};
+
+	// ------------------------------------------------------------------
+	// Small helpers. Nothing here touches a monetary value.
+	// ------------------------------------------------------------------
+	function esc(value) {
+		return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
+	}
+
+	function t(text, args) {
+		return args ? __(text, args) : __(text);
+	}
+
+	function icon(name, extra) {
+		const paths = ICONS[name] || "";
+		return (
+			'<svg class="df-icon ' +
+			(extra || "") +
+			'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
+			'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+			paths +
+			"</svg>"
+		);
+	}
+
+	const ICONS = {
+		cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/>',
+		calendar:
+			'<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+		box: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/>',
+		users:
+			'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+		wallet:
+			'<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3v3a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>',
+		bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+		bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>',
+		"file-plus":
+			'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M9 15h6M12 12v6"/>',
+		"package-check":
+			'<path d="m16 16 2 2 4-4"/><path d="M21 10V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l2-1.1M3.3 7l8.7 5 8.7-5M12 22V12"/>',
+		monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+		"chevron-down": '<path d="m6 9 6 6 6-6"/>',
+		"arrow-right": '<path d="M5 12h14M12 5l7 7-7 7"/>',
+		"trending-up": '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+		"trending-down": '<path d="m22 17-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/>',
+		chart: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+		shield: '<path d="M20 13c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V5l8-3 8 3Z"/><path d="m9 12 2 2 4-4"/>',
+		settings:
+			'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.4a2 2 0 0 1-1 1.7l-.4.2a2 2 0 0 1-2 0l-.3-.2a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.3.2a2 2 0 0 1 1 1.7v.4a2 2 0 0 1-1 1.7l-.3.2a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.3-.2a2 2 0 0 1 2 0l.4.2a2 2 0 0 1 1 1.7v.4a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.4a2 2 0 0 1 1-1.7l.4-.2a2 2 0 0 1 2 0l.3.2a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.3-.2a2 2 0 0 1-1-1.7v-.4a2 2 0 0 1 1-1.7l.3-.2a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.3.2a2 2 0 0 1-2 0l-.4-.2a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/>',
+	};
+
+	/* Group a Decimal string without converting it to a float. */
+	function money(value) {
+		const text = String(value === null || value === undefined ? "0" : value).trim();
+		const negative = text.charAt(0) === "-";
+		const body = negative ? text.slice(1) : text;
+		const parts = body.split(".");
+		const whole = (parts[0] || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+		const fraction = ((parts[1] || "") + "00").slice(0, 2);
+		return (negative ? "-" : "") + whole + "." + fraction;
+	}
+
+	function currency(value) {
+		const code = (state.overview && state.overview.currency) || "EGP";
+		return t(code) + " " + money(value);
+	}
+
+	function count(value) {
+		return String(value === null || value === undefined ? "0" : value);
+	}
+
+	function kpi_value(kpi) {
+		return kpi.kind === "money" ? currency(kpi.value) : count(kpi.value);
+	}
+
+	function percent(value) {
+		return String(value === null || value === undefined ? "" : value);
+	}
+
+	function range_label() {
+		const resolved = state.overview && state.overview.range;
+		if (!resolved) return PRESET_LABELS[state.preset] || "";
+		const start = frappe.datetime.str_to_user(resolved.start);
+		const end = frappe.datetime.str_to_user(resolved.end);
+		if (resolved.start === resolved.end) return start;
+		return start + " – " + end;
+	}
+
+	function delta_label() {
+		if (state.preset === "today" || state.preset === "yesterday") return t("vs yesterday");
+		if (state.preset === "this_month" || state.preset === "last_month") return t("vs last month");
+		return t("vs previous period");
+	}
+
+	/* Percentage shares are geometry, not money: the numerator and the
+	   denominator are the server's Decimal strings. */
+	function share(value, total) {
+		const whole = Number(total);
+		if (!whole) return "0";
+		return ((Number(value) / whole) * 100).toFixed(1);
+	}
+
+	function error_message(error) {
+		try {
+			const messages = JSON.parse((error && error._server_messages) || "[]");
+			if (messages.length) {
+				const first = JSON.parse(messages[0]);
+				if (first && first.message) return frappe.utils.strip_html(first.message);
+			}
+		} catch (parse_error) {
+			/* fall through to the generic message */
+		}
+		return (error && (error.message || error.statusText)) || t("Something went wrong.");
+	}
+
+	function show_error(error) {
+		const message = error_message(error);
+		const body = host.querySelector("[data-error]");
+		if (!body) return;
+		body.hidden = false;
+		body.querySelector("[data-error-text]").textContent = message;
+	}
+
+	// ------------------------------------------------------------------
+	// Static shell: header, nav, KPI strip, alerts, actions, analytics.
+	// ------------------------------------------------------------------
+	const shell = [
+		'<header class="df-head">',
+		'  <div class="df-welcome">',
+		'    <h1 class="df-title" data-greeting></h1>',
+		'    <p class="df-subtitle" data-subtitle></p>',
+		"  </div>",
+		'  <div class="df-range" data-range>',
+		'    <label class="df-range-icon" for="df-range-select">' + icon("calendar") + "</label>",
+		'    <select id="df-range-select" class="df-range-select" data-range-select></select>',
+		'    <form class="df-range-custom" data-range-form hidden>',
+		'      <input type="date" name="start" data-range-start required>',
+		'      <span class="df-range-dash" aria-hidden="true">–</span>',
+		'      <input type="date" name="end" data-range-end required>',
+		'      <button type="submit" class="df-btn df-btn--primary">' + t("Apply") + "</button>",
+		"    </form>",
+		"  </div>",
+		"</header>",
+		'<div class="df-error" data-error hidden role="alert">',
+		icon("bell"),
+		'  <span data-error-text></span>',
+		'  <button type="button" class="df-btn" data-retry>' + t("Retry") + "</button>",
+		"</div>",
+		'<nav class="df-nav" data-nav aria-label="' + esc(t("DivaFlow navigation")) + '" hidden></nav>',
+		'<section class="df-kpis" data-kpis aria-label="' + esc(t("Key figures")) + '"></section>',
+		'<div class="df-alerts" data-alerts role="status" hidden></div>',
+		'<div class="df-config" data-config role="alert" hidden></div>',
+		'<section class="df-actions" data-actions aria-labelledby="df-actions-title" hidden>',
+		'  <h2 class="df-section-title" id="df-actions-title">' + icon("bolt") + "<span>" + t("Quick Actions") + "</span></h2>",
+		'  <div class="df-action-grid" data-action-grid></div>',
+		"</section>",
+		'<section class="df-analytics" data-analytics aria-labelledby="df-analytics-title" hidden>',
+		'  <h2 class="df-section-title" id="df-analytics-title">' + icon("chart") + "<span>" + t("Analytics & Insights") + "</span></h2>",
+		'  <div class="df-panel-grid" data-panel-grid></div>',
+		"</section>",
+	].join("\n");
+
+	function render_shell() {
+		host.classList.toggle("df-rtl", RTL);
+		host.classList.toggle("df-ltr", !RTL);
+		host.setAttribute("dir", RTL ? "rtl" : "ltr");
+		host.innerHTML = shell;
+
+		const select = host.querySelector("[data-range-select]");
+		Object.keys(PRESET_LABELS).forEach((key) => {
+			const option = document.createElement("option");
+			option.value = key;
+			option.textContent = PRESET_LABELS[key];
+			select.appendChild(option);
+		});
+		select.value = state.preset;
+
+		host.querySelector("[data-greeting]").textContent = USER_NAME
+			? t("Welcome back, {0}!", [USER_NAME])
+			: t("Welcome back!");
+		host.querySelector("[data-subtitle]").textContent = t("Here's what's happening at {0} today", [
+			t("Diva Store"),
+		]);
+		render_skeleton();
+	}
+
+	function render_skeleton() {
+		const kpis = host.querySelector("[data-kpis]");
+		kpis.innerHTML = Array.from({ length: 5 })
+			.map(
+				() =>
+					'<div class="df-kpi df-card"><span class="df-skeleton df-skeleton--chip"></span>' +
+					'<div class="df-kpi-copy"><span class="df-skeleton df-skeleton--line"></span>' +
+					'<span class="df-skeleton df-skeleton--value"></span></div></div>'
+			)
+			.join("");
+		const grid = host.querySelector("[data-panel-grid]");
+		grid.innerHTML = PANELS.map(
+			(panel) =>
+				'<article class="df-panel df-card ' +
+				panel_class(panel) +
+				'"><header class="df-panel-head">' +
+				icon(panel.icon) +
+				"<h3>" +
+				esc(panel.title()) +
+				"</h3></header>" +
+				'<div class="df-panel-body"><span class="df-skeleton df-skeleton--chart"></span></div></article>'
+		).join("");
+	}
+
+	function panel_class(panel) {
+		if (panel.full) return "df-panel--full";
+		if (panel.wide) return "df-panel--wide";
+		return "";
+	}
+
+	// ------------------------------------------------------------------
+	// Overview: greeting, nav, KPIs, alerts, actions, panels.
+	// ------------------------------------------------------------------
+	function render_overview() {
+		const overview = state.overview;
+		if (!overview) return;
+		host.querySelector("[data-subtitle]").textContent = t(
+			"Here's what's happening at {0} today",
+			[overview.company.label]
+		);
+		const select = host.querySelector("[data-range-select]");
+		select.value = state.preset;
+		select.title = range_label();
+		render_nav(overview.can);
+		render_kpis(overview.kpis);
+		render_alerts(overview.alerts);
+		render_warnings(overview.warnings);
+		render_actions(overview.can);
+		render_panels(overview.can);
+		load_charts();
+	}
+
+	function render_nav(can) {
+		const items = [
+			{ label: t("Dashboard"), href: "/desk/diva-store", active: true },
+			{ label: t("Sales"), href: "/desk/sales-invoice", can: can.sales },
+			{ label: t("Purchasing"), href: "/desk/purchase-invoice", can: can.purchasing },
+			{ label: t("Inventory"), href: "/desk/item", can: can.inventory },
+			{ label: t("Accounts"), href: "/desk/payment-entry", can: can.accounts },
+			{ label: t("Reports"), href: "/desk/diva-reports", can: can.accounts || can.sales },
+		];
+		const extra = [
+			{ label: t("Diva Guard"), href: "/desk/diva-guard", can: can.approvals, icon: "shield" },
+			{ label: t("Settings"), href: "/desk/diva-store-settings", can: can.settings, icon: "settings" },
+		];
+		const link = (item) =>
+			'<a class="df-nav-link' +
+			(item.active ? " is-active" : "") +
+			'" href="' +
+			esc(item.href) +
+			'"' +
+			(item.active ? ' aria-current="page"' : "") +
+			">" +
+			(item.icon ? icon(item.icon) : "") +
+			"<span>" +
+			esc(item.label) +
+			"</span></a>";
+		const nav = host.querySelector("[data-nav]");
+		nav.innerHTML =
+			'<div class="df-nav-group">' +
+			items.filter((item) => item.can !== false).map(link).join("") +
+			"</div>" +
+			'<div class="df-nav-group df-nav-group--end">' +
+			extra.filter((item) => item.can !== false).map(link).join("") +
+			"</div>";
+		nav.hidden = false;
+	}
+
+	const KPI_ORDER = ["sales_today", "sales_range", "stock_value", "active_customers", "receivables"];
+
+	function kpi_meta(key) {
+		switch (key) {
+			case "sales_today":
+				return { label: t("Today's Sales"), icon: "cart", tone: "teal", delta: true };
+			case "sales_range":
+				return {
+					label: PRESET_LABELS[state.preset] || t("This Month"),
+					icon: "calendar",
+					tone: "blue",
+					delta: true,
+				};
+			case "stock_value":
+				return { label: t("Stock Value"), icon: "box", tone: "green", delta: false };
+			case "active_customers":
+				return { label: t("Active Customers"), icon: "users", tone: "purple", delta: true };
+			case "receivables":
+				return { label: t("Receivables"), icon: "wallet", tone: "orange", delta: false };
+			default:
+				return { label: key, icon: "box", tone: "teal", delta: false };
+		}
+	}
+
+	function delta_markup(kpi) {
+		if (kpi.delta_percent === null || kpi.delta_percent === undefined) return "";
+		const up = kpi.delta_direction === "up";
+		const flat = kpi.delta_direction === "flat";
+		const name = flat ? "arrow-right" : up ? "trending-up" : "trending-down";
+		const tone = flat ? "flat" : up ? "up" : "down";
+		const value = percent(kpi.delta_percent).replace("-", "");
+		return (
+			'<p class="df-kpi-delta df-kpi-delta--' +
+			tone +
+			'">' +
+			icon(name) +
+			"<span>" +
+			esc(value) +
+			"%</span><span class=\"df-kpi-delta-label\">" +
+			esc(delta_label()) +
+			"</span></p>"
+		);
+	}
+
+	function render_kpis(kpis) {
+		const grid = host.querySelector("[data-kpis]");
+		grid.innerHTML = KPI_ORDER.filter((key) => kpis && kpis[key])
+			.map((key) => {
+				const kpi = kpis[key];
+				const meta = kpi_meta(key);
+				return (
+					'<article class="df-kpi df-card" data-kpi="' +
+					key +
+					'"><span class="df-kpi-chip df-kpi-chip--' +
+					meta.tone +
+					'">' +
+					icon(meta.icon) +
+					'</span><div class="df-kpi-copy"><p class="df-kpi-label">' +
+					esc(meta.label) +
+					'</p><p class="df-kpi-value" dir="ltr">' +
+					esc(kpi_value(kpi)) +
+					"</p>" +
+					(meta.delta ? delta_markup(kpi) : "") +
+					"</div></article>"
+				);
+			})
+			.join("");
+		if (!grid.children.length) {
+			grid.innerHTML = '<p class="df-empty">' + esc(t("No key figures are available for your role.")) + "</p>";
+		}
+	}
+
+	function alert_items(alerts) {
+		if (!alerts) return [];
+		const items = [];
+		if (alerts.unbilled_receipts) {
+			items.push({
+				count: alerts.unbilled_receipts,
+				label: t("purchase receipts awaiting supplier invoices"),
+				href: "/desk/purchase-receipt?status=" + encodeURIComponent("To Bill"),
+			});
+		}
+		if (alerts.low_stock) {
+			items.push({
+				count: alerts.low_stock,
+				label: t("low-stock items"),
+				href: "/desk/query-report/Diva%20Low%20Stock",
+			});
+		}
+		if (alerts.overdue_invoices) {
+			items.push({
+				count: alerts.overdue_invoices,
+				label: t("overdue customer balances"),
+				href: "/desk/sales-invoice?status=Overdue",
+			});
+		}
+		if (alerts.pending_approvals) {
+			items.push({
+				count: alerts.pending_approvals,
+				label: t("pending Diva Guard approvals"),
+				href: "/desk/diva-override-approval?status=Pending",
+			});
+		}
+		return items;
+	}
+
+	function render_alerts(alerts) {
+		const banner = host.querySelector("[data-alerts]");
+		const items = alert_items(alerts);
+		if (!items.length) {
+			banner.hidden = true;
+			banner.innerHTML = "";
+			return;
+		}
+		const heading =
+			items.length === 1 ? t("1 item requires attention:") : t("{0} items require attention:", [items.length]);
+		banner.innerHTML =
+			icon("bell") +
+			'<strong class="df-alerts-title">' +
+			esc(heading) +
+			"</strong>" +
+			'<div class="df-alerts-list">' +
+			items
+				.map(
+					(item) =>
+						'<a class="df-alert-chip" href="' +
+						esc(item.href) +
+						'"><span aria-hidden="true">•</span> ' +
+						esc(item.count + " " + item.label) +
+						"</a>"
+				)
+				.join("") +
+			"</div>" +
+			'<button type="button" class="df-alerts-more" data-alerts-more>' +
+			esc(t("View Details")) +
+			icon("arrow-right") +
+			"</button>";
+		banner.hidden = false;
+		banner.style.setProperty("--df-alert-total", String(items.length));
+	}
+
+	/* Configuration warnings, not alert categories: they say the server could
+	   not evaluate a metric (for example no store warehouse is configured), so
+	   a hidden all-clear would be a lie. */
+	function render_warnings(warnings) {
+		const strip = host.querySelector("[data-config]");
+		const messages = (warnings || []).filter(Boolean);
+		if (!messages.length) {
+			strip.hidden = true;
+			strip.innerHTML = "";
+			return;
+		}
+		strip.innerHTML =
+			icon("shield") +
+			'<span class="df-config-text">' +
+			messages.map((message) => esc(message)).join(" ") +
+			"</span>" +
+			'<a class="df-config-link" href="/desk/query-report/Diva%20Low%20Stock">' +
+			esc(t("View Details")) +
+			"</a>";
+		strip.hidden = false;
+	}
+
+	const ACTIONS = [
+		{
+			key: "purchase",
+			label: () => t("New Purchase"),
+			icon: "file-plus",
+			href: "/desk/purchase-invoice/new",
+			can: (can) => can.purchasing,
+		},
+		{
+			key: "receive",
+			label: () => t("Receive Goods"),
+			icon: "package-check",
+			href: "/desk/purchase-receipt/new",
+			can: (can) => can.purchasing,
+		},
+		{
+			key: "sell",
+			label: () => t("New Sales Invoice"),
+			icon: "cart",
+			href: "/desk/sales-invoice/new",
+			can: (can) => can.sales,
+		},
+		{
+			key: "pos",
+			label: () => t("Open POS"),
+			icon: "monitor",
+			href: "/pos/",
+			can: (can) => can.sales,
+		},
+	];
+
+	function render_actions(can) {
+		const section = host.querySelector("[data-actions]");
+		const grid = host.querySelector("[data-action-grid]");
+		const allowed = ACTIONS.filter((action) => action.can(can));
+		if (!allowed.length) {
+			section.hidden = true;
+			return;
+		}
+		grid.innerHTML = allowed
+			.map(
+				(action) =>
+					'<a class="df-action" href="' +
+					esc(action.href) +
+					'" target="_blank" rel="noopener">' +
+					icon(action.icon) +
+					"<span>" +
+					esc(action.label()) +
+					"</span></a>"
+			)
+			.join("");
+		section.hidden = false;
+	}
+
+	const PANELS = [
+		{
+			key: "sales_trend",
+			title: () => t("Sales Trend"),
+			icon: "chart",
+			wide: true,
+			can: (can) => can.sales,
+		},
+		{
+			key: "sales_by_item_group",
+			title: () => t("Sales by Item Group"),
+			icon: "box",
+			can: (can) => can.sales,
+		},
+		{
+			key: "payment_modes",
+			title: () => t("Payment Modes"),
+			icon: "wallet",
+			can: (can) => can.accounts,
+		},
+		{
+			key: "top_customers",
+			title: () => t("Top Customers"),
+			icon: "users",
+			can: (can) => can.sales,
+		},
+		{
+			key: "top_suppliers",
+			title: () => t("Top Suppliers"),
+			icon: "cart",
+			can: (can) => can.purchasing,
+		},
+		{
+			key: "receivables_ageing",
+			title: () => t("Receivables Ageing"),
+			icon: "wallet",
+			full: true,
+			can: (can) => can.accounts && can.sales,
+		},
+	];
+
+	function render_panels(can) {
+		const section = host.querySelector("[data-analytics]");
+		const grid = host.querySelector("[data-panel-grid]");
+		const allowed = PANELS.filter((panel) => panel.can(can));
+		if (!allowed.length) {
+			section.hidden = true;
+			return;
+		}
+		grid.innerHTML = allowed
+			.map(
+				(panel) =>
+					'<article class="df-panel df-card ' +
+					panel_class(panel) +
+					'" data-panel="' +
+					panel.key +
+					'"><header class="df-panel-head">' +
+					icon(panel.icon) +
+					"<h3>" +
+					esc(panel.title()) +
+					'</h3><span class="df-panel-sub">' +
+					esc(range_label()) +
+					'</span></header><div class="df-panel-body">' +
+					skeleton() +
+					"</div></article>"
+			)
+			.join("");
+		section.hidden = false;
+	}
+
+	function skeleton() {
+		return '<span class="df-skeleton df-skeleton--chart"></span>';
+	}
+
+	// ------------------------------------------------------------------
+	// Panels: bar, donut, list and the ageing variant.
+	// ------------------------------------------------------------------
+	function chart_parts(data) {
+		const labels = (data && data.labels) || [];
+		const dataset = ((data && data.datasets) || [])[0] || { values: [] };
+		const values = dataset.values || [];
+		return { labels: labels, values: values, total: (data && data.total) || "0.00" };
+	}
+
+	function empty_panel(message) {
+		return '<p class="df-empty">' + esc(message || t("No data for this period")) + "</p>";
+	}
+
+	function render_panel(panel, data) {
+		if (panel.key === "receivables_ageing") return render_ageing(data);
+		if (!data) return empty_panel(t("Could not load this panel"));
+		const parts = chart_parts(data);
+		if (!parts.labels.length) return empty_panel();
+		if (data.type === "bar") return render_bars(parts);
+		if (data.type === "donut") return render_donut(parts);
+		return render_list(parts, data.type === "list");
+	}
+
+	function render_bars(parts) {
+		const count = parts.labels.length;
+		const values = parts.values.map((value) => Number(value));
+		const max = Math.max.apply(null, values.concat([0])) || 1;
+		const width = 640;
+		const height = 220;
+		const left = 8;
+		const right = 8;
+		const top = 12;
+		const baseline = 176;
+		const slot = (width - left - right) / Math.max(count, 1);
+		const barWidth = Math.max(4, Math.min(34, slot * 0.55));
+		const step = Math.max(1, Math.ceil(count / 8));
+
+		const bars = parts.labels
+			.map((label, index) => {
+				const value = values[index] || 0;
+				const barHeight = Math.max(value > 0 ? 2 : 0, (value / max) * (baseline - top));
+				const x = left + slot * index + (slot - barWidth) / 2;
+				const y = baseline - barHeight;
+				const showLabel = index % step === 0 || index === count - 1;
+				return (
+					'<g class="df-bar"><title>' +
+					esc(label + ": " + currency(parts.values[index])) +
+					"</title>" +
+					'<rect class="df-bar-shape" x="' +
+					x.toFixed(1) +
+					'" y="' +
+					y.toFixed(1) +
+					'" width="' +
+					barWidth.toFixed(1) +
+					'" height="' +
+					barHeight.toFixed(1) +
+					'" rx="4"/>' +
+					(showLabel
+						? '<text class="df-axis-label" x="' +
+						  (x + barWidth / 2).toFixed(1) +
+						  '" y="' +
+						  (baseline + 20) +
+						  '" text-anchor="middle">' +
+						  esc(label) +
+						  "</text>"
+						: "") +
+					"</g>"
+				);
+			})
+			.join("");
+
+		const gridlines = [0.25, 0.5, 0.75, 1]
+			.map((ratio) => {
+				const y = baseline - ratio * (baseline - top);
+				return (
+					'<line class="df-grid" x1="' +
+					left +
+					'" x2="' +
+					(width - right) +
+					'" y1="' +
+					y.toFixed(1) +
+					'" y2="' +
+					y.toFixed(1) +
+					'"/>'
+				);
+			})
+			.join("");
+
+		return (
+			'<div class="df-chart" dir="ltr"><svg viewBox="0 0 ' +
+			width +
+			" " +
+			height +
+			'" role="img" aria-label="' +
+			esc(t("Sales Trend")) +
+			'">' +
+			gridlines +
+			'<line class="df-axis" x1="' +
+			left +
+			'" x2="' +
+			(width - right) +
+			'" y1="' +
+			baseline +
+			'" y2="' +
+			baseline +
+			'"/>' +
+			bars +
+			"</svg></div>"
+		);
+	}
+
+	const SEGMENT_CLASSES = [
+		"df-seg--teal",
+		"df-seg--blue",
+		"df-seg--green",
+		"df-seg--amber",
+		"df-seg--purple",
+		"df-seg--orange",
+		"df-seg--cyan",
+		"df-seg--red",
+	];
+
+	function donut_svg(parts) {
+		const radius = 52;
+		const circumference = 2 * Math.PI * radius;
+		const values = parts.values.map((value) => Math.max(0, Number(value)));
+		// The denominator is the server's total, so the browser never adds
+		// amounts of its own.
+		const scale = Math.abs(Number(parts.total)) || 1;
+		let offset = 0;
+		const segments = values
+			.map((value, index) => {
+				const length = Math.min(circumference, (value / scale) * circumference);
+				const segment =
+					'<circle class="df-donut-seg ' +
+					SEGMENT_CLASSES[index % SEGMENT_CLASSES.length] +
+					'" cx="64" cy="64" r="' +
+					radius +
+					'" stroke-dasharray="' +
+					length.toFixed(2) +
+					" " +
+					(circumference - length).toFixed(2) +
+					'" stroke-dashoffset="' +
+					(-offset).toFixed(2) +
+					'"><title>' +
+					esc((parts.labels[index] || "") + ": " + currency(parts.values[index])) +
+					"</title></circle>";
+				offset += length;
+				return segment;
+			})
+			.join("");
+		return (
+			'<svg class="df-donut" viewBox="0 0 128 128" role="img" aria-label="' +
+			esc(t("Share of the total")) +
+			'"><g transform="rotate(-90 64 64)">' +
+			'<circle class="df-donut-track" cx="64" cy="64" r="' +
+			radius +
+			'"/>' +
+			segments +
+			"</g></svg>"
+		);
+	}
+
+	function render_donut(parts) {
+		if (!parts.values.length) return empty_panel();
+		const total = Number(parts.total);
+		if (!total) return empty_panel();
+		const legend = parts.labels
+			.map((label, index) => {
+				const value = parts.values[index] || "0";
+				return legend_row(label, share(value, parts.total) + "%", index);
+			})
+			.join("");
+		return (
+			'<div class="df-donut-wrap" dir="ltr">' +
+			donut_svg(parts) +
+			'<ul class="df-legend">' +
+			legend +
+			"</ul></div>"
+		);
+	}
+
+	function legend_row(label, display, index) {
+		return (
+			'<li class="df-legend-row"><span class="df-legend-dot ' +
+			SEGMENT_CLASSES[(index || 0) % SEGMENT_CLASSES.length] +
+			'"></span><span class="df-legend-name">' +
+			esc(label || t("Other")) +
+			'</span><span class="df-legend-value" dir="ltr">' +
+			esc(display) +
+			"</span></li>"
+		);
+	}
+
+	function render_list(parts) {
+		if (!parts.labels.length) return empty_panel();
+		const rows = parts.labels
+			.slice(0, 6)
+			.map((label, index) => {
+				const value = parts.values[index] || "0";
+				return (
+					'<li class="df-list-row"><span class="df-list-name" title="' +
+					esc(label || t("Other")) +
+					'">' +
+					esc(label || t("Other")) +
+					'</span><span class="df-list-value" dir="ltr">' +
+					esc(currency(value)) +
+					"</span></li>"
+				);
+			})
+			.join("");
+		return '<ul class="df-list">' + rows + "</ul>";
+	}
+
+	function render_ageing(data) {
+		if (!data || data.permitted === false) return empty_panel(t("You cannot see this report."));
+		const parts = chart_parts(data);
+		if (!parts.labels.length) return empty_panel();
+		const legend = parts.labels
+			.map((label, index) => legend_row(label, currency(parts.values[index] || "0"), index))
+			.join("");
+		const credits =
+			data.credits && data.credits !== "0.00"
+				? '<p class="df-panel-note">' + esc(t("Customer credits not included")) + ": " + esc(currency(data.credits)) + "</p>"
+				: "";
+		// Each bucket prints the report's own money total, not a share: the
+		// ageing list is a balance sheet, so percentages would mislead.
+		return (
+			'<div class="df-donut-wrap df-donut-wrap--balances" dir="ltr">' +
+			donut_svg(parts) +
+			'<ul class="df-legend">' +
+			legend +
+			"</ul></div>" +
+			credits
+		);
+	}
+
+	// ------------------------------------------------------------------
+	// Data loading.
+	// ------------------------------------------------------------------
+	function load_charts() {
+		const request = state.request;
+		const resolved = state.overview.range;
+		PANELS.forEach((panel) => {
+			if (!state.overview.can || !panel.can(state.overview.can)) return;
+			const card = host.querySelector('[data-panel="' + panel.key + '"] .df-panel-body');
+			if (!card) return;
+			frappe
+				.xcall(METHOD + "get_chart", {
+					key: panel.key,
+					start: resolved.start,
+					end: resolved.end,
+				})
+				.then((data) => {
+					if (request !== state.request) return;
+					card.innerHTML = render_panel(panel, data);
+				})
+				.catch((error) => {
+					if (request !== state.request) return;
+					card.innerHTML = empty_panel(error_message(error) || t("Could not load this panel"));
+				});
+		});
+	}
+
+	function load() {
+		const request = ++state.request;
+		const error = host.querySelector("[data-error]");
+		if (error) error.hidden = true;
+		host.setAttribute("aria-busy", "true");
+		frappe
+			.xcall(METHOD + "get_overview", {
+				preset: state.preset,
+				start: state.start,
+				end: state.end,
+			})
+			.then((overview) => {
+				if (request !== state.request) return;
+				state.overview = overview;
+				render_overview();
+			})
+			.catch((failure) => {
+				if (request !== state.request) return;
+				show_error(failure);
+			})
+			.finally(() => {
+				if (request === state.request) host.removeAttribute("aria-busy");
+			});
+	}
+
+	// ------------------------------------------------------------------
+	// Events.
+	// ------------------------------------------------------------------
+	function show_details_dialog() {
+		const items = alert_items(state.overview && state.overview.alerts);
+		if (!items.length) return;
+		const rows = items
+			.map(
+				(item) =>
+					'<tr><td style="padding:6px 0;">' +
+					esc(item.label) +
+					'</td><td style="padding:6px 0;text-align:end;font-weight:600;">' +
+					esc(item.count) +
+					'</td><td style="padding:6px 0;text-align:end;"><a href="' +
+					esc(item.href) +
+					'">' +
+					esc(t("Open")) +
+					"</a></td></tr>"
+			)
+			.join("");
+		frappe.msgprint({
+			title: t("Items requiring attention"),
+			indicator: "orange",
+			message: '<table style="width:100%;border-collapse:collapse;">' + rows + "</table>",
+		});
+	}
+
+	host.addEventListener("change", function (event) {
+		if (!event.target.matches("[data-range-select]")) return;
+		state.preset = event.target.value;
+		const form = host.querySelector("[data-range-form]");
+		if (state.preset === "custom") {
+			form.hidden = false;
+			const start = form.querySelector("[data-range-start]");
+			if (!start.value) start.value = (state.overview && state.overview.range.start) || "";
+			const end = form.querySelector("[data-range-end]");
+			if (!end.value) end.value = (state.overview && state.overview.range.end) || "";
+			start.focus();
+			return;
+		}
+		form.hidden = true;
+		state.start = null;
+		state.end = null;
+		load();
+	});
+
+	host.addEventListener("submit", function (event) {
+		if (!event.target.matches("[data-range-form]")) return;
+		event.preventDefault();
+		const start = event.target.querySelector("[data-range-start]").value;
+		const end = event.target.querySelector("[data-range-end]").value;
+		if (!start || !end || end < start) {
+			frappe.show_alert({ message: t("Pick a valid date range."), indicator: "orange" });
+			return;
+		}
+		state.preset = "custom";
+		state.start = start;
+		state.end = end;
+		load();
+	});
+
+	host.addEventListener("click", function (event) {
+		if (event.target.closest("[data-alerts-more]")) {
+			event.preventDefault();
+			show_details_dialog();
+			return;
+		}
+		if (event.target.closest("[data-retry]")) {
+			event.preventDefault();
+			load();
+		}
+	});
+
+	// ------------------------------------------------------------------
+	// Mount.
+	// ------------------------------------------------------------------
+	render_shell();
+	load();
+})();

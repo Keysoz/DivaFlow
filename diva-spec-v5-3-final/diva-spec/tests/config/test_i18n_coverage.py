@@ -18,7 +18,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _desk_strings() -> set[str]:
-    """Every string shown by the Diva Desk layer, including the settings pages."""
+    """Every string shown by the Diva Desk layer, including the settings pages.
+
+    DEC-139 added the DivaFlow Overview renderer. It wraps Frappe's ``__`` in a
+    tiny ``t`` helper for placeholders, so both call shapes count; otherwise a
+    translated string could hide behind the wrapper and miss Arabic.
+    """
     out: set[str] = set()
     for path in (ROOT / "apps" / "diva_desk" / "diva_desk").rglob("*.js"):
         if path.name.endswith(".min.js"):
@@ -26,6 +31,8 @@ def _desk_strings() -> set[str]:
         text = path.read_text(encoding="utf-8")
         out |= set(re.findall(r'__\(\s*"([^"]+)"', text))
         out |= set(re.findall(r"__\(\s*'([^']+)'", text))
+        out |= set(re.findall(r'(?<![\w.$])t\(\s*"([^"]+)"', text))
+        out |= set(re.findall(r"(?<![\w.$])t\(\s*'([^']+)'", text))
     return out
 
 

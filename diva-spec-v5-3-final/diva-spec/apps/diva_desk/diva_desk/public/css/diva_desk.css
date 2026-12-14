@@ -173,13 +173,51 @@ body.divaflow-route .layout-main.layout-main {
 }
 
 body.divaflow-route .layout-main-section {
-	padding: 0;
 	background-color: var(--surface-blue-1, #eef6fd);
 	background-image: linear-gradient(
 		180deg,
 		var(--surface-blue-2, #dbeafe) 0,
 		var(--surface-gray-1, #f7f7f7) 320px
 	);
+}
+
+/* DEC-142: block pages own the page edge-to-edge; the native Reports/Guard
+   workspaces and the settings pages keep their widget padding, just wider
+   and on the same canvas, with the same rounded card treatment. */
+body.diva-block-route .layout-main-section {
+	padding: 0;
+}
+
+body.divaflow-route:not(.diva-block-route) .layout-main-section {
+	padding: 20px 24px;
+}
+
+body.divaflow-route:not(.diva-block-route) .widget-group {
+	margin-bottom: 16px;
+}
+
+body.divaflow-route:not(.diva-block-route) .number-card-widget-box,
+body.divaflow-route:not(.diva-block-route) .chart-widget-box,
+body.divaflow-route:not(.diva-block-route) .card-widget-box {
+	border-radius: 16px;
+	box-shadow: var(--diva-shadow);
+}
+
+/* DEC-142: the six Diva settings pages (diva_settings.js) render as one
+   card on the same canvas. */
+body.divaflow-route .diva-settings {
+	background-color: var(--diva-panel);
+	border: 1px solid var(--diva-border);
+	border-radius: 16px;
+	box-shadow: var(--diva-shadow);
+	padding: 20px 24px;
+	color: var(--diva-text);
+}
+
+body.divaflow-route .diva-settings .table th {
+	width: 45%;
+	color: var(--diva-text-secondary);
+	font-weight: 600;
 }
 
 /* DEC-140: the Diva Store sidebar rows (Custom Sidebar layer) get the same
@@ -194,18 +232,18 @@ body.divaflow-route .body-sidebar .standard-sidebar-item.active-sidebar .item-an
 	font-weight: 700;
 }
 
-body.divaflow-route .widget-group {
+body.diva-block-route .widget-group {
 	margin-bottom: 0;
 }
 
-body.divaflow-route .custom-block-widget-box {
+body.diva-block-route .custom-block-widget-box {
 	padding: 0;
 	background-color: transparent;
 	box-shadow: none;
 	border: 0;
 }
 
-body.divaflow-route .custom-block-widget-box .widget-head {
+body.diva-block-route .custom-block-widget-box .widget-head {
 	display: none;
 }
 

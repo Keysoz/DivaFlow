@@ -1389,11 +1389,30 @@
 	// workspace, so it needs the page to use the full width and the block to
 	// sit edge to edge. The route class is the only scope for those two CSS
 	// resets; every other Desk route keeps the stock layout.
+	// DEC-142: one theme for every Diva-made Desk surface — the dashboard
+	// and analytics blocks, the Reports/Guard workspaces, and the six
+	// settings pages. `divaflow-route` gets the shared width/canvas;
+	// `diva-block-route` additionally owns the page edge-to-edge (blocks).
+	const DIVA_WORKSPACES = new Set(["Diva Store", "Diva Analytics", "Diva Reports", "Diva Guard"]);
+	const DIVA_BLOCK_WORKSPACES = new Set(["Diva Store", "Diva Analytics"]);
+	const DIVA_PAGES = new Set([
+		"diva-store-settings",
+		"diva-reports-settings",
+		"diva-product-info-settings",
+		"diva-guard-config",
+		"diva-license-settings",
+		"diva-telegram-settings",
+	]);
+
 	function sync_divaflow_route() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
-		const on_dashboard =
-			route[0] === "Workspaces" && (route[1] === "Diva Store" || route[1] === "Diva Analytics");
-		document.body.classList.toggle("divaflow-route", on_dashboard);
+		const on_workspace = route[0] === "Workspaces" && DIVA_WORKSPACES.has(route[1]);
+		const on_page = DIVA_PAGES.has(route[0]) || DIVA_PAGES.has(route[1]);
+		document.body.classList.toggle("divaflow-route", on_workspace || on_page);
+		document.body.classList.toggle(
+			"diva-block-route",
+			route[0] === "Workspaces" && DIVA_BLOCK_WORKSPACES.has(route[1])
+		);
 	}
 
 	function schedule_workspace_shortcuts() {

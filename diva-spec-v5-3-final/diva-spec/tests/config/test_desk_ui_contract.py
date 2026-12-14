@@ -377,6 +377,16 @@ def test_divaflow_route_is_70vw_centered_and_sidebar_scoped() -> None:
     route_block = css[css.index("body.divaflow-route .layout-main") :]
     assert "@media (max-width: 1100px)" in route_block
     assert "body.divaflow-route .body-sidebar .standard-sidebar-item.active-sidebar" in css
+    # DEC-142: Reports/Guard workspaces and settings pages share the theme;
+    # only the two block pages own the page edge-to-edge.
+    assert "body.diva-block-route .layout-main-section" in css
+    assert "body.divaflow-route .diva-settings" in css
+    js = desk_js()
+    for name in ("Diva Reports", "Diva Guard", "Diva Analytics"):
+        assert f'"{name}"' in js, name
+    for slug in ("diva-store-settings", "diva-guard-config", "diva-telegram-settings"):
+        assert slug in js, slug
+    assert "DIVA_BLOCK_WORKSPACES" in js
 
 
 def test_app_visibility_is_admin_only_for_guard_and_pos() -> None:

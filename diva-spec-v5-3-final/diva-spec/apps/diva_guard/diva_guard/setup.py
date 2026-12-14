@@ -232,6 +232,42 @@ def _apply_env() -> dict[str, str] | None:
 	return env
 
 
+def _ensure_sample_warehouse(company: str, abbr: str) -> str:
+	"""Point the sample-retention warehouse at a dedicated Samples warehouse.
+
+		ERPNext's setup defaults leave ``sample_retention_warehouse`` on the
+		main warehouse, and the selling controller then refuses every sale
+		from it ("Cannot sell item ... from Sample Retention Warehouse").
+		Sales must come from Stores, so samples get their own leaf warehouse
+	(DEC-153). Idempotent; only repoints when unset or equal to the
+	company's default warehouse.
+	"""
+	name = f"Samples - {abbr}"
+	if not frappe.db.exists("Warehouse", name):
+		parent = (
+			frappe.db.get_value(
+				"Warehouse",
+				{"company": company, "is_group": 1, "warehouse_name": "All Warehouses"},
+				"name",
+			)
+			or ""
+		)
+		frappe.get_doc(
+			{
+				"doctype": "Warehouse",
+				"warehouse_name": "Samples",
+				"company": company,
+				"parent_warehouse": parent or None,
+				"is_group": 0,
+			}
+		).insert(ignore_permissions=True)
+	current = frappe.db.get_value("Company", company, "sample_retention_warehouse")
+	default_warehouse = frappe.db.get_value("Company", company, "default_warehouse")
+	if current != name and (not current or current == default_warehouse):
+		frappe.db.set_value("Company", company, "sample_retention_warehouse", name)
+	return name
+
+
 def apply_configuration(company: str, abbr: str) -> dict:
 	"""Apply ``config.yaml`` then ``desk.yaml`` for the wizard's identity.
 
@@ -240,6 +276,7 @@ def apply_configuration(company: str, abbr: str) -> dict:
 	config so the Diva Store, Diva Reports and Diva Guard workspaces exist on a
 	fresh install; their desk routes 404 without them.
 	"""
+	_ensure_sample_warehouse(company, abbr)
 	config_path, apply_path = _config_path(), _apply_path()
 	desk_config_path, desk_apply_path = _desk_config_path(), _desk_apply_path()
 	missing = [

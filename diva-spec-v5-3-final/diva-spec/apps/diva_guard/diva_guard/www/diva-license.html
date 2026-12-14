@@ -7,18 +7,18 @@
 	<title>{{ _("Diva Store License") }}</title>
 	<style>
 		:root {
-			--brand: #1971c2;
-			--brand-dark: #1864ab;
-			--surface: #ffffff;
-			--bg: #f1f3f5;
-			--text: #212529;
-			--muted: #6c757d;
-			--border: #ced4da;
-			--danger: #c92a2a;
-			--danger-bg: #fff5f5;
-			--warning: #e67700;
-			--warning-bg: #fff9db;
-			--success-bg: #ebfbee;
+			--brand: var(--primary-color, #171717);
+			--brand-dark: var(--gray-800, #383838);
+			--surface: var(--surface-base, #ffffff);
+			--bg: var(--gray-50, #f8f8f8);
+			--text: var(--text-color, #171717);
+			--muted: var(--text-muted, #525252);
+			--border: var(--border-color, #e2e2e2);
+			--danger: var(--red-600, #ce2c2c);
+			--danger-bg: var(--red-50, #fff5f5);
+			--warning: var(--yellow-700, #9a6304);
+			--warning-bg: var(--yellow-50, #fcfbe8);
+			--success-bg: var(--green-50, #f0faf3);
 			--radius: 10px;
 		}
 		* { box-sizing: border-box; }
@@ -27,7 +27,7 @@
 			min-height: 100vh;
 			background: var(--bg);
 			color: var(--text);
-			font-family: "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", "DejaVu Sans", Tahoma, Arial, sans-serif;
+			font-family: Inter, "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", "DejaVu Sans", Tahoma, Arial, sans-serif;
 			line-height: 1.5;
 			display: flex;
 			justify-content: center;
@@ -57,9 +57,9 @@
 		}
 		.lang a.is-active { background: var(--brand); border-color: var(--brand); color: #fff; }
 		.notice { padding: 14px 16px; border-radius: 8px; margin-block-end: 16px; }
-		.notice--error { background: var(--danger-bg); color: var(--danger); border: 1px solid #ffc9c9; }
-		.notice--warn { background: var(--warning-bg); color: var(--warning); border: 1px solid #ffe066; }
-		.notice--ok { background: var(--success-bg); color: #2b8a3e; border: 1px solid #b2f2bb; }
+		.notice--error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--red-200, #ffd8d8); }
+		.notice--warn { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--yellow-300, #f5e171); }
+		.notice--ok { background: var(--success-bg); color: var(--green-600, #268c5c); border: 1px solid var(--green-300, #a8e6be); }
 		.notice[hidden] { display: none; }
 		.status-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 		.badge {
@@ -77,7 +77,7 @@
 		.detail dd { margin: 2px 0 0; font-weight: 600; word-break: break-word; }
 		.install-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 		.install-row code {
-			background: #f8f9fa;
+			background: var(--gray-50, #f8f8f8);
 			border: 1px solid var(--border);
 			border-radius: 6px;
 			padding: 6px 10px;
@@ -113,7 +113,7 @@
 		.btn-primary { background: var(--brand); color: #fff; }
 		.btn-primary:hover { background: var(--brand-dark); }
 		.btn-primary:disabled { opacity: .6; cursor: not-allowed; }
-		.btn-ghost { background: #f1f3f5; color: var(--text); }
+		.btn-ghost { background: var(--gray-100, #f3f3f3); color: var(--text); }
 		.muted { color: var(--muted); font-size: .9rem; }
 		.hidden { display: none !important; }
 		hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }

@@ -1,346 +1,534 @@
 <style>
+@font-face {
+    font-family: "Diva Cairo";
+    src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2");
+    font-weight: 400;
+}
 
-  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1; }
+@font-face {
+    font-family: "Diva Cairo";
+    src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2");
+    font-weight: 500 700;
+}
+
   @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-  @font-face { font-family: "Diva Cairo"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-
 
 @page {
-    size: A4;
-    margin: 11mm 12mm 13mm;
+    size: A4 portrait;
+    margin: 9mm 9mm 11mm;
 }
 
-:root {
-    --primary: #0f4c5c;
-    --primary-light: #eaf2f4;
-    --text: #263238;
-    --muted: #64748b;
-    --border: #dce4e8;
-    --surface: #f6f8f9;
-    --success: #247a52;
-    --danger: #b54747;
+* {
+    box-sizing: border-box;
 }
 
-* { box-sizing: border-box; }
-
-body {
-    margin: 0;
-    font-family: "Diva Cairo", "Noto Naskh Arabic",
-        "Cairo", "Segoe UI", Tahoma, sans-serif;
-    color: var(--text);
-    font-size: 9pt;
-    line-height: 1.5;
+.print-format {
+    font-family: "Diva Cairo", "Cairo", "Segoe UI", sans-serif !important;
+    color: #171717;
+    font-size: 8pt;
     direction: rtl;
+    line-height: 1.45;
 }
 
-.en {
-    direction: ltr;
-    unicode-bidi: isolate;
+.statement {
+    width: 100%;
+}
+
+.en,
+.row-en {
     display: block;
-    font-size: 7pt;
-    color: var(--muted);
-    font-weight: 400;
-    line-height: 1.35;
-}
-
-.en-inline {
     direction: ltr;
     unicode-bidi: isolate;
-    font-size: 7pt;
-    color: var(--muted);
+    font-size: 6.5pt;
+    color: #525252;
+    font-weight: 400;
 }
 
 .header {
     display: table;
     width: 100%;
     table-layout: fixed;
-    border-bottom: 2.5px solid var(--primary);
-    padding-bottom: 4mm;
-    margin-bottom: 5mm;
+    border-bottom: 3px solid #171717;
+    padding-bottom: 3mm;
+    margin-bottom: 2mm;
 }
 
-.identity, .title {
+.brand,
+.heading {
     display: table-cell;
     width: 50%;
     vertical-align: middle;
 }
 
-.identity h1 {
-    font-size: 21pt;
-    color: var(--primary);
+.brand {
+    direction: ltr;
+    text-align: left;
+}
+
+.brand-logo {
+    display: inline-block;
+    vertical-align: middle;
+    width: 25mm;
+    text-align: center;
+}
+
+.brand-logo img {
+    max-width: 23mm;
+    max-height: 20mm;
+    object-fit: contain;
+}
+
+.logo-placeholder {
+    color: #171717;
+    font-size: 27pt;
+    font-weight: 700;
+}
+
+.brand-name {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.brand-name h1 {
+    color: #171717;
+    font-size: 20pt;
+    font-weight: 700;
     margin: 0;
-    line-height: 1.3;
+    line-height: 1.15;
 }
 
-.identity .subtitle {
-    font-size: 8pt;
-    color: var(--muted);
-    margin-top: 1mm;
+.brand-en {
+    color: #525252;
+    font-size: 7pt;
+    letter-spacing: .5px;
 }
 
-.title { text-align: left; }
+.brand-ar {
+    color: #525252;
+    font-size: 7pt;
+    direction: rtl;
+    text-align: left;
+}
 
-.title h2 {
-    font-size: 16pt;
-    color: var(--primary);
+.heading {
+    text-align: right;
+}
+
+.heading h2 {
+    color: #171717;
+    font-size: 19pt;
+    font-weight: 700;
     margin: 0;
 }
 
-.title .meta {
-    font-size: 8pt;
-    color: var(--muted);
-    margin-top: 1.5mm;
+.heading-en {
+    direction: ltr;
+    font-size: 10pt;
+    color: #171717;
+    font-weight: 700;
 }
 
-.parties {
+.document-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.5pt;
+    padding: 1mm 1mm 3mm;
+    color: #171717;
+}
+
+.document-meta div {
+    display: inline-block;
+}
+
+.information {
     display: table;
     width: 100%;
     table-layout: fixed;
-    border-spacing: 3mm 0;
-    margin: 0 -3mm 5mm;
+    border-spacing: 2mm 0;
+    margin: 0 -2mm 4mm;
 }
 
-.box {
+.info-card {
     display: table-cell;
     width: 50%;
+    border: 1px solid #e2e2e2;
+    border-radius: 3mm;
+    overflow: hidden;
     vertical-align: top;
-    border: 1px solid var(--border);
-    border-radius: 2mm;
-    padding: 3mm 3.5mm;
 }
 
-.box h3 {
-    color: var(--primary);
-    font-size: 9pt;
-    margin: 0 0 2mm;
-    padding-bottom: 1.5mm;
-    border-bottom: 1px solid var(--border);
+.info-heading {
+    background: #171717;
+    color: white;
+    text-align: center;
+    font-size: 8pt;
+    font-weight: 700;
+    padding: 2mm;
 }
 
-.detail {
-    margin: 1mm 0;
-    font-size: 8.5pt;
+.info-body {
+    display: table;
+    width: 100%;
+    min-height: 23mm;
+    padding: 2.5mm;
+}
+
+.info-icon {
+    display: table-cell;
+    width: 16mm;
+    color: #525252;
+    font-size: 24pt;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.info-details {
+    display: table-cell;
+    vertical-align: middle;
+    font-size: 8pt;
+    line-height: 1.8;
+}
+
+.info-details strong {
+    font-size: 10pt;
+    color: #171717;
 }
 
 .summary {
     display: table;
     width: 100%;
     table-layout: fixed;
-    border-spacing: 2mm 0;
-    margin-bottom: 5mm;
+    border-spacing: 1.5mm 0;
+    margin-bottom: 4mm;
 }
 
 .summary-card {
     display: table-cell;
-    border: 1px solid var(--border);
-    border-radius: 2mm;
-    padding: 2.5mm 3mm;
+    width: 25%;
+    padding: 2.5mm 1.5mm;
+    border: 1px solid #e2e2e2;
+    border-radius: 3mm;
+    background: #f8f8f8;
     vertical-align: middle;
+    text-align: center;
 }
 
-.summary-card .label {
+.summary-label {
     font-size: 7.5pt;
-    color: var(--muted);
+    font-weight: 700;
+    color: #171717;
 }
 
-.summary-card .value {
+.summary-label span {
+    display: block;
+    direction: ltr;
+    font-size: 6.5pt;
+    font-weight: 400;
+}
+
+.summary-value {
+    color: #171717;
     font-size: 12pt;
     font-weight: 700;
-    margin-top: 1mm;
     direction: ltr;
-    text-align: right;
     white-space: nowrap;
+    margin-top: 2mm;
 }
 
-.summary-card.balance {
-    background: var(--primary);
-    border-color: var(--primary);
+.summary-type {
+    font-size: 7pt;
+    color: #171717;
+    margin-top: 1mm;
 }
 
-.summary-card.balance .label,
-.summary-card.balance .value {
+.summary-card.final-card {
+    background: #171717;
+    border-color: #171717;
+}
+
+.final-card .summary-label,
+.final-card .summary-label span,
+.final-card .summary-value,
+.final-card .summary-type {
     color: white;
 }
 
-.section-title {
-    color: var(--primary);
+.section-heading {
+    color: #171717;
     font-size: 10pt;
     font-weight: 700;
-    margin: 5mm 0 2mm;
+    border-bottom: 2px solid #171717;
+    margin: 3mm 0 2mm;
     padding-bottom: 1.5mm;
-    border-bottom: 1px solid var(--border);
 }
 
-table.lines {
+.section-heading span {
+    display: block;
+    direction: ltr;
+    font-size: 7pt;
+    font-weight: 400;
+}
+
+table.ledger {
     width: 100%;
     border-collapse: collapse;
     table-layout: fixed;
-    margin-top: 2mm;
-    font-size: 8pt;
+    font-size: 7pt;
 }
 
-table.lines th,
-table.lines td {
-    padding: 2.2mm 1.5mm;
-    border-bottom: 1px solid var(--border);
+table.ledger th,
+table.ledger td {
+    border: 1px solid #e2e2e2;
+    padding: 1.6mm 1mm;
     vertical-align: middle;
-    text-align: right;
 }
 
-table.lines thead {
-    display: table-header-group;
+table.ledger th {
+    background: #171717 !important;
+    color: white !important;
+    text-align: center;
+    font-weight: 700;
 }
 
-table.lines thead th {
-    background: var(--primary);
-    color: white;
-    font-size: 8pt;
-}
-
-table.lines thead th .en {
-    color: #dce9ed;
-}
-
-table.lines tbody tr:nth-child(even) {
-    background: var(--surface);
-}
-
-table.lines tr {
-    page-break-inside: avoid;
-}
-
-.num {
+table.ledger th span {
+    display: block;
     direction: ltr;
-    text-align: left !important;
+    color: #c7c7c7;
+    font-size: 6pt;
+    font-weight: 400;
+}
+
+table.ledger .date-col {
+    width: 17mm;
+}
+
+table.ledger .description-col {
+    width: auto;
+}
+
+table.ledger .reference-col {
+    width: 23mm;
+}
+
+table.ledger .amount-col {
+    width: 20mm;
+}
+
+table.ledger .balance-col {
+    width: 23mm;
+}
+
+table.ledger td.number {
+    direction: ltr;
+    text-align: center;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 
-.document {
+table.ledger td.reference {
     direction: ltr;
-    text-align: right;
+    text-align: center;
     overflow-wrap: anywhere;
+    font-size: 6.5pt;
 }
 
-.center {
-    text-align: center !important;
+table.ledger td.center {
+    text-align: center;
 }
 
-.debit {
-    color: var(--danger);
+table.ledger tbody tr:nth-child(even) td {
+    background: #f8f8f8;
 }
 
-.credit {
-    color: var(--success);
-}
-
-.type {
-    color: var(--primary);
+table.ledger tr.opening-row td {
+    background: #f1f8fe !important;
     font-weight: 700;
 }
 
-.running {
+table.ledger tr.opening-row td:first-child {
+    border-right: 2px solid #171717;
+}
+
+table.ledger tr.period-total td {
+    background: #171717 !important;
+    color: white !important;
     font-weight: 700;
-    color: var(--primary);
+    border-color: #171717;
 }
 
-.totals {
-    width: 82mm;
-    margin-right: auto;
-    margin-top: 4mm;
+table.ledger tr.period-total .row-en {
+    color: #c7c7c7;
 }
 
-.totals table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.totals td {
-    padding: 2mm;
-    border-bottom: 1px solid var(--border);
-}
-
-.totals td.value {
-    direction: ltr;
-    text-align: left;
-    white-space: nowrap;
+table.ledger .debit {
+    color: #ce2c2c;
     font-weight: 600;
 }
 
-.totals tr.grand td {
-    border-top: 2px solid var(--primary);
-    border-bottom: 2px solid var(--primary);
-    color: var(--primary);
-    font-weight: 700;
-    font-size: 11pt;
+table.ledger .credit {
+    color: #268c5c;
+    font-weight: 600;
 }
 
-.note {
-    margin-top: 5mm;
-    padding: 2.5mm 3mm;
-    background: var(--surface);
-    border-right: 2px solid var(--primary);
-    color: var(--muted);
-    font-size: 7.5pt;
+table.ledger tr.period-total .debit,
+table.ledger tr.period-total .credit {
+    color: white;
 }
 
-.qr-card {
-    width: 30mm;
+.empty-row {
+    text-align: center !important;
+    padding: 5mm !important;
+}
+
+.balance-panel {
+    border: 1px solid #e2e2e2;
+    border-radius: 3mm;
+    overflow: hidden;
     margin-top: 4mm;
-    text-align: center;
-    border: 1px solid var(--border);
-    border-radius: 2mm;
-    padding: 2mm;
     page-break-inside: avoid;
 }
 
-.qr-card svg {
-    width: 24mm !important;
-    height: 24mm !important;
+.balance-heading {
+    background: #171717;
+    color: white;
+    text-align: center;
+    font-weight: 700;
+    font-size: 9pt;
+    padding: 2mm;
 }
 
-.qr-card .cap {
+.balance-content {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+}
+
+.balance-item {
+    display: table-cell;
+    width: 33.33%;
+    text-align: center;
+    vertical-align: middle;
+    padding: 3mm 2mm;
+    border-left: 1px solid #e2e2e2;
+}
+
+.balance-item:last-child {
+    border-left: 0;
+}
+
+.balance-label {
+    font-size: 8pt;
+    font-weight: 700;
+}
+
+.balance-label span {
+    display: block;
+    direction: ltr;
+    font-size: 6.5pt;
+    font-weight: 400;
+}
+
+.balance-amount {
+    direction: ltr;
+    white-space: nowrap;
+    font-size: 13pt;
+    font-weight: 700;
+    color: #171717;
+    margin-top: 1mm;
+}
+
+.balance-amount.debit {
+    color: #ce2c2c;
+}
+
+.balance-amount.credit {
+    color: #268c5c;
+}
+
+.balance-description {
     font-size: 7pt;
-    color: var(--muted);
+    font-weight: 600;
+}
+
+.balance-description span {
+    display: block;
+    direction: ltr;
+    font-weight: 400;
+}
+
+.net-item {
+    background: #f8f8f8;
+}
+
+.statement-note {
+    margin-top: 4mm;
+    padding: 2.5mm 3mm;
+    border-right: 2px solid #171717;
+    border-radius: 1mm;
+    background: #f8f8f8;
+    font-size: 7pt;
+    color: #171717;
+}
+
+.statement-note span {
+    display: block;
+    direction: ltr;
+    text-align: center;
+    font-size: 6.5pt;
     margin-top: 1mm;
 }
 
 .footer {
+    display: table;
+    width: 100%;
     margin-top: 7mm;
-    padding-top: 2.5mm;
-    border-top: 1px solid var(--border);
     text-align: center;
-    font-size: 8pt;
-    color: var(--primary);
+    color: #171717;
+    font-size: 9pt;
+    font-weight: 700;
 }
 
-.footer .en { text-align: center; }
+.footer > div {
+    display: table-cell;
+    vertical-align: middle;
+}
+
+.footer > div:nth-child(2) {
+    width: 55%;
+}
+
+.footer-decoration {
+    border-top: 1px solid #171717;
+}
+
+.footer span {
+    display: block;
+    direction: ltr;
+    font-size: 7pt;
+}
 
 @media print {
-    body {
+    .print-format {
         -webkit-print-color-adjust: exact !important;
         print-color-adjust: exact !important;
     }
 
-    .header, .summary-card, .box,
-    .note, table.lines thead {
-        -webkit-print-color-adjust: exact !important;
-        print-color-adjust: exact !important;
+    table.ledger thead {
+        display: table-header-group;
     }
 
-    table.lines tr, .box,
-    .summary-card, .qr-card {
+    table.ledger tr,
+    .info-card,
+    .summary-card,
+    .balance-panel {
         page-break-inside: avoid;
     }
 }
+
+.information--triple .info-card {
+    width: 33.33%;
+}
 </style>
-</head>
-
-<body>
-
-{# =====================================================
-   1. CONFIGURATION
-   ===================================================== #}
 
 {% var rows = data || [];
 var meta = rows.length ? rows[0] : {};
@@ -349,476 +537,589 @@ var currency = meta.company_currency || "EGP";
 var company_tax_id = meta.company_tax_id;
 var from_date = meta.from_date;
 var to_date = meta.to_date;
-var doc = {
-	name: meta.party,
-	customer_name: meta.party_name,
-	default_currency: meta.company_currency,
-	customer_primary_address: meta.party_address ? meta.party_id : "",
-	mobile_no: meta.party_phone,
-	phone: meta.party_phone,
-	email_id: meta.party_email
-};
-var customer_address = meta.party_address || "";
-var status_map = {
-	"Paid": "مدفوعة",
-	"Unpaid": "غير مدفوعة",
-	"Overdue": "متأخرة",
-	"Return": "مرتجع",
-	"Credit Note Issued": "إشعار دائن",
-	"Draft": "مسودة"
-};
-var invoices = [];
-var payments = [];
+var customer_name = meta.party_name || meta.party;
+var customer_group = meta.party_group || "";
+var customer_phone = meta.party_phone || "";
+var customer_email = meta.party_email || "";
+var customer_territory = meta.party_territory || "";
+var invalidRange = Boolean(from_date && to_date && String(from_date) > String(to_date));
+var opening_net = flt(meta.opening_balance || 0);
+var opening_debit = Math.max(opening_net, 0);
+var opening_credit = Math.max(-opening_net, 0);
+var opening_debit_balance = Math.max(opening_net, 0);
+var opening_credit_balance = Math.max(-opening_net, 0);
+var period_debit = 0;
+var period_credit = 0;
 var transactions = [];
-var total_invoiced = 0;
-var total_returns = 0;
-var total_received = 0;
-var total_refunds = 0;
-var total_outstanding = 0;
-rows.forEach(function (row) {
-	if (row.docstatus !== 1) return;
-	if (row.section === "invoice" || row.section === "note") {
-		invoices.push({
-			name: row.document,
-			posting_date: row.posting_date,
-			grand_total: row.total,
-			outstanding_amount: row.outstanding,
-			status: row.status,
-			is_return: row.section === "note"
-		});
-		total_outstanding += flt(row.outstanding || 0);
-	}
-	if (row.section === "payment") payments.push(row);
-});
-rows.forEach(function (row) {
-	if (row.docstatus !== 1) return;
-	if (row.section === "invoice") {
-		total_invoiced += Math.abs(flt(row.total || 0));
-		transactions.push({ date: row.posting_date, name: row.document, type: "invoice", amount: Math.abs(flt(row.total || 0)), status: row.status, method: "" });
-	} else if (row.section === "note") {
-		total_returns += Math.abs(flt(row.total || 0));
-		transactions.push({ date: row.posting_date, name: row.document, type: "return", amount: Math.abs(flt(row.total || 0)), status: row.status, method: "" });
-	} else if (row.section === "payment") {
-		var refund = row.direction_code === "out";
-		if (refund) total_refunds += Math.abs(flt(row.total || 0));
-		else total_received += Math.abs(flt(row.total || 0));
-		transactions.push({ date: row.posting_date, name: row.document, type: refund ? "refund" : "receipt", amount: Math.abs(flt(row.total || 0)), status: "", method: row.method });
-	}
-});
-transactions.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-function esc(value) {
-	return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
-}
-function whatsapp_link() {
-	var digits = String(meta.party_phone || "").replace(/\D/g, "");
-	if (!digits) return "";
-	if (digits.charAt(0) === "0") digits = "20" + digits.slice(1);
-	return "https://wa.me/" + digits;
-}
-var wa_link = whatsapp_link();
-var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
-	return '<a href="' + esc(url) + '" dir="ltr">' + esc(url) + "</a>";
+var invoice_refs = [];
+var payment_refs = [];
+function seen(list, v) { return list.indexOf(v) !== -1; }
+function sideOf(row) { return row.party_side || meta.party_type; }
+var combined = Boolean(meta.combined);
+var primaryInfo = {
+	name: meta.party_name, id: meta.party, phone: meta.party_phone,
+	email: meta.party_email, address: meta.party_address,
+	territory: meta.party_territory, country: meta.party_country
 };
+var counterInfo = {
+	name: meta.counterparty_name, id: meta.counterparty, phone: meta.counterparty_phone,
+	email: meta.counterparty_email, address: meta.counterparty_address,
+	territory: meta.counterparty_territory, country: meta.counterparty_country
+};
+var customerInfo = meta.party_type === "Supplier" && combined ? counterInfo : primaryInfo;
+var supplierInfo = meta.party_type === "Supplier" ? primaryInfo : counterInfo;
+var custInvoiceRefs = [];
+var custPaymentRefs = [];
+var suppInvoiceRefs = [];
+var suppPaymentRefs = [];
+rows.forEach(function (row) {
+	if (row.docstatus !== 1) return;
+	var isSupplierSide = sideOf(row) === "Supplier";
+	if (row.section === "invoice") {
+		var invDebit = isSupplierSide ? 0 : flt(row.base_total || 0);
+		var invCredit = isSupplierSide ? flt(row.base_total || 0) : 0;
+		period_debit += invDebit;
+		period_credit += invCredit;
+		transactions.push({
+			date: row.posting_date, creation: row.creation || "",
+			description: row.type_label || (isSupplierSide ? "Purchase" : "Invoice"),
+			voucher_type: isSupplierSide ? "Purchase Invoice" : "Sales Invoice",
+			voucher_no: row.document,
+			debit: invDebit,
+			credit: invCredit
+		});
+		if (row.document && !seen(invoice_refs, row.document)) invoice_refs.push(row.document);
+		var invRefs = isSupplierSide ? suppInvoiceRefs : custInvoiceRefs;
+		if (row.document && !seen(invRefs, row.document)) invRefs.push(row.document);
+	} else if (row.section === "note") {
+		var noteAmount = Math.abs(flt(row.base_total || 0));
+		var noteDebit = isSupplierSide ? noteAmount : 0;
+		var noteCredit = isSupplierSide ? 0 : noteAmount;
+		period_debit += noteDebit;
+		period_credit += noteCredit;
+		transactions.push({
+			date: row.posting_date, creation: row.creation || "",
+			description: row.type_label || (isSupplierSide ? "Debit Note" : "Credit Note"),
+			voucher_type: isSupplierSide ? "Purchase Invoice" : "Sales Invoice",
+			voucher_no: row.document,
+			debit: noteDebit,
+			credit: noteCredit
+		});
+		if (row.document && !seen(invoice_refs, row.document)) invoice_refs.push(row.document);
+		var noteRefs = isSupplierSide ? suppInvoiceRefs : custInvoiceRefs;
+		if (row.document && !seen(noteRefs, row.document)) noteRefs.push(row.document);
+	} else if (row.section === "payment") {
+		var amount = Math.abs(flt(row.base_total || 0));
+		var isDebit = row.direction_code === "out";
+		if (isDebit) period_debit += amount;
+		else period_credit += amount;
+		transactions.push({
+			date: row.posting_date, creation: row.creation || "",
+			description: row.applied_to && row.applied_to !== "—" ? row.applied_to : row.type_label || "Payment Entry",
+			voucher_type: "Payment Entry",
+			voucher_no: row.document,
+			debit: isDebit ? amount : 0,
+			credit: isDebit ? 0 : amount
+		});
+		if (row.document && !seen(payment_refs, row.document)) payment_refs.push(row.document);
+		var payRefs = isSupplierSide ? suppPaymentRefs : custPaymentRefs;
+		if (row.document && !seen(payRefs, row.document)) payRefs.push(row.document);
+	}
+});
+transactions.sort(function (a, b) {
+	return a.date < b.date ? -1 : a.date > b.date ? 1
+		: a.creation < b.creation ? -1 : a.creation > b.creation ? 1 : 0;
+});
+var running = opening_net;
+transactions.forEach(function (t) {
+	running += flt(t.debit || 0) - flt(t.credit || 0);
+	t.debit_balance = Math.max(running, 0);
+	t.credit_balance = Math.max(-running, 0);
+});
+var total_debit = opening_debit + period_debit;
+var total_credit = opening_credit + period_credit;
+var closing_net = opening_net + period_debit - period_credit;
+var closing_debit = Math.max(closing_net, 0);
+var closing_credit = Math.max(-closing_net, 0);
 %}
 
-<div class="header">
-
-    <div class="identity">
-        <h1>{{ company || "DIVA STORE" }}</h1>
-
-        <div class="subtitle">
-            تجارة وتوزيع إكسسوارات الحريمي بالجملة
-        </div>
-
-        <div class="subtitle">
-            WHOLESALE & DISTRIBUTION
-        </div>
+{% if (invalidRange) { %}
+    <div style="padding:20px;color:#ce2c2c;">
+        Invalid date range: From Date cannot be after To Date.
     </div>
+{% } else { %}<div class="statement">
 
-    <div class="title">
-        <h2>
-            كشف حساب عميل
-            <span class="en">CUSTOMER STATEMENT</span>
-        </h2>
+    <div class="header">
 
-        <div class="meta">
-            تاريخ الإصدار /
-            <span dir="ltr">
-                {{ frappe.datetime.str_to_user(frappe.datetime.now_date(), "dd-MM-yyyy") }}
-            </span>
-        </div>
-
-        <div class="meta">
-            الفترة / Period:
-            <span dir="ltr">
-                {{ from_date || "البداية" }}
-                —
-                {{ to_date || "حتى الآن" }}
-            </span>
-        </div>
-    </div>
-
-</div>
-
-
-
-
-
-<div class="parties">
-
-    <div class="box">
-
-        <h3>
-            بيانات العميل
-            <span class="en">CUSTOMER INFORMATION</span>
-        </h3>
-
-        <div class="detail">
-            <strong>{{ doc.customer_name || doc.name }}</strong>
-        </div>
-
-        <div class="detail">
-            <span dir="ltr">{{ doc.name }}</span>
-        </div>
-
-        {% if (doc.mobile_no || doc.phone) { %}
-        <div class="detail" dir="ltr">
-            {{ doc.mobile_no || doc.phone }}
-        </div>
-        {% } %}
-
-        {% if (doc.email_id) { %}
-        <div class="detail" dir="ltr">
-            {{ doc.email_id }}
-        </div>
-        {% } %}
-
-        {% if (customer_address) { %}
-        <div class="detail">
-            {{ customer_address }}
-        </div>
-        {% } %}
-
-    </div>
-
-    <div class="box">
-
-        <h3>
-            بيانات الشركة
-            <span class="en">COMPANY INFORMATION</span>
-        </h3>
-
-        <div class="detail">
-            <strong>{{ company || "" }}</strong>
-        </div>
-
-        {% if (company_tax_id) { %}
-        <div class="detail">
-            الرقم الضريبي / Tax ID:
-            <span dir="ltr">{{ company_tax_id }}</span>
-        </div>
-        {% } %}
-
-        <div class="detail">
-            العملة / Currency:
-            <strong>{{ currency }}</strong>
-        </div>
-
-        <div class="detail">
-            عدد الفواتير / Invoices:
-            {{ invoices.length }}
-        </div>
-
-        <div class="detail">
-            عدد الحركات المالية / Payments:
-            {{ payments.length }}
-        </div>
-
-    </div>
-
-</div>
-
-
-
-<div class="summary">
-
-    <div class="summary-card">
-
-        <div class="label">
-            إجمالي المبيعات
-            <span class="en">TOTAL SALES</span>
-        </div>
-
-        <div class="value">
-            {{ format_currency(total_invoiced, currency) }}
-        </div>
-
-    </div>
-
-    <div class="summary-card">
-
-        <div class="label">
-            إجمالي المقبوضات
-            <span class="en">TOTAL RECEIVED</span>
-        </div>
-
-        <div class="value">
-            {{ format_currency(total_received, currency) }}
-        </div>
-
-    </div>
-
-    <div class="summary-card balance">
-
-        <div class="label">
-            الرصيد المستحق
-            <span class="en">OUTSTANDING BALANCE</span>
-        </div>
-
-        <div class="value">
-            {{ format_currency(total_outstanding, currency) }}
-        </div>
-
-    </div>
-
-</div>
-
-
-
-<div class="section-title">
-    حركة الحساب
-    <span class="en">ACCOUNT TRANSACTIONS</span>
-</div>
-
-<table class="lines">
-
-    <thead>
-        <tr>
-
-            <th style="width: 20mm">
-                التاريخ
-                <span class="en">DATE</span>
-            </th>
-
-            <th>
-                المستند
-                <span class="en">DOCUMENT</span>
-            </th>
-
-            <th style="width: 26mm">
-                مدين
-                <span class="en">DEBIT</span>
-            </th>
-
-            <th style="width: 26mm">
-                دائن
-                <span class="en">CREDIT</span>
-            </th>
-
-            <th style="width: 24mm">
-                الحالة
-                <span class="en">STATUS</span>
-            </th>
-
-        </tr>
-    </thead>
-
-    <tbody>
-
-        {% for (var ri = 0; ri < transactions.length; ri++) { var row = transactions[ri]; %}
-
-        <tr>
-
-            <td class="num">
-                {{ frappe.datetime.str_to_user(row.date, "dd-MM-yyyy") }}
-            </td>
-
-            <td class="document">
-
-                {% if (row.type == "invoice") { %}
-                    <span class="type">فاتورة مبيعات</span>
-                    <span class="en-inline">{{ row.name }}</span>
-
-                {% } else if (row.type == "return") { %}
-                    <span class="type">مرتجع مبيعات</span>
-                    <span class="en-inline">{{ row.name }}</span>
-
-                {% } else if (row.type == "receipt") { %}
-                    <span class="type">مقبوضات</span>
-                    <span class="en-inline">{{ row.name }}</span>
-
-                {% } else if (row.type == "refund") { %}
-                    <span class="type">رد مبلغ للعميل</span>
-                    <span class="en-inline">{{ row.name }}</span>
+        <div class="brand">
+            <div class="brand-logo">
+                {% if (meta.company_logo) { %}
+                    <img src="{{ meta.company_logo }}">
+                {% } else { %}
+                    <div class="logo-placeholder">D</div>
                 {% } %}
+            </div>
 
-            </td>
+            <div class="brand-name">
+                <h1>DIVA STORE</h1>
+                <div class="brand-en">WHOLESALE & DISTRIBUTION</div>
+                <div class="brand-ar">تجارة وتوزيع إكسسوارات الحريمي بالجملة</div>
+            </div>
+        </div>
 
-            {% if (["invoice", "refund"].includes(row.type)) { %}
+        <div class="heading">
+            <h2>كشف حساب عميل</h2>
+            <div class="heading-en">CUSTOMER STATEMENT</div>
+        </div>
 
-                <td class="num debit">
-                    {{ format_currency(row.amount, currency) }}
+    </div>
+
+    <div class="document-meta">
+        <div>
+            <strong>تاريخ الإصدار:</strong>
+            <span dir="ltr">{{ frappe.datetime.str_to_user(frappe.datetime.now_date(), "dd-MM-yyyy") }}</span>
+        </div>
+
+        <div>
+            <strong>الفترة:</strong>
+            <span dir="ltr">
+                {{ frappe.datetime.str_to_user(from_date, "dd-MM-yyyy") }}
+                —
+                {{ frappe.datetime.str_to_user(to_date, "dd-MM-yyyy") }}
+            </span>
+        </div>
+    </div>
+
+    
+
+    <div class="information{% if (combined) { %} information--triple{% } %}">
+
+        <div class="info-card">
+            <div class="info-heading">
+                بيانات العميل / CUSTOMER INFORMATION
+            </div>
+
+            <div class="info-body">
+                <div class="info-icon">●</div>
+
+                <div class="info-details">
+                    <strong>{{ customerInfo.name }}</strong>
+
+                    <div>
+                        رقم العميل / Customer ID:
+                        <span dir="ltr">{{ customerInfo.id }}</span>
+                    </div>
+
+                    {% if (customerInfo.phone) { %}
+                    <div dir="ltr">{{ customerInfo.phone }}</div>
+                    {% } %}
+
+                    {% if (customerInfo.email) { %}
+                    <div dir="ltr">{{ customerInfo.email }}</div>
+                    {% } %}
+
+                    {% if (customerInfo.territory) { %}
+                    <div>{{ customerInfo.territory }}</div>
+                    {% } %}
+                </div>
+            </div>
+        </div>
+
+{% if (combined) { %}
+        <div class="info-card">
+            <div class="info-heading">
+                بيانات المورد / SUPPLIER INFORMATION
+            </div>
+
+            <div class="info-body">
+                <div class="info-icon">●</div>
+
+                <div class="info-details">
+                    <strong>{{ supplierInfo.name }}</strong>
+
+                    <div>
+                        رقم المورد / Supplier ID:
+                        <span dir="ltr">{{ supplierInfo.id }}</span>
+                    </div>
+
+                    {% if (supplierInfo.phone) { %}
+                    <div dir="ltr">{{ supplierInfo.phone }}</div>
+                    {% } %}
+
+                    {% if (supplierInfo.email) { %}
+                    <div dir="ltr">{{ supplierInfo.email }}</div>
+                    {% } %}
+
+                    {% if (supplierInfo.country) { %}
+                    <div>{{ supplierInfo.country }}</div>
+                    {% } %}
+
+                    {% if (supplierInfo.territory) { %}
+                    <div>{{ supplierInfo.territory }}</div>
+                    {% } %}
+                </div>
+            </div>
+        </div>
+
+{% } %}
+        <div class="info-card">
+            <div class="info-heading">
+                بيانات الشركة / COMPANY INFORMATION
+            </div>
+
+            <div class="info-body">
+                <div class="info-icon">▦</div>
+
+                <div class="info-details">
+                    <strong>{{ company }}</strong>
+
+                    <div>
+                        العملة / Currency:
+                        <strong>{{ currency }}</strong>
+                    </div>
+
+                    {% if (company_tax_id) { %}
+                    <div>
+                        الرقم الضريبي / Tax ID:
+                        <span dir="ltr">{{ company_tax_id }}</span>
+                    </div>
+                    {% } %}
+
+                    <div>
+                        عدد الفواتير / Invoices:
+                        {{ invoice_refs.length }}
+                    </div>
+
+                    <div>
+                        عدد الحركات المالية / Payments:
+                        {{ payment_refs.length }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    
+
+    <div class="summary">
+
+        <div class="summary-card">
+            <div class="summary-label">
+                رصيد أول المدة
+                <span>OPENING BALANCE</span>
+            </div>
+
+            <div class="summary-value">
+                {{ format_currency(Math.abs(opening_net), currency) }}
+            </div>
+
+            <div class="summary-type">
+                {{ opening_net >= 0 ? "مدين / Debit" : "دائن / Credit" }}
+            </div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">
+                إجمالي المدين
+                <span>TOTAL DEBIT</span>
+            </div>
+
+            <div class="summary-value">
+                {{ format_currency(period_debit, currency) }}
+            </div>
+
+            <div class="summary-type">حركة الفترة / Period</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">
+                إجمالي الدائن
+                <span>TOTAL CREDIT</span>
+            </div>
+
+            <div class="summary-value">
+                {{ format_currency(period_credit, currency) }}
+            </div>
+
+            <div class="summary-type">حركة الفترة / Period</div>
+        </div>
+
+        <div class="summary-card final-card">
+            <div class="summary-label">
+                الرصيد النهائي
+                <span>CLOSING BALANCE</span>
+            </div>
+
+            <div class="summary-value">
+                {{ format_currency(Math.abs(closing_net), currency) }}
+            </div>
+
+            <div class="summary-type">
+                {{ closing_net > 0 ? "مدين / Debit" : (closing_net < 0 ? "دائن / Credit" : "مسدد / Settled") }}
+            </div>
+        </div>
+
+    </div>
+
+    
+
+    <div class="section-heading">
+        <div>
+            حركة الحساب
+            <span>ACCOUNT TRANSACTIONS</span>
+        </div>
+    </div>
+
+    <table class="ledger">
+
+        <thead>
+            <tr>
+                <th class="date-col">
+                    التاريخ
+                    <span>DATE</span>
+                </th>
+
+                <th class="description-col">
+                    البيان
+                    <span>DESCRIPTION</span>
+                </th>
+
+                <th class="reference-col">
+                    المستند
+                    <span>DOCUMENT</span>
+                </th>
+
+                <th class="amount-col">
+                    مدين
+                    <span>DEBIT</span>
+                </th>
+
+                <th class="amount-col">
+                    دائن
+                    <span>CREDIT</span>
+                </th>
+
+                <th class="balance-col">
+                    رصيد مدين
+                    <span>DEBIT BALANCE</span>
+                </th>
+
+                <th class="balance-col">
+                    رصيد دائن
+                    <span>CREDIT BALANCE</span>
+                </th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+            
+
+            <tr class="opening-row">
+                <td class="number">
+                    {{ frappe.datetime.str_to_user(from_date, "dd-MM-yyyy") }}
                 </td>
 
-                <td class="num">—</td>
-
-            {% } else if (["return", "receipt"].includes(row.type)) { %}
-
-                <td class="num">—</td>
-
-                <td class="num credit">
-                    {{ format_currency(row.amount, currency) }}
+                <td>
+                    <strong>رصيد أول المدة</strong>
+                    <span class="row-en">Opening Balance</span>
                 </td>
+
+                <td class="center">—</td>
+                <td class="number">—</td>
+                <td class="number">—</td>
+
+                <td class="number">
+                    {% if (opening_debit_balance) { %}
+                        {{ format_currency(opening_debit_balance, currency) }}
+                    {% } else { %}—{% } %}
+                </td>
+
+                <td class="number">
+                    {% if (opening_credit_balance) { %}
+                        {{ format_currency(opening_credit_balance, currency) }}
+                    {% } else { %}—{% } %}
+                </td>
+            </tr>
+
+            
+
+            {% for (var ri = 0; ri < transactions.length; ri++) { var row = transactions[ri]; %}
+
+                
+                
+                
+
+                <tr>
+                    <td class="number">
+                        {{ frappe.datetime.str_to_user(row.date, "dd-MM-yyyy") }}
+                    </td>
+
+                    <td>
+                        {{ row.description }}
+                        <span class="row-en">{{ row.voucher_type }}</span>
+                    </td>
+
+                    <td class="reference">
+                        {% if (row.voucher_no) { %}
+                            {{ row.voucher_no }}
+                        {% } else { %}
+                            —
+                        {% } %}
+                    </td>
+
+                    <td class="number debit">
+                        {% if (row.debit) { %}
+                            {{ format_currency(row.debit, currency) }}
+                        {% } else { %}—{% } %}
+                    </td>
+
+                    <td class="number credit">
+                        {% if (row.credit) { %}
+                            {{ format_currency(row.credit, currency) }}
+                        {% } else { %}—{% } %}
+                    </td>
+
+                    <td class="number">
+                        {% if (row.debit_balance) { %}
+                            {{ format_currency(row.debit_balance, currency) }}
+                        {% } else { %}—{% } %}
+                    </td>
+
+                    <td class="number">
+                        {% if (row.credit_balance) { %}
+                            {{ format_currency(row.credit_balance, currency) }}
+                        {% } else { %}—{% } %}
+                    </td>
+                </tr>
 
             {% } %}
 
-            <td class="center">
+            {% if (!transactions.length) { %}
+                <tr>
+                    <td colspan="7" class="empty-row">
+                        لا توجد حركات خلال الفترة المحددة.
+                        <span class="row-en">No transactions found for this period.</span>
+                    </td>
+                </tr>
+            {% } %}
 
-                {% if (["invoice", "return"].includes(row.type)) { %}
+            
 
-                    {{ (status_map[row.status] || row.status) }}
+            <tr class="period-total">
+                <td colspan="3">
+                    إجمالي الفترة
+                    <span class="row-en">PERIOD TOTAL</span>
+                </td>
 
-                {% } else { %}
+                <td class="number">
+                    {{ format_currency(period_debit, currency) }}
+                </td>
 
-                    {{ row.method || "—" }}
+                <td class="number">
+                    {{ format_currency(period_credit, currency) }}
+                </td>
 
-                {% } %}
+                <td class="number">
+                    {% if (closing_debit) { %}
+                        {{ format_currency(closing_debit, currency) }}
+                    {% } else { %}—{% } %}
+                </td>
 
-            </td>
+                <td class="number">
+                    {% if (closing_credit) { %}
+                        {{ format_currency(closing_credit, currency) }}
+                    {% } else { %}—{% } %}
+                </td>
+            </tr>
 
-        </tr>
-
-        {% } %}
-
-        {% if (!transactions.length) { %}
-        <tr>
-            <td colspan="5" class="center">
-                لا توجد معاملات خلال الفترة المحددة.
-                <span class="en">No transactions found.</span>
-            </td>
-        </tr>
-        {% } %}
-
-    </tbody>
-
-</table>
-
-
-
-<div class="totals">
-
-    <table>
-
-        <tr>
-            <td>
-                إجمالي المبيعات
-                <span class="en">Total Sales</span>
-            </td>
-
-            <td class="value">
-                {{ format_currency(total_invoiced, currency) }}
-            </td>
-        </tr>
-
-        <tr>
-            <td>
-                مرتجعات المبيعات
-                <span class="en">Sales Returns</span>
-            </td>
-
-            <td class="value">
-                {{ format_currency(total_returns, currency) }}
-            </td>
-        </tr>
-
-        <tr>
-            <td>
-                إجمالي المقبوضات
-                <span class="en">Total Received</span>
-            </td>
-
-            <td class="value">
-                {{ format_currency(total_received, currency) }}
-            </td>
-        </tr>
-
-        <tr>
-            <td>
-                المبالغ المرتجعة للعميل
-                <span class="en">Customer Refunds</span>
-            </td>
-
-            <td class="value">
-                {{ format_currency(total_refunds, currency) }}
-            </td>
-        </tr>
-
-        <tr class="grand">
-            <td>
-                الرصيد المستحق
-                <span class="en">Outstanding Balance</span>
-            </td>
-
-            <td class="value">
-                {{ format_currency(total_outstanding, currency) }}
-            </td>
-        </tr>
+        </tbody>
 
     </table>
 
-</div>
+    
 
+    <div class="balance-panel">
 
+        <div class="balance-heading">
+            ملخص الرصيد النهائي / FINAL BALANCE SUMMARY
+        </div>
 
-<div class="note">
+        <div class="balance-content">
 
-    هذا الكشف مستخرج آلياً من نظام Diva ERP ويعرض
-    فواتير المبيعات والمرتجعات والمقبوضات والدفعات المرحلة.
+            <div class="balance-item">
+                <div class="balance-label">
+                    رصيد مدين
+                    <span>DEBIT BALANCE</span>
+                </div>
 
-    <span class="en">
-        This statement is automatically generated from Diva ERP
-        and includes submitted sales invoices, returns,
-        receipts and refunds.
-    </span>
+                <div class="balance-amount debit">
+                    {{ format_currency(closing_debit, currency) }}
+                </div>
+            </div>
 
-    <br>
+            <div class="balance-item">
+                <div class="balance-label">
+                    رصيد دائن
+                    <span>CREDIT BALANCE</span>
+                </div>
 
-    المبالغ المعروضة تعتمد على العملة المحددة في الكشف.
+                <div class="balance-amount credit">
+                    {{ format_currency(closing_credit, currency) }}
+                </div>
+            </div>
 
-    <span class="en">
-        Amounts are displayed in the selected statement currency.
-    </span>
+            <div class="balance-item net-item">
+                <div class="balance-label">
+                    صافي الرصيد
+                    <span>NET BALANCE</span>
+                </div>
 
-</div>
+                <div class="balance-amount">
+                    {{ format_currency(Math.abs(closing_net), currency) }}
+                </div>
 
+                <div class="balance-description">
+                    {% if (closing_net > 0) { %}
+                        العميل مدين للشركة
+                        <span>Customer owes company</span>
+                    {% } else if (closing_net < 0) { %}
+                        الشركة مدينة للعميل
+                        <span>Company owes customer</span>
+                    {% } else { %}
+                        الحساب مسدد
+                        <span>Account settled</span>
+                    {% } %}
+                </div>
+            </div>
 
+        </div>
+    </div>
 
+    
 
+    <div class="statement-note">
+        هذا الكشف مستخرج من دفتر الأستاذ العام في نظام Diva ERP،
+        ويعرض الحركات المالية المرحلة الخاصة بالعميل خلال الفترة المحددة.
 
-{% if (wa_link) { %}
-<div class="qr-card">
+        <span>
+            This statement is generated from Diva ERP General Ledger
+            and includes submitted accounting transactions for the selected period.
+        </span>
+    </div>
 
-    {{ qr_svg(wa_link) }}
+    <div class="footer">
+        <div class="footer-decoration"></div>
 
-    <div class="cap">
-        تواصل معنا
-        <span class="en">CONTACT US</span>
+        <div>
+            شكراً لثقتكم وتعاملكم معنا
+            <span>THANK YOU FOR YOUR BUSINESS</span>
+        </div>
+
+        <div class="footer-decoration"></div>
     </div>
 
 </div>
+
 {% } %}
-
-
-
-<div class="footer">
-
-    شكراً لثقتكم وتعاملكم معنا
-
-    <span class="en">
-        THANK YOU FOR YOUR BUSINESS
-    </span>
-
-</div>
-
-
-

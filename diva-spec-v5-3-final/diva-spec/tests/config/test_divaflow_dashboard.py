@@ -283,7 +283,7 @@ def test_dashboard_tile_sections_and_analytics_page() -> None:
     assert "/product_info" in source
     assert "render_tiles(overview.can)" in source
     # Skeleton must tolerate the dashboard shell (no panel grid there).
-    assert 'if (!grid) return;' in source
+    assert "if (!grid) return;" in source
     css = FLOW_CSS.read_text(encoding="utf-8")
     assert ".df-mode-analytics .df-panel-grid" in css
     assert "ANALYTICS_MODE" in source

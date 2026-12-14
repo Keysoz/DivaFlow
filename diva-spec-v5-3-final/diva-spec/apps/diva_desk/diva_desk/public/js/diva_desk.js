@@ -1354,7 +1354,10 @@
 	// server permissions on the linked documents remain the real boundary
 	// (a hidden card never grants access, a shown one never bypasses it).
 	// Cards absent from this map stay visible (fail open), and System
-	// Manager always sees everything.
+	// Manager always sees everything. Card hiding is scoped to the Diva
+	// workspaces only; the shortcut new-tab behaviour above applies to
+	// every workspace (DEC-122 amended), so the two gates stay separate.
+	const DIVA_CARD_WORKSPACES = new Set(["Diva Store", "Diva Reports", "Diva Guard"]);
 	const CARD_ROLES = {
 		Sales: ["Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager", "Accounts User"],
 		Purchasing: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User"],
@@ -1369,7 +1372,7 @@
 
 	function hide_workspace_cards_by_role() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
-		if (route[0] !== "Workspaces" || !NEW_TAB_WORKSPACES.has(route[1])) return;
+		if (route[0] !== "Workspaces" || !DIVA_CARD_WORKSPACES.has(route[1])) return;
 		const roles = (frappe.boot && frappe.boot.user && frappe.boot.user.roles) || [];
 		if (roles.includes("System Manager")) return;
 		$(".widget[card_name]").each(function () {

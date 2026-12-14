@@ -1,0 +1,89 @@
+"""Pure rules for the Excel item import (ENH-ITEM-IMPORT, DEC-147).
+
+Duplicates of the Item Code are allowed (uniqueness is the generated
+internal ID); every other bad row must be reported with its sheet line.
+"""
+
+from __future__ import annotations
+
+from rules_engine.item_import import (
+    DEFAULT_ITEM_GROUP,
+    rows_from_sheet,
+    validate_import_rows,
+)
+
+GROUPS = {"Accessories", "All Item Groups", "Electronics"}
+
+
+def _row(line: int, **values: object) -> dict:
+    return {"line": line, **values}
+
+
+def test_rows_from_sheet_maps_english_and_arabic_headers() -> None:
+    values = [
+        ["Item Code", "اسم الصنف", "Item Group", "سعر الشراء", "Selling Price", "الكمية"],
+        ["RD-1", "Widget", "Accessories", "120", "144", "5"],
+    ]
+    rows = rows_from_sheet(values)
+    assert rows == [
+        {
+            "line": 2,
+            "catalog_code": "RD-1",
+            "item_name": "Widget",
+            "item_group": "Accessories",
+            "buying_price": "120",
+            "selling_price": "144",
+            "opening_qty": "5",
+        }
+    ]
+
+
+def test_valid_row_gets_default_group_and_decimal_strings() -> None:
+    valid, errors = validate_import_rows(
+        [_row(2, item_name="Widget", buying_price="120.50", selling_price="144")], GROUPS
+    )
+    assert errors == []
+    assert valid[0]["item_group"] == DEFAULT_ITEM_GROUP
+    assert valid[0]["buying_price"] == "120.50"
+    assert valid[0]["opening_qty"] == "0"
+    assert valid[0]["catalog_code"] == ""
+
+
+def test_duplicate_catalog_codes_are_allowed_but_exact_repeats_flagged() -> None:
+    rows = [
+        _row(2, catalog_code="RD-1", item_name="Widget", selling_price="10"),
+        _row(3, catalog_code="RD-1", item_name="Gadget", selling_price="10"),
+        _row(4, catalog_code="RD-1", item_name="Widget", selling_price="10"),
+    ]
+    valid, errors = validate_import_rows(rows, GROUPS)
+    assert [row["item_name"] for row in valid] == ["Widget", "Gadget"]
+    assert errors == [{"line": 4, "code": "duplicate_row", "field": "item_name"}]
+
+
+def test_row_errors_carry_sheet_lines_and_codes() -> None:
+    rows = [
+        _row(2, selling_price="10"),  # no name
+        _row(3, item_name="X", item_group="Nope", selling_price="10"),
+        _row(4, item_name="Y", buying_price="-1", selling_price="abc", barcode="123"),
+        _row(5),  # empty
+        _row(6, item_name="Z", selling_price="0"),
+    ]
+    valid, errors = validate_import_rows(rows, GROUPS)
+    assert valid == []
+    codes = {(error["line"], error["code"]) for error in errors}
+    assert (2, "missing_item_name") in codes
+    assert (3, "unknown_item_group") in codes
+    assert (4, "negative_value") in codes
+    assert (4, "invalid_number") in codes
+    assert (4, "invalid_barcode") in codes
+    assert (5, "empty_row") in codes
+    assert (6, "selling_price_required") in codes
+
+
+def test_money_cells_accept_numbers_and_thousands_separators() -> None:
+    valid, errors = validate_import_rows(
+        [_row(2, item_name="Widget", buying_price=120, selling_price="1,440.00")], GROUPS
+    )
+    assert errors == []
+    assert valid[0]["buying_price"] == "120"
+    assert valid[0]["selling_price"] == "1440.00"

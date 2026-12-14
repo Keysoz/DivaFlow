@@ -1447,6 +1447,7 @@
 		"diva-guard-config",
 		"diva-license-settings",
 		"diva-telegram-settings",
+		"diva-item-import",
 	]);
 
 	function sync_divaflow_route() {

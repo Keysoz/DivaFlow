@@ -3979,6 +3979,114 @@ records:
     match: { language: ar, source_text: "Open" }
     set: { translated_text: "فتح" }
 
+  # DEC-147: Excel item import page + server messages. Draft Arabic; native
+  # Egyptian review requested in the pull request (glossary: Item Code = كود الصنف).
+  - doctype: Translation
+    match: { language: ar, source_text: "Barcode must be 8 or 13 digits" }
+    set: { translated_text: "يجب أن يكون الباركود 8 أو 13 رقمًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Buying Price" }
+    set: { translated_text: "سعر الشراء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Choose a supplier and an Excel file first" }
+    set: { translated_text: "اختر المورد وملف Excel أولًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the import page." }
+    set: { translated_text: "تعذر تحميل صفحة الاستيراد." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Download template" }
+    set: { translated_text: "تنزيل القالب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import Items" }
+    set: { translated_text: "استيراد الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import {0} items for supplier {1}? Item Codes may repeat; each item gets a new internal ID." }
+    set: { translated_text: "استيراد {0} صنف للمورد {1}؟ يمكن تكرار كود الصنف؛ وسيحصل كل صنف على رقم داخلي جديد." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item Group does not exist" }
+    set: { translated_text: "مجموعة الأصناف غير موجودة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Items imported: {0}" }
+    set: { translated_text: "تم استيراد الأصناف: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Line" }
+    set: { translated_text: "السطر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Line {0}" }
+    set: { translated_text: "السطر {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New items" }
+    set: { translated_text: "أصناف جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Opening Qty" }
+    set: { translated_text: "الكمية الافتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Preview" }
+    set: { translated_text: "معاينة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Problems" }
+    set: { translated_text: "مشاكل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Row is empty" }
+    set: { translated_text: "السطر فارغ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Same Item Code and Item Name already in this file" }
+    set: { translated_text: "نفس كود الصنف واسم الصنف موجودان بالفعل في هذا الملف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Selling Price" }
+    set: { translated_text: "سعر البيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplier does not exist" }
+    set: { translated_text: "المورد غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplier is disabled" }
+    set: { translated_text: "المورد معطّل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Value cannot be negative" }
+    set: { translated_text: "لا يمكن أن تكون القيمة سالبة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Value is not a number" }
+    set: { translated_text: "القيمة ليست رقمًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Warehouse does not exist" }
+    set: { translated_text: "المخزن غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Warehouse is required when opening quantities are present" }
+    set: { translated_text: "المخزن مطلوب عند وجود كميات افتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Wholesale Price" }
+    set: { translated_text: "سعر الجملة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import cancelled: {0} problem(s) in the file" }
+    set: { translated_text: "أُلغي الاستيراد: {0} مشكلة في الملف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import failed and was rolled back: {0}" }
+    set: { translated_text: "فشل الاستيراد وتم التراجع عنه: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Only .xlsx Excel files are supported" }
+    set: { translated_text: "يُدعم فقط ملفات Excel بصيغة .xlsx" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The file has more than {0} rows" }
+    set: { translated_text: "الملف يحتوي على أكثر من {0} صف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The file has no item rows to import" }
+    set: { translated_text: "لا يحتوي الملف على صفوف أصناف للاستيراد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The file is larger than 5 MB" }
+    set: { translated_text: "الملف أكبر من 5 ميجابايت" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The uploaded file could not be read" }
+    set: { translated_text: "تعذر قراءة الملف المرفوع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The uploaded file could not be read as an Excel workbook" }
+    set: { translated_text: "تعذر قراءة الملف المرفوع كمصنف Excel" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The uploaded file is empty" }
+    set: { translated_text: "الملف المرفوع فارغ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The workbook has no worksheet" }
+    set: { translated_text: "لا يحتوي المصنف على ورقة عمل" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /desk/diva-store after login.

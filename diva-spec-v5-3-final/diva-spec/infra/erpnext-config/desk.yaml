@@ -456,6 +456,110 @@ custom_html_blocks:
   private: 0
   roles: []
 
+# DEC-140: navigation lives in the ERPNext sidebar, not in the block. A
+# site-wide Custom Sidebar layer for module "Custom Reports" (user empty)
+# is written by apply_desk.py, which resolves it by module + falsy user
+# because the document name is a hash. The first nine rows are `added: 1`
+# on purpose: reference rows only override label/icon without translation,
+# while added rows go through _() and replace the base row with the same
+# identity (type|link_type|link_to|url|filters) in place. The last three
+# rows are references (`added: 0`) that hide the computed Reports section
+# and its two report links; the Section Break is named by its stored key
+# sha1("Section Break|Reports")[:10]. The sidebar header stays
+# "Custom Reports" (empty label). Reports is a URL row so the hidden
+# Diva Reports workspace (DEC-138) is not un-hidden; it stays reachable
+# there, together with Party Statement and Diva Low Stock.
+custom_sidebars:
+- module: Custom Reports
+  user: ""
+  sidebar_items:
+  - type: Link
+    label: Dashboard
+    link_type: Workspace
+    link_to: Diva Store
+    icon: house
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Sales
+    link_type: DocType
+    link_to: Sales Invoice
+    icon: receipt
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Purchasing
+    link_type: DocType
+    link_to: Purchase Invoice
+    icon: shopping-cart
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Inventory
+    link_type: DocType
+    link_to: Item
+    icon: package
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Accounts
+    link_type: DocType
+    link_to: Payment Entry
+    icon: wallet
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Reports
+    link_type: URL
+    url: /desk/diva-reports
+    icon: file-text
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Diva Guard
+    link_type: Workspace
+    link_to: Diva Guard
+    icon: shield-check
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Settings
+    link_type: Page
+    link_to: diva-store-settings
+    icon: settings
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Analytics
+    link_type: URL
+    url: /desk/diva-store#analytics
+    icon: chart-column
+    added: 1
+    hidden: 0
+  - type: Section Break
+    label: Reports
+    key: 88544acf57
+    added: 0
+    hidden: 1
+  - type: Link
+    label: Party Statement
+    link_type: Report
+    link_to: Party Statement
+    added: 0
+    hidden: 1
+  - type: Link
+    label: Diva Low Stock
+    link_type: Report
+    link_to: Diva Low Stock
+    added: 0
+    hidden: 1
+  - type: Link
+    label: Diva Reports
+    link_type: Workspace
+    link_to: Diva Reports
+    added: 0
+    hidden: 1
+
 workspaces:
 - name: Diva Store
   label: Diva Store

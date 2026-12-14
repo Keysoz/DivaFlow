@@ -352,8 +352,31 @@ def test_divaflow_quick_actions_sit_above_analytics() -> None:
     ).read_text(encoding="utf-8")
     assert "@media (max-width: 720px)" in css
     assert "grid-template-columns: repeat(3" in css
+    # DEC-140: tinted Quick Action tiles with a hint line.
+    for hint in ("Create purchase order", "Update stock", "Create invoice", "Start selling"):
+        assert hint in flow, hint
+    assert "df-action-hint" in css
+    assert ".df-action--purple" in css
+    # Six equal panels: no span classes survive in the stylesheet.
+    assert "df-panel--wide" not in css
+    assert "df-panel--full" not in css
     # The analytics grid follows the actions in the stylesheet's cascade too.
     assert ".df-panel-grid" in css
+
+
+def test_divaflow_route_is_70vw_centered_and_sidebar_scoped() -> None:
+    """DEC-140: 70vw centred main column (no data-page-route dependency),
+    full width below 1100px, blue active pill scoped to this route only."""
+    css = (
+        ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "css" / "diva_desk.css"
+    ).read_text(encoding="utf-8")
+    assert "body.divaflow-route .layout-main" in css
+    assert "max-width: 70vw" in css
+    assert "margin-inline: auto" in css
+    assert '[data-page-route="Workspaces"] .layout-main' not in css
+    route_block = css[css.index("body.divaflow-route .layout-main") :]
+    assert "@media (max-width: 1100px)" in route_block
+    assert "body.divaflow-route .body-sidebar .standard-sidebar-item.active-sidebar" in css
 
 
 def test_app_visibility_is_admin_only_for_guard_and_pos() -> None:

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from apply import Action, ApiError, Client, _quoted, _short
+from apply import Action, ApiError, Client, _query, _quoted, _short
 
 # Fields stored as JSON text in the database but written as YAML structures.
 JSON_FIELDS = frozenset(
@@ -277,6 +277,61 @@ def apply_standard_shortcuts(client: Client, entries: list[dict[str, Any]], appl
     return changes
 
 
+def apply_custom_sidebars(client: Client, entries: list[dict[str, Any]], apply: bool) -> int:
+    """Create/update the site-wide `Custom Sidebar` layer, idempotently (DEC-140).
+
+    A `Sidebar` document cannot be written outside developer mode, so the
+    site-owned mechanism is a `Custom Sidebar` keyed by module. Its name is
+    a hash, so the document is resolved by `module` + falsy `user` (the
+    site layer), then compared field by field with `_same`, which already
+    handles the `sidebar_items` child list.
+    """
+    changes = 0
+    for entry in entries:
+        module = str(entry["module"])
+        user = str(entry.get("user") or "")
+        desired = {
+            key: value
+            for key, value in entry.items()
+            if key not in {"module", "user", "sidebar_items", "name"}
+        }
+        desired["module"] = module
+        if user:
+            desired["user"] = user
+        desired["sidebar_items"] = entry.get("sidebar_items", [])
+        target = f"Custom Sidebar::{module}::{user or '<site>'}"
+        rows = client.get(
+            "/api/resource/"
+            + _quoted("Custom Sidebar")
+            + _query([["module", "=", module]], ["name", "module", "user"])
+        )["data"]
+        match = next((row for row in rows if str(row.get("user") or "") == user), None)
+        if match is None:
+            changes += 1
+            print(f"create   custom_sidebar  {target}")
+            if apply:
+                client.post(
+                    "/api/resource/" + _quoted("Custom Sidebar"),
+                    {"doctype": "Custom Sidebar", **desired},
+                )
+            continue
+        current = client.get(
+            "/api/resource/" + _quoted("Custom Sidebar") + "/" + _quoted(str(match["name"]))
+        )["data"]
+        changed = any(not _same(current, key, value) for key, value in desired.items())
+        if not changed:
+            print(f"noop     custom_sidebar  {target}")
+            continue
+        changes += 1
+        print(f"update   custom_sidebar  {target}")
+        if apply:
+            client.put(
+                "/api/resource/" + _quoted("Custom Sidebar") + "/" + _quoted(str(match["name"])),
+                desired,
+            )
+    return changes
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -327,7 +382,10 @@ def main() -> int:
     shortcut_changes = apply_standard_shortcuts(
         client, config.get("standard_shortcuts", []), apply=args.apply
     )
-    total = len(changed) + shortcut_changes
+    sidebar_changes = apply_custom_sidebars(
+        client, config.get("custom_sidebars", []), apply=args.apply
+    )
+    total = len(changed) + shortcut_changes + sidebar_changes
     print(f"\n{total} change(s), {len(actions) - len(changed)} no-op/missing")
 
     if args.apply and changed:

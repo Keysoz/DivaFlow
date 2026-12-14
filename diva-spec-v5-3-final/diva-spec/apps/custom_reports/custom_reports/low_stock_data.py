@@ -28,6 +28,7 @@ from rules_engine.low_stock import (
 SELLABLE_PREFIXES = ("Main Inventory", "Shop")
 
 
+@frappe.whitelist()
 def available_warehouses() -> list[str]:
     """Every real (non-group, enabled) warehouse, for the report filter."""
     return [
@@ -41,6 +42,7 @@ def available_warehouses() -> list[str]:
     ]
 
 
+@frappe.whitelist()
 def sellable_warehouses() -> list[str]:
     """The configured store warehouses that exist on this site."""
     matched, _missing = select_warehouses(available_warehouses(), SELLABLE_PREFIXES)

@@ -72,8 +72,9 @@ def test_diva_guard_workspace_is_manager_only() -> None:
 
 
 def test_diva_store_has_the_two_entry_points() -> None:
-    """DEC-139: POS and Diva Guard are entry points in the block's nav strip
-    and Quick Actions, not workspace shortcut rows (the page is one block)."""
+    """DEC-139/DEC-140: POS is a Quick Action in the block; Diva Guard is a
+    sidebar row in the Custom Sidebar layer (desk.yaml), not a shortcut row
+    (the page itself is one block)."""
     workspaces = {entry["name"]: entry for entry in _desk()["workspaces"]}
     store = workspaces["Diva Store"]
     assert [block["type"] for block in store["content"]] == ["custom_block"]
@@ -81,8 +82,13 @@ def test_diva_store_has_the_two_entry_points() -> None:
         encoding="utf-8"
     )
     assert 'href: "/pos/"' in flow
-    assert 'href: "/desk/diva-guard"' in flow
-    assert "can: can.approvals" in flow
+    # The in-block nav (and its approvals gate) is gone; the sidebar row is
+    # permission-filtered by ERPNext against the workspace's own roles.
+    assert "render_nav" not in flow
+    sidebar = _desk()["custom_sidebars"][0]["sidebar_items"]
+    guard_rows = [row for row in sidebar if row["label"] == "Diva Guard"]
+    assert guard_rows and guard_rows[0]["link_type"] == "Workspace"
+    assert guard_rows[0]["link_to"] == "Diva Guard"
     # POS and Guard stay off the apps screen (DEC-105).
     permissions = (ROOT / "apps" / "diva_guard" / "diva_guard" / "permissions.py").read_text(
         encoding="utf-8"

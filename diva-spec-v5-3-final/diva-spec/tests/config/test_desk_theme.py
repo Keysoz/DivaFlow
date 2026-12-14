@@ -45,7 +45,17 @@ def test_theme_tokens_match_packages_ui() -> None:
     allowed = {value.lower() for theme in ("light", "dark") for value in tokens[theme].values()}
     # Desk-only derivations documented in DEC-131 (input/control surface and
     # the readable dark-mode button navy).
-    allowed |= {"#eef1f5", "#12233a", "#2c4a73", "#ffffff"}
+    allowed |= {
+        "#eef1f5",
+        "#12233a",
+        "#2c4a73",
+        "#ffffff",
+        "#fef3e2",
+        "#f5d9ae",
+        "#7a4a12",
+        "#2a2118",
+        "#5a4632",
+    }
     css = _css()
     declared = set(re.findall(r"--diva-[a-z-]+:\s*(#[0-9a-fA-F]{3,8})", css))
     assert declared, "no --diva-* colour tokens declared"
@@ -100,7 +110,16 @@ def test_workspace_cards_hide_by_role() -> None:
     source = DESK_JS.read_text(encoding="utf-8")
     assert "function hide_workspace_cards_by_role()" in source
     assert 'this.getAttribute("card_name")' in source
-    for card in ("Guard", "Configuration", "Financial Reports", "Stock Reports", "Setup", "System"):
+    for card in (
+        "Sales",
+        "Purchasing",
+        "Inventory",
+        "Accounts",
+        "Reports",
+        "Guard",
+        "Configuration",
+        "System",
+    ):
         assert f"{card}:" in source or f'"{card}":' in source, card
     for role in ("POSNext Cashier", "Sales User", "Purchase User", "Accounts User", "Stock User"):
         assert role in source, role

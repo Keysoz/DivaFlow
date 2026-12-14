@@ -629,6 +629,12 @@ workspaces:
     shortcut_name: Diva Low Stock
     col: 3
   - type: shortcut
+    shortcut_name: Stock Balance — Stores
+    col: 3
+  - type: shortcut
+    shortcut_name: Low Stock — Stores
+    col: 3
+  - type: shortcut
     shortcut_name: Store Home
     col: 3
   - type: shortcut
@@ -725,6 +731,16 @@ workspaces:
     type: Report
     link_to: Diva Low Stock
     report_ref_doctype: Item
+    icon: package-search
+  # DEC-150 (E-15): saved-filter presets — report filter fieldnames
+  # verified against the report JS (warehouse) on the dev site.
+  - label: Stock Balance — Stores
+    type: URL
+    url: /desk/query-report/Stock%20Balance?warehouse=Stores%20-%20DSC
+    icon: package-search
+  - label: Low Stock — Stores
+    type: URL
+    url: /desk/query-report/Diva%20Low%20Stock?warehouse=Stores%20-%20DSC
     icon: package-search
   - label: Store Home
     type: URL

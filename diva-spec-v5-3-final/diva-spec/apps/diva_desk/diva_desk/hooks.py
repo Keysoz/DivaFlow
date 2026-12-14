@@ -15,4 +15,5 @@ app_include_css = "/assets/diva_desk/css/diva_desk.css"
 app_include_js = [
     "/assets/diva_desk/js/diva_desk.js",
     "/assets/diva_desk/js/party_quick_entry.js",
+    "/assets/diva_desk/js/diva_party_pay.js",
 ]

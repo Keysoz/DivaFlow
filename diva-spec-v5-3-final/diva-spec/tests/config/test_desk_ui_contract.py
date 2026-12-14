@@ -542,8 +542,10 @@ def test_purchase_invoice_pay_endpoint_creates_a_supplier_payment() -> None:
     assert "party=invoice.supplier" in block
 
     shared = api.split("def _create_invoice_payment", 1)[1].split("\n@frappe.whitelist", 1)[0]
-    # One creation path for both invoices; no duplicated payment rules.
-    assert api.count('"doctype": "Payment Entry"') == 1
+    # One creation path for both single invoices; DEC-144 adds a second,
+    # multi-reference creation site for party payments (pay_party).
+    assert api.count('"doctype": "Payment Entry"') == 2
+    assert "def pay_party(" in api
     assert '"payment_type": payment_type' in shared
     assert "default_payable_account" in shared
     assert "default_receivable_account" in shared

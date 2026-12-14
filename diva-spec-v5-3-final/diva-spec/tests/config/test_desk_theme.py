@@ -132,8 +132,9 @@ def test_pos_next_theme_patch_is_tracked_and_small() -> None:
     """BRAND-04/DEC-134: POS theming is one tracked CSS-variable patch."""
     patch_dir = ROOT / "infra" / "posnext-patches" / "v2.0.0"
     patches = sorted(patch_dir.glob("*.patch"))
-    assert patches[-1].name.startswith("0020-"), patches[-1].name
-    patch = patches[-1].read_text(encoding="utf-8")
+    theme = [p for p in patches if p.name.startswith("0020-")]
+    assert len(theme) == 1, [p.name for p in patches]
+    patch = theme[0].read_text(encoding="utf-8")
     # Exactly the two theme source files, no vendored binaries or built assets.
     files = re.findall(r"^diff --git a/(\S+)", patch, re.M)
     assert files == ["POS/src/index.css", "POS/tailwind.config.js"], files

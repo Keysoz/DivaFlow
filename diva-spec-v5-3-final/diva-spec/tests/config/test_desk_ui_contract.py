@@ -574,3 +574,23 @@ def test_pay_shortcut_and_translation_cover_both_invoices() -> None:
     # Strings reused by the Purchase Invoice dialog keep their Arabic.
     for key in ("Pay Invoice {0}", "Pay the full outstanding amount", "Payment failed"):
         assert key in translated, key
+
+
+def test_block_pages_flat_canvas_and_versioned_assets() -> None:
+    """DEC-146: block routes sit on the flat brand page canvas (so the hero
+    panel reads as a frame), every app_include_* URL carries a content-hash
+    ?v=, and the desk install script clears the merged app_hooks cache."""
+    css = (
+        ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "css" / "diva_desk.css"
+    ).read_text(encoding="utf-8")
+    start = css.index("body.diva-block-route .layout-main-section {")
+    block = css[start : start + 500]
+    assert "background-image: none" in block
+    assert "var(--diva-page)" in block
+
+    hooks = (ROOT / "apps" / "diva_desk" / "diva_desk" / "hooks.py").read_text(encoding="utf-8")
+    assert hooks.count("_asset_url(") >= 5  # definition + css + three js files
+    assert "?v=" in hooks
+
+    script = (ROOT / "scripts" / "install_diva_desk.sh").read_text(encoding="utf-8")
+    assert "app_hooks" in script

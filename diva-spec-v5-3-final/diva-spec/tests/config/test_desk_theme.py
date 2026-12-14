@@ -26,7 +26,9 @@ def _css() -> str:
 
 def test_theme_is_loaded_from_the_client_only_app() -> None:
     hooks = HOOKS.read_text(encoding="utf-8")
-    assert 'app_include_css = "/assets/diva_desk/css/diva_desk.css"' in hooks
+    # DEC-146: the CSS URL carries a content-hash ?v= so browsers can never
+    # keep serving a stale stylesheet after a deploy.
+    assert '_asset_url("/assets/diva_desk/css/diva_desk.css")' in hooks
     assert CSS.exists()
 
 

@@ -52,6 +52,11 @@ done
 
 echo "==> clear cache"
 docker exec "${CONTAINER}" bash -lc "cd ${BENCH} && bench --site ${SITE} clear-cache"
+# DEC-146: bench clear-cache does not drop the merged Redis `app_hooks`
+# entry, so the content-hash ?v= on app_include_* (and any hooks change)
+# would stay stale until expiry. Delete it explicitly, as in
+# install_diva_config.sh.
+docker exec "${CONTAINER}" bash -lc "cd ${BENCH} && bench --site ${SITE} execute frappe.cache.delete_value --args '[\"app_hooks\"]' >/dev/null 2>&1"
 
 echo "==> restart the backend so gunicorn and the boot hooks pick up the app"
 docker restart "${CONTAINER}" >/dev/null

@@ -68,6 +68,21 @@
 	flex: 0 0 auto;
 }
 
+/* ---------------------------------------------------------------- hero */
+/* DEC-146: the reference's blue frame around the welcome + KPI band.
+   Flat --surface-blue-2 panel (#e6f4ff in the light Desk theme, sampled
+   from final.png) with the standard card radius/shadow; the alerts bar
+   stays outside, directly below the hero. */
+.df-hero {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	padding: 20px;
+	background-color: var(--surface-blue-2, #e6f4ff);
+	border-radius: 16px;
+	box-shadow: var(--elevation-sm, 0 1px 3px rgb(0 0 0 / 0.08));
+}
+
 /* ---------------------------------------------------------------- head */
 .df-head {
 	display: flex;
@@ -808,6 +823,10 @@
 }
 
 @media (max-width: 720px) {
+	.df-hero {
+		padding: 16px;
+	}
+
 	.df-head {
 		align-items: flex-start;
 	}
@@ -826,6 +845,10 @@
 }
 
 @media (max-width: 520px) {
+	.df-hero {
+		padding: 12px;
+	}
+
 	.df-kpis {
 		grid-template-columns: minmax(0, 1fr);
 	}

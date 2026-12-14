@@ -50,6 +50,26 @@ class Settings(BaseSettings):
     # Dev only: receive updates with getUpdates instead of a public webhook.
     telegram_polling_enabled: bool = False
     telegram_poll_timeout_seconds: int = 20
+    # PUB-01 hardening: per-IP rate limiting on auth/admin surfaces.
+    rate_limit_enabled: bool = True
+    rate_limit_auth_per_minute: int = 60
+    # Email verification (staff invites); the owner is exempt (trusted root).
+    require_email_verified: bool = False
+    email_verification_hours: int = 48
+    # Observability: empty DSN disables Sentry entirely.
+    sentry_dsn: SecretStr = SecretStr("")
+    # Object storage (media arrives with PUB-06; settings land now so the
+    # deployment shape is fixed). Empty bucket = not configured.
+    s3_endpoint_url: str = ""
+    s3_bucket: str = ""
+    s3_region: str = "auto"
+    s3_access_key_id: SecretStr = SecretStr("")
+    s3_secret_access_key: SecretStr = SecretStr("")
+    storage_public_base_url: str = ""
+
+    @property
+    def storage_configured(self) -> bool:
+        return bool(self.s3_bucket and self.s3_access_key_id.get_secret_value())
 
     def validate_for_runtime(self) -> None:
         if self.environment not in {"dev", "staging", "production"}:
@@ -66,6 +86,10 @@ class Settings(BaseSettings):
                 raise RuntimeError("BOOTSTRAP_TOKEN must be set outside dev")
             if self.store_gateway_url and not self.store_gateway_token.get_secret_value():
                 raise RuntimeError("STORE_GATEWAY_TOKEN must be set when STORE_GATEWAY_URL is set")
+        if self.rate_limit_auth_per_minute < 1:
+            raise RuntimeError("RATE_LIMIT_AUTH_PER_MINUTE must be positive")
+        if self.email_verification_hours < 1:
+            raise RuntimeError("EMAIL_VERIFICATION_HOURS must be positive")
         if len(self.jwt_secret.get_secret_value()) < 32:
             raise RuntimeError("JWT_SECRET must be at least 32 bytes")
         if len(self.mfa_encryption_key.get_secret_value()) < 32:

@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 
 from cloud_api.db import Base, get_db
 from cloud_api.main import app
+from cloud_api.rate_limit import limiter
 
 
 @pytest.fixture
@@ -39,3 +40,11 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
         yield TestClient(app)
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter() -> Generator[None, None, None]:
+    """Each test starts with a fresh per-IP auth rate-limit window."""
+    limiter.reset()
+    yield
+    limiter.reset()

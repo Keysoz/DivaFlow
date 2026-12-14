@@ -16,6 +16,7 @@ dependencies = [
   "cryptography>=44",
   "email-validator>=2.2",
   "httpx>=0.28",
+  "sentry-sdk>=2.0",
   "rules-engine",
 ]
 

@@ -18,6 +18,7 @@ from cloud_api.db import Base, SessionLocal, engine
 from cloud_api.documents import check_documents
 from cloud_api.gateway import GatewayClient
 from cloud_api.license_alerts import check_license
+from cloud_api.rate_limit import RateLimitMiddleware
 from cloud_api.routers import (
     auth,
     catalog,
@@ -40,6 +41,18 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 # token in the path. Keep those libraries at WARNING so no secret reaches a log.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
+
+if settings.sentry_dsn.get_secret_value():
+    try:
+        import sentry_sdk
+
+        sentry_sdk.init(
+            dsn=settings.sentry_dsn.get_secret_value(),
+            environment=settings.environment,
+            traces_sample_rate=0.1,
+        )
+    except Exception:
+        log.warning("sentry init failed; continuing without error reporting")
 
 
 def _telegram_client_or_none() -> TelegramClient | None:
@@ -269,6 +282,8 @@ if settings.cors_origins:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
+
+app.add_middleware(RateLimitMiddleware)
 
 
 @app.middleware("http")

@@ -1449,6 +1449,7 @@
 		"diva-telegram-settings",
 		"diva-item-import",
 		"diva-ops",
+		"diva-invoices",
 	]);
 
 	function sync_divaflow_route() {

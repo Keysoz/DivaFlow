@@ -303,6 +303,22 @@ body.divaflow-route .diva-ops-line .form-control {
 	max-width: 220px;
 }
 
+body.divaflow-route .diva-invoices-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+	margin-block-end: 8px;
+}
+
+body.divaflow-route .diva-invoices-controls .btn {
+	margin-inline-end: 4px;
+}
+
+body.divaflow-route .diva-invoices-lists td:last-child {
+	white-space: nowrap;
+}
+
 body.divaflow-route .diva-ops-result {
 	display: flex;
 	justify-content: space-between;

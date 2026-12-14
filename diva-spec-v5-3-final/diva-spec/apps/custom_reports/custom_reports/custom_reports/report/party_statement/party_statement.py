@@ -110,6 +110,21 @@ def _address_lines(address_name: str | None) -> tuple[str, str]:
     return "\n".join(line for line in lines if line), address.phone or ""
 
 
+def _store_whatsapp_link() -> str:
+    """The store's own click-to-chat link for the Message-us QR (ENH-C-09).
+
+    Reuses diva_guard's Jinja method so the number source (Diva Guard
+    Settings, with its fallback) stays single; empty when diva_guard is
+    absent so statements still print without the QR card.
+    """
+    try:
+        from diva_guard.jinja_methods import whatsapp_link
+
+        return whatsapp_link()
+    except Exception:
+        return ""
+
+
 def _party_meta(party_type: str, party: str) -> dict[str, str]:
     name_field = "customer_name" if party_type == "Customer" else "supplier_name"
     address_field = (
@@ -131,6 +146,7 @@ def _party_meta(party_type: str, party: str) -> dict[str, str]:
         "party_country": doc.get("country") or "",
         "party_group": doc.get("customer_group") or doc.get("supplier_group") or "",
         "party_territory": doc.get("territory") or "",
+        "store_whatsapp_link": _store_whatsapp_link(),
     }
 
 

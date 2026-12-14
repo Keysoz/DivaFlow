@@ -164,6 +164,11 @@ CUSTOM_FIELD_FIELDS = (
     "reqd",
     "read_only",
     "hidden",
+    "unique",
+    "search_index",
+    "in_global_search",
+    "in_list_view",
+    "in_standard_filter",
 )
 
 
@@ -345,11 +350,20 @@ def fetch_existing_property_setters(
 ) -> dict[tuple[str, str, str], str]:
     existing: dict[tuple[str, str, str], str] = {}
     for entry in entries:
-        filters = [
-            ["doc_type", "=", entry["doctype"]],
-            ["field_name", "=", entry["fieldname"]],
-            ["property", "=", entry["property"]],
-        ]
+        if not entry.get("fieldname"):
+            # DocType-level setter (e.g. Item.search_fields): rows carry a
+            # null field_name, so match on doctype_or_field instead.
+            filters = [
+                ["doc_type", "=", entry["doctype"]],
+                ["property", "=", entry["property"]],
+                ["doctype_or_field", "=", "DocType"],
+            ]
+        else:
+            filters = [
+                ["doc_type", "=", entry["doctype"]],
+                ["field_name", "=", entry["fieldname"]],
+                ["property", "=", entry["property"]],
+            ]
         rows = client.get(
             "/api/resource/" + _quoted("Property Setter") + _query(filters, ["name", "value"])
         )["data"]
@@ -529,9 +543,10 @@ def apply_actions(
             entry = entries_by_target.get(action.target, {})
             payload = {
                 "doctype": "Property Setter",
-                "doctype_or_field": "DocField",
+                "doctype_or_field": entry.get("doctype_or_field")
+                or ("DocType" if not fieldname else "DocField"),
                 "doc_type": doctype,
-                "field_name": fieldname,
+                "field_name": fieldname or None,
                 "property": prop,
                 "value": action.desired,
                 "property_type": entry.get("property_type", "Check"),
@@ -539,11 +554,18 @@ def apply_actions(
             if action.action == "create":
                 client.post("/api/resource/" + _quoted("Property Setter"), payload)
             else:
-                filters = [
-                    ["doc_type", "=", doctype],
-                    ["field_name", "=", fieldname],
-                    ["property", "=", prop],
-                ]
+                if fieldname:
+                    filters = [
+                        ["doc_type", "=", doctype],
+                        ["field_name", "=", fieldname],
+                        ["property", "=", prop],
+                    ]
+                else:
+                    filters = [
+                        ["doc_type", "=", doctype],
+                        ["property", "=", prop],
+                        ["doctype_or_field", "=", "DocType"],
+                    ]
                 rows = client.get(
                     "/api/resource/" + _quoted("Property Setter") + _query(filters, ["name"])
                 )["data"]

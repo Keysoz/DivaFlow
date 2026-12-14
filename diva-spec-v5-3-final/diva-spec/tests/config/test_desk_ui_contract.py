@@ -170,13 +170,13 @@ def test_add_item_errors_keep_the_dialog_open() -> None:
         assert "show_create_error(error, dialog)" in block
         assert "frappe.dom.unfreeze();" in block
     assert ".catch(show_create_error)" not in source
-    # The handler parses the server messages and focuses the item code to fix.
+    # The handler parses the server messages and focuses the catalog code to fix (DEC-145).
     assert "function call_server" in source
     assert "function server_error_message" in source
     assert "error._server_messages" in source
     assert "error.exception" in source
     assert "ValidationError: () => {}" in source
-    assert "dialog.fields_dict.item_code" in source
+    assert "dialog.fields_dict.catalog_code" in source
     assert 'field.$input.trigger("focus")' in source
 
 

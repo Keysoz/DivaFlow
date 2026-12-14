@@ -264,7 +264,8 @@ function card(item) {
 			<div class="barcode">${barcode || `<div class="code">${escapeHtml(item.barcode || "—")}</div>`}</div>
 		</div>
 		<div class="details">
-			<div class="code">${escapeHtml(item.item_code)}</div>
+			<div class="code">${escapeHtml(item.catalog_code || item.internal_item_id || item.item_code)}</div>
+			${item.catalog_code ? `<div class="hint" dir="ltr">${escapeHtml(item.internal_item_id || item.item_code)}</div>` : ""}
 			<h1>${escapeHtml(item.item_name)}</h1>
 			<div class="group">${escapeHtml(item.item_group || "")}</div>
 			<div class="prices">
@@ -282,7 +283,12 @@ function card(item) {
 
 function matches(list) {
 	if (!list.length) return `<div class="hint">لا يوجد صنف مطابق. جرّب كودًا أو اسمًا آخر.</div>`;
-	return `<div class="matches">${list.map((row) => `<button type="button" data-code="${escapeHtml(row.item_code)}"><strong>${escapeHtml(row.item_code)}</strong> — ${escapeHtml(row.item_name)} <span class="hint">${escapeHtml(row.item_group || "")}</span></button>`).join("")}</div>`;
+	const buttons = list.map((row) => {
+		const shown = row.custom_catalog_code || row.item_code;
+		const internal = row.custom_catalog_code ? ` · ${row.item_code}` : "";
+		return `<button type="button" data-code="${escapeHtml(row.item_code)}"><strong>${escapeHtml(shown)}</strong> — ${escapeHtml(row.item_name)} <span class="hint">${escapeHtml(row.item_group || "")}${escapeHtml(internal)}</span></button>`;
+	});
+	return `<div class="matches">${buttons.join("")}</div>`;
 }
 
 async function lookup(query) {

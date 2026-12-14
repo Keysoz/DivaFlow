@@ -67,6 +67,53 @@ property_setters:
     property: description
     property_type: Text
     value: "Selling price per Dozen. 1 Dozen = 12 Nos; the per-Nos Standard Selling price is created automatically (rate / 12)."
+  # DEC-145: item_code is the generated internal ID (unique, read-only,
+  # never copied into a clone); employees work with custom_catalog_code.
+  # The DocType-level search_fields setter makes every Item Link field
+  # match catalog codes as well as ID, name, group and barcode.
+  - doctype: Item
+    fieldname: item_code
+    property: label
+    property_type: Data
+    value: Internal Item ID
+  - doctype: Item
+    fieldname: item_code
+    property: read_only
+    value: 1
+  - doctype: Item
+    fieldname: item_code
+    property: no_copy
+    value: 1
+  - doctype: Item
+    fieldname: item_code
+    property: allow_in_quick_entry
+    value: 0
+  - doctype: Item
+    fieldname: item_code
+    property: hidden
+    value: 0
+  - doctype: Item
+    fieldname: item_code
+    property: reqd
+    value: 1
+  - doctype: Item
+    fieldname: ""
+    property: search_fields
+    property_type: Data
+    value: "item_name,description,item_group,customer_code,custom_catalog_code"
+  # Frappe 16 Custom Field has no in_import_template property of its own;
+  # the Data Import/Export template flag lives on the field as a setter.
+  - doctype: Item
+    fieldname: custom_catalog_code
+    property: in_import_template
+    value: 1
+  # DEC-145: keep the pinned Item field order with the catalog code directly
+  # after the internal ID (the live row pre-dates config versioning).
+  - doctype: Item
+    fieldname: ""
+    property: field_order
+    property_type: Data
+    value: '["details", "naming_series", "item_code", "custom_catalog_code", "item_name", "custom_barcode", "item_group", "stock_uom", "image", "column_break0", "disabled", "is_stock_item", "is_fixed_asset", "auto_create_assets", "is_grouped_asset", "asset_category", "asset_naming_series", "section_break_zlmj", "is_sales_item", "allow_alternative_item", "has_variants", "column_break_kpmi", "is_purchase_item", "is_customer_provided_item", "section_break_gjns", "standard_rate", "custom_buying_price", "custom_wholesale_price", "column_break_ixrh", "opening_stock", "section_break_znra", "over_delivery_receipt_allowance", "column_break_wugd", "over_billing_allowance", "section_break_11", "brand", "description", "accounting", "section_break_wfkx", "item_defaults", "deferred_accounting_section", "enable_deferred_expense", "no_of_months_exp", "column_break_9s9o", "enable_deferred_revenue", "no_of_months", "uom_tab", "unit_of_measure_conversion", "uom_conversion_details_column", "uom_help_html", "uoms", "item_tax_section_break", "section_break_oilf", "column_break_aytr", "taxes", "section_break_fxqz", "purchase_tax_withholding_category", "column_break_ltlb", "sales_tax_withholding_category", "inventory_section", "stock_levels_section", "stock_levels_html", "inventory_valuation_section", "valuation_method", "column_break_cqdk", "valuation_rate", "inventory_settings_section", "end_of_life", "default_material_request_type", "column_break1", "warranty_period", "weight_per_unit", "weight_uom", "allow_negative_stock", "sb_barcodes", "barcodes", "reorder_section", "reorder_levels", "serial_nos_and_batches", "has_batch_no", "create_new_batch", "batch_number_series", "has_expiry_date", "shelf_life_in_days", "retain_sample", "sample_quantity", "column_break_37", "has_serial_no", "serial_no_series", "use_serial_no_wise_valuation", "variants_section", "variant_of", "variant_based_on", "attributes", "purchasing_tab", "purchase_uom", "min_order_qty", "safety_stock", "purchase_details_cb", "lead_time_days", "last_purchase_rate", "supplier_details", "delivered_by_supplier", "section_break_ylma", "supplier_items", "foreign_trade_details", "country_of_origin", "column_break_59", "customs_tariff_number", "sales_details", "sales_uom", "grant_commission", "column_break3", "max_discount", "customer_details", "customer_items", "manufacturing", "include_item_in_manufacturing", "is_sub_contracted_item", "default_bom", "column_break_74", "total_projected_qty", "section_break_xili", "default_manufacturer_part_no", "default_item_manufacturer", "column_break_vipt", "customer_code", "quality_tab", "inspection_required_before_purchase", "inspection_required_before_delivery", "column_break_pxjh", "quality_inspection_template", "pricing_tab", "item_prices_column", "prices_html", "dashboard_tab"]'
 
   # DEC-86: a Purchase Receipt lands in Stores - {abbr}. The accepted warehouse is
   # the second field (the desk layer focuses it after the supplier) and the
@@ -2063,6 +2110,22 @@ custom_fields:
     fieldtype: Currency
     insert_after: custom_buying_price
     description: "Per Dozen. Kept in the Wholesale price list (Nos = Dozen / 12)."
+  # DEC-145: employee-facing repeatable code. The document name stays the
+  # unique internal ID (generated as DIV-ITEM-.##### by diva_guard); this
+  # field may repeat and is what Item Link searches and labels show first.
+  - dt: Item
+    fieldname: custom_catalog_code
+    label: Item Code
+    fieldtype: Data
+    insert_after: item_code
+    unique: 0
+    search_index: 1
+    in_global_search: 1
+    in_list_view: 1
+    in_standard_filter: 1
+    allow_in_quick_entry: 1
+    no_copy: 1
+    description: "Employee-facing code; duplicates allowed. The internal ID (DIV-ITEM-.#####) is generated automatically."
 
 # E-16 / DEC-72: POS Next ships Custom DocPerm rows. Frappe ignores the
 # standard DocPerm table for any doctype that has custom rows, so roles without
@@ -2995,6 +3058,15 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Item Code" }
     set: { translated_text: "رمز الصنف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Internal Item ID" }
+    set: { translated_text: "الرقم الداخلي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Repeatable employee code. The internal ID is generated automatically." }
+    set: { translated_text: "كود للموظفين قابل للتكرار. يتم إنشاء الرقم الداخلي تلقائيًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item Name is required" }
+    set: { translated_text: "اسم الصنف مطلوب" }
   - doctype: Translation
     match: { language: ar, source_text: "Item Name" }
     set: { translated_text: "اسم الصنف" }

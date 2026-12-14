@@ -74,6 +74,7 @@ class StockRow:
     stock_uom: str
     warehouse: str
     qty: Decimal
+    catalog_code: str = ""
 
 
 @dataclass(frozen=True)
@@ -88,6 +89,7 @@ class LowStockItem:
     threshold: Decimal
     state: Literal["low", "out"]
     other_warehouses: tuple[tuple[str, Decimal], ...] = ()
+    catalog_code: str = ""
 
     @property
     def qty_dozens(self) -> Decimal:
@@ -143,6 +145,7 @@ def build_low_stock_report(
                     threshold=threshold,
                     state=attention,
                     other_warehouses=others,
+                    catalog_code=row.catalog_code,
                 )
             )
     return report

@@ -109,9 +109,7 @@ def allocate_payment(
     )
     total = sum((inv.outstanding for inv in candidates), Decimal("0.00"))
     if remaining > total:
-        raise AllocationError(
-            f"amount {remaining} exceeds the outstanding total {total}"
-        )
+        raise AllocationError(f"amount {remaining} exceeds the outstanding total {total}")
 
     allocations: list[InvoiceAllocation] = []
     allocated_total = Decimal("0.00")

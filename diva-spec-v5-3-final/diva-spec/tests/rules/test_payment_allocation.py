@@ -95,6 +95,4 @@ def test_same_date_tie_breaks_by_name_and_undated_sorts_last() -> None:
 
 def test_duplicate_invoice_names_raise() -> None:
     with pytest.raises(AllocationError):
-        allocate_payment(
-            Decimal("5.00"), [_inv("INV-1", "10.00"), _inv("INV-1", "10.00")]
-        )
+        allocate_payment(Decimal("5.00"), [_inv("INV-1", "10.00"), _inv("INV-1", "10.00")])

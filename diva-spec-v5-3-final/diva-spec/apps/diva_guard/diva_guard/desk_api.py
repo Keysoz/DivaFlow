@@ -255,9 +255,7 @@ def _create_invoice_payment(
 	mode_of_payment = (mode_of_payment or DEFAULT_MODE_OF_PAYMENT).strip()
 	if payment_type == "Receive":
 		# Customer pays us: money leaves Receivable and enters the mode account.
-		paid_from = _party_account(
-			party_type, party, invoice.company, "default_receivable_account"
-		)
+		paid_from = _party_account(party_type, party, invoice.company, "default_receivable_account")
 		paid_to = _mode_account(mode_of_payment, invoice.company)
 	else:
 		# We pay the supplier: money leaves the mode account and settles Payable.
@@ -437,9 +435,7 @@ def _party_invoices(
 	for row in rows:
 		company = str(row["company"])
 		if company not in currencies:
-			currencies[company] = str(
-				frappe.get_cached_value("Company", company, "default_currency")
-			)
+			currencies[company] = str(frappe.get_cached_value("Company", company, "default_currency"))
 		by_name[str(row["name"])] = row
 		if str(row.get("currency") or currencies[company]) != currencies[company]:
 			skipped.append({"invoice": str(row["name"]), "currency": str(row.get("currency"))})
@@ -471,9 +467,7 @@ def _resolve_party_company(
 	companies = sorted({str(by_name[inv.name]["company"]) for inv in payable})
 	if company:
 		if company not in companies:
-			frappe.throw(
-				_("Company {0} has no outstanding invoices for this party").format(company)
-			)
+			frappe.throw(_("Company {0} has no outstanding invoices for this party").format(company))
 		return company, [inv for inv in payable if str(by_name[inv.name]["company"]) == company]
 	if len(companies) != 1:
 		frappe.throw(_("Select a company"))
@@ -510,9 +504,7 @@ def _unallocated_payments(
 		limit_page_length=0,
 	)
 	company_currency = str(frappe.get_cached_value("Company", company, "default_currency"))
-	currency_field = (
-		"paid_from_account_currency" if payment_type == "Receive" else "paid_to_account_currency"
-	)
+	currency_field = "paid_from_account_currency" if payment_type == "Receive" else "paid_to_account_currency"
 	kept: list[dict[str, Any]] = []
 	total = to_decimal(0)
 	for row in rows:
@@ -526,9 +518,7 @@ def _unallocated_payments(
 
 
 def _scoped_total(scoped: list[PayableInvoice]) -> Any:
-	return quantize_money(
-		to_decimal(str(sum((i.outstanding for i in scoped), to_decimal(0))))
-	)
+	return quantize_money(to_decimal(str(sum((i.outstanding for i in scoped), to_decimal(0)))))
 
 
 def _allocation_maps(
@@ -574,9 +564,7 @@ def party_payment_summary(party_type: str, party: str) -> dict[str, Any]:
 			company,
 			{
 				"company": company,
-				"currency": str(
-					frappe.get_cached_value("Company", company, "default_currency")
-				),
+				"currency": str(frappe.get_cached_value("Company", company, "default_currency")),
 				"total_outstanding": "0.00",
 				"unallocated_total": "0.00",
 				"net_outstanding": "0.00",
@@ -589,9 +577,7 @@ def party_payment_summary(party_type: str, party: str) -> dict[str, Any]:
 	grand_total = to_decimal(0)
 	unallocated_grand = to_decimal(0)
 	for entry in companies.values():
-		_rows, unallocated = _unallocated_payments(
-			party_type, party, entry["company"], payment_type
-		)
+		_rows, unallocated = _unallocated_payments(party_type, party, entry["company"], payment_type)
 		gross = to_decimal(entry["total_outstanding"])
 		entry["unallocated_total"] = str(unallocated)
 		entry["net_outstanding"] = str(max(gross - unallocated, to_decimal(0)))
@@ -629,9 +615,7 @@ def preview_party_payment(
 	payable, skipped, by_name, credit_count, _credit_total = _party_invoices(party_type, party)
 	resolved_company, scoped = _resolve_party_company(payable, by_name, company or "")
 	currency = str(frappe.get_cached_value("Company", resolved_company, "default_currency"))
-	_rows, unallocated_total = _unallocated_payments(
-		party_type, party, resolved_company, payment_type
-	)
+	_rows, unallocated_total = _unallocated_payments(party_type, party, resolved_company, payment_type)
 	gross_total = _scoped_total(scoped)
 	net_total = max(gross_total - unallocated_total, to_decimal(0))
 	amount_value = quantize_money(to_decimal(str(amount or 0)))
@@ -698,9 +682,7 @@ def _apply_unallocated_advances(
 		company,
 		"default_receivable_account" if payment_type == "Receive" else "default_payable_account",
 	)
-	dr_or_cr = (
-		"credit_in_account_currency" if payment_type == "Receive" else "debit_in_account_currency"
-	)
+	dr_or_cr = "credit_in_account_currency" if payment_type == "Receive" else "debit_in_account_currency"
 	remaining = {inv.name: quantize_money(inv.outstanding) for inv in scoped}
 	args: list[Any] = []
 	applied: list[dict[str, Any]] = []
@@ -828,12 +810,8 @@ def pay_party(
 
 	# Re-read after reconciliation: outstanding amounts now reflect advances.
 	payable2, _skipped2, by_name2, _credit2, _credit_total2 = _party_invoices(party_type, party)
-	scoped2 = [
-		inv for inv in payable2 if str(by_name2[inv.name]["company"]) == resolved_company
-	]
-	_rows2, unallocated_left = _unallocated_payments(
-		party_type, party, resolved_company, payment_type
-	)
+	scoped2 = [inv for inv in payable2 if str(by_name2[inv.name]["company"]) == resolved_company]
+	_rows2, unallocated_left = _unallocated_payments(party_type, party, resolved_company, payment_type)
 	remaining_total = max(_scoped_total(scoped2) - unallocated_left, to_decimal(0))
 
 	result = None
@@ -851,15 +829,11 @@ def pay_party(
 		mode_of_payment = (mode_of_payment or DEFAULT_MODE_OF_PAYMENT).strip()
 		mode_account = _mode_account(mode_of_payment, resolved_company)
 		if payment_type == "Receive":
-			paid_from = _party_account(
-				party_type, party, resolved_company, "default_receivable_account"
-			)
+			paid_from = _party_account(party_type, party, resolved_company, "default_receivable_account")
 			paid_to = mode_account
 		else:
 			paid_from = mode_account
-			paid_to = _party_account(
-				party_type, party, resolved_company, "default_payable_account"
-			)
+			paid_to = _party_account(party_type, party, resolved_company, "default_payable_account")
 		posting_date = str(getdate(reference_date or today()))
 		reference_no = (reference_no or "").strip()
 		if not reference_no:

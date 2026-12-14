@@ -2717,6 +2717,13 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Configuration notice:" }
     set: { translated_text: "ملاحظة إعداد:" }
+  # DEC-141: dashboard icon-section tiles.
+  - doctype: Translation
+    match: { language: ar, source_text: "Party Statement" }
+    set: { translated_text: "كشف حساب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Product Info" }
+    set: { translated_text: "معلومات الصنف" }
   - doctype: Translation
     match: { language: ar, source_text: "Purchasing" }
     set: { translated_text: "المشتريات" }

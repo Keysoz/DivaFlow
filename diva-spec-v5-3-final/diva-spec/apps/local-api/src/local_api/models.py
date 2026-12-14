@@ -216,3 +216,97 @@ class LabelResponse(BaseModel):
     price: str | None = None
     copies: int = 1
     ean13: bool = False
+
+
+# --- Ops writes (E-12/E-13): receive / transfer / count / collect / expense ---
+
+
+class OpsLine(BaseModel):
+    """One Ops line. Qty/rate are Decimal strings in the line UOM (Dozen default)."""
+
+    item_code: str
+    qty: Decimal
+    rate: Decimal | None = None
+    uom: str | None = None
+
+
+class OpsReceiveRequest(BaseModel):
+    supplier: str
+    warehouse: str
+    company: str = ""
+    bill_no: str = ""
+    items: list[OpsLine]
+    payment_mode: str = ""
+    paid_amount: Decimal = Decimal("0")
+    paid_from_account: str = ""
+    paid_to_account: str = ""
+    reference_no: str = ""
+
+
+class OpsReceiveResponse(BaseModel):
+    purchase_invoice: str
+    payment_entry: str | None = None
+
+
+class OpsTransferRequest(BaseModel):
+    from_warehouse: str
+    to_warehouse: str
+    company: str = ""
+    via_in_transit: bool = False
+    items: list[OpsLine]
+
+
+class OpsTransferResponse(BaseModel):
+    stock_entries: list[str]
+
+
+class OpsCountRequest(BaseModel):
+    warehouse: str
+    company: str = ""
+    items: list[OpsLine]
+
+
+class OpsCountResponse(BaseModel):
+    stock_reconciliation: str
+
+
+class OpsCollectRequest(BaseModel):
+    """Allocate a payment FIFO across the party's outstanding invoices.
+
+    Accounts are explicit (party receivable/payable GL and the cash/bank
+    GL) because account resolution by mode of payment lives server-side
+    in diva_guard's Desk flows; this machine API stays explicit.
+    """
+
+    party_type: Literal["Customer", "Supplier"]
+    party: str
+    amount: Decimal
+    party_account: str
+    cash_account: str
+    company: str = ""
+    reference_no: str = ""
+    posting_date: str | None = None
+
+
+class OpsAllocation(BaseModel):
+    invoice: str
+    allocated: Decimal
+
+
+class OpsCollectResponse(BaseModel):
+    payment_entry: str
+    allocations: list[OpsAllocation]
+
+
+class OpsExpenseRequest(BaseModel):
+    account: str
+    paid_from: str
+    amount: Decimal
+    company: str = ""
+    posting_date: str | None = None
+    category: str = ""
+    remark: str = ""
+
+
+class OpsExpenseResponse(BaseModel):
+    journal_entry: str

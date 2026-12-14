@@ -570,6 +570,66 @@ class ErpNextClient:
         payload = self._get(f"/api/resource/Customer/{name}")
         return None if payload is None else cast(dict[str, object], payload["data"])
 
+    # --- Ops writes (E-12/E-13): typed wrappers over submit_document. ---
+
+    def create_purchase_invoice(self, doc: dict[str, object]) -> dict[str, object]:
+        """Create and submit a Purchase Invoice (Receive with Update Stock)."""
+        return self.submit_document("Purchase Invoice", doc)
+
+    def create_stock_entry(self, doc: dict[str, object]) -> dict[str, object]:
+        """Create and submit a Stock Entry (Transfer)."""
+        return self.submit_document("Stock Entry", doc)
+
+    def create_stock_reconciliation(self, doc: dict[str, object]) -> dict[str, object]:
+        """Create and submit a Stock Reconciliation (Count)."""
+        return self.submit_document("Stock Reconciliation", doc)
+
+    def create_payment_entry(self, doc: dict[str, object]) -> dict[str, object]:
+        """Create and submit a Payment Entry (Collect / supplier pay)."""
+        return self.submit_document("Payment Entry", doc)
+
+    def create_journal_entry(self, doc: dict[str, object]) -> dict[str, object]:
+        """Create and submit a Journal Entry (Expense)."""
+        return self.submit_document("Journal Entry", doc)
+
+    def get_party_outstanding_invoices(
+        self, party_type: str, party: str
+    ) -> list[dict[str, object]]:
+        """Submitted invoices with outstanding balance, oldest first (Collect)."""
+        doctype = "Sales Invoice" if party_type == "Customer" else "Purchase Invoice"
+        party_field = "customer" if party_type == "Customer" else "supplier"
+        filters = [
+            [party_field, "=", party],
+            ["docstatus", "=", 1],
+            ["outstanding_amount", ">", 0],
+        ]
+        payload = self._get(
+            f"/api/resource/{doctype}",
+            {
+                "filters": json.dumps(filters),
+                "fields": json.dumps(["name", "posting_date", "outstanding_amount"]),
+                "order_by": "posting_date asc",
+                "limit_page_length": "0",
+            },
+        )
+        return cast(list[dict[str, object]], (payload or {}).get("data") or [])
+
+    def get_bin_valuation(self, item_code: str, warehouse: str) -> Decimal | None:
+        """Current Bin valuation rate for one item/warehouse, if a Bin exists."""
+        filters = [["item_code", "=", item_code], ["warehouse", "=", warehouse]]
+        payload = self._get(
+            "/api/resource/Bin",
+            {
+                "filters": json.dumps(filters),
+                "fields": json.dumps(["valuation_rate"]),
+                "limit_page_length": "1",
+            },
+        )
+        rows = (payload or {}).get("data") or []
+        if not rows:
+            return None
+        return Decimal(str(rows[0]["valuation_rate"]))
+
     def submit_document(self, doctype: str, doc: dict[str, object]) -> dict[str, object]:
         response = self._http.post(f"/api/resource/{doctype}", json=doc)
         if response.status_code >= 400:

@@ -283,6 +283,15 @@ def test_dashboard_tile_sections_and_analytics_page() -> None:
         assert label in source, label
     assert "/product_info" in source
     assert "/desk/diva-item-import" in source
+    # DEC-155: Share Invoices renders a real glyph (the tile referenced
+    # "share" before the ICONS entry existed), and Product Info sits in
+    # the Sales section, not Inventory.
+    assert 'icon: "share"' in source
+    assert "\t\tshare:" in source
+    sales_at = source.index('key: "sales"')
+    product_info_at = source.index('t("Product Info")')
+    purchasing_at = source.index('key: "purchasing"')
+    assert sales_at < product_info_at < purchasing_at
     assert "render_tiles(overview.can)" in source
     # Skeleton must tolerate the dashboard shell (no panel grid there).
     assert "if (!grid) return;" in source

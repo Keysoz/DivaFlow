@@ -39,6 +39,28 @@ LICENSE_STRINGS = (
     "Licensed to {0} (perpetual)",
 )
 
+PRODUCTION_PUBLIC_KEY_HEX = "1a43cbcaa1512a4575d881411fb4b313f23711ef0905887b8e95549f37694790"
+DEV_PUBLIC_KEY_HEX = "a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787"
+
+
+def test_embedded_key_is_the_production_trust_anchor() -> None:
+    """DEC-162: the release trust anchor is the vendor's production public key.
+
+    The throwaway DEC-116 dev pair must not reappear in the shipped store or
+    the vendor console; the installer build gate still refuses it explicitly.
+    """
+    licensing = LICENSING.read_text(encoding="utf-8")
+    assert f'PUBLIC_KEY_HEX = "{PRODUCTION_PUBLIC_KEY_HEX}"' in licensing
+    assert DEV_PUBLIC_KEY_HEX not in licensing
+    keys = (ROOT / "vendor" / "console" / "src" / "diva_vendor" / "keys.py").read_text(
+        encoding="utf-8"
+    )
+    assert f'PUBLIC_KEY_HEX = "{PRODUCTION_PUBLIC_KEY_HEX}"' in keys
+    assert DEV_PUBLIC_KEY_HEX not in keys
+    build = (ROOT / "scripts" / "build-installer.sh").read_text(encoding="utf-8")
+    assert f'DEV_PUBLIC_KEY_HEX="{DEV_PUBLIC_KEY_HEX}"' in build
+    assert "REFUSING TO BUILD" in build
+
 
 def test_license_single_doctype_is_read_only_and_manager_only() -> None:
     data = json.loads(DOCTYPE.read_text(encoding="utf-8"))

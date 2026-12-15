@@ -96,7 +96,10 @@ def test_template_carries_image_and_warehouse_columns() -> None:
     headers = re.search(r"TEMPLATE_HEADERS = \[(.*?)\]", guard, re.S)
     assert headers, "TEMPLATE_HEADERS missing"
     names = re.findall(r'"([^"]+)"', headers.group(1))
-    assert names[-2:] == ["Image", "Warehouse"]
+    # DEC-159: the template itself no longer carries Image/Warehouse
+    # (the import still accepts them when a sheet includes the headers).
+    assert "Image" not in names and "Warehouse" not in names
+    assert names[-1] == "Barcode"
     # Per-row warehouse overrides the page warehouse at commit; unknown
     # row warehouses are line errors; the image reaches the creator.
     assert 'row["warehouse"] or result["warehouse"]' in guard
@@ -109,10 +112,14 @@ def test_template_carries_image_and_warehouse_columns() -> None:
     assert 'image: str = ""' in creator
     assert 'item_values["image"]' in creator
     assert "invalid_image" in PAGE_JS.read_text(encoding="utf-8")
-    # DEC-158: the downloaded template highlights its header row.
+    # DEC-158/DEC-159: the downloaded template highlights its header row
+    # — yellow fill, black bold centred text.
     assert "PatternFill" in guard
+    assert '"FFFF00"' in guard
     assert "cell.fill = header_fill" in guard
     assert "cell.font = header_font" in guard
+    assert "cell.alignment = header_alignment" in guard
+    assert 'Alignment(horizontal="center"' in guard
 
 
 def test_template_headers_match_the_rules_aliases() -> None:

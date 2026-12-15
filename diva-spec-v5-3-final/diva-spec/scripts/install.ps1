@@ -1,8 +1,12 @@
-# Diva Store installer for Windows 11 Pro (DEC-109, PROD-05).
+# Diva Store installer for Windows 10 22H2 and Windows 11 (DEC-109, DEC-161).
 #
 # Docker Engine CE runs inside a dedicated Debian WSL2 distro, not Docker
 # Desktop. This script imports that distro, loads the offline images, writes the
-# secrets, starts the compose stack and opens the setup wizard.
+# secrets, starts the compose stack and opens the setup wizard. It works with
+# systemd (Windows 11 / Store WSL) and without it (Windows 10 inbox WSL2).
+#
+# Windows 10 22H2 needs WSL2 pre-provisioned once (see README.txt); the
+# preflight checks for it and prints the one-time wsl --update / Store step.
 #
 # It is safe to run again after a reboot: every step checks what already exists.
 #
@@ -113,6 +117,85 @@ function Invoke-WslChecked {
     }
 }
 
+function Invoke-NativeCapture {
+    # Runs a native executable and returns its exit code plus merged output.
+    # wsl.exe writes UTF-16LE, so NUL characters are stripped before matching.
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = (& $FilePath @Arguments 2>&1 | Out-String)
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    $text = ($output -replace "`0", "")
+    return [pscustomobject]@{ ExitCode = $code; Output = $text }
+}
+
+function Assert-HostRequirements {
+    # DEC-161: support Windows 10 22H2 (build 19045) 64-bit and Windows 11.
+    # Older Windows 10 builds (<19041) cannot run WSL2 reliably.
+    $os = [Environment]::OSVersion.Version
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        Fail "A 64-bit version of Windows 10 22H2 (build 19045) or Windows 11 is required. This is a 32-bit Windows."
+    }
+    if (($os.Major -lt 10) -or (($os.Major -eq 10) -and ($os.Build -lt 19041))) {
+        Fail "Windows 10 22H2 (build 19045) or Windows 11, 64-bit, is required. Found Windows $($os.Major).$($os.Minor) build $($os.Build). Update Windows and run the installer again."
+    }
+    if (($os.Major -eq 10) -and ($os.Build -lt 22000)) {
+        if ($os.Build -lt 19045) {
+            Write-Step "Warning: Windows 10 build $($os.Build) predates 22H2 (19045); install the 22H2 update for the supported configuration."
+        } else {
+            Write-Step "Windows 10 22H2 (build $($os.Build)) detected. Windows 10 is past end of support; the owner accepted this risk."
+        }
+    } else {
+        Write-Step "Windows 11 (build $($os.Build)) detected."
+    }
+
+    $hypervisorPresent = $false
+    try {
+        $hypervisorPresent = [bool](Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop).HypervisorPresent
+    } catch {
+        $hypervisorPresent = $false
+    }
+    $virtEnabled = $true
+    try {
+        $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        if ($cpu -and ($cpu.PSObject.Properties.Name -contains "VirtualizationFirmwareEnabled") -and ($null -ne $cpu.VirtualizationFirmwareEnabled)) {
+            $virtEnabled = [bool]$cpu.VirtualizationFirmwareEnabled
+        }
+    } catch {
+        $virtEnabled = $true
+    }
+    if ((-not $hypervisorPresent) -and (-not $virtEnabled)) {
+        Write-Step "Warning: hardware virtualization appears disabled in the BIOS/UEFI. If WSL2 fails to start with 0x80370102, enable Intel VT-x or AMD-V in firmware and restart Windows."
+    }
+}
+
+function Test-Wsl2Ready {
+    # Store WSL answers `wsl --version` and bundles its kernel. Windows 10
+    # inbox WSL has no `--version`; accept a kernel reported by `wsl --status`
+    # or the inbox WSL2 kernel file. If neither is present the owner must run
+    # the one-time `wsl --update` / Store provisioning step (DEC-161).
+    $version = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--version")
+    if (($version.ExitCode -eq 0) -and ($version.Output -match "WSL version")) {
+        return $true
+    }
+    $status = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--status")
+    if (($status.ExitCode -eq 0) -and ($status.Output -match "Kernel version")) {
+        return $true
+    }
+    $inboxKernel = Join-Path $env:SystemRoot "System32\lxss\tools\kernel"
+    if (Test-Path $inboxKernel) {
+        return $true
+    }
+    return $false
+}
+
 function ConvertTo-WslPath {
     param([string]$Path)
     $full = [System.IO.Path]::GetFullPath($Path)
@@ -156,21 +239,28 @@ function Enable-WslFeatures {
 }
 
 function Ensure-Wsl {
-    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
-        Fail "wsl.exe is not available. This installer requires Windows 11 with WSL2."
-    }
     Enable-WslFeatures
-    $version = (& wsl.exe --status) 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0) {
-        Write-Step "WSL2 is not ready. Trying 'wsl --install --no-distribution'..."
-        & wsl.exe --install --no-distribution
-        if ($LASTEXITCODE -ne 0) {
-            Fail "WSL2 could not be installed automatically. Install WSL2 from Windows Update, restart, and run this installer again."
-        }
-        Write-Step "WSL2 installed. Restart Windows and run this installer again."
-        exit 3010
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+        Fail "wsl.exe is not available yet. Restart Windows so the WSL features finish enabling, then run this installer again."
     }
-    & wsl.exe --set-default-version 2 | Out-Null
+    if (Test-Wsl2Ready) {
+        Write-Step "WSL2 is ready."
+    } else {
+        $os = [Environment]::OSVersion.Version
+        if ($os.Build -ge 22000) {
+            Write-Step "WSL2 is not ready. Trying 'wsl --install --no-distribution'..."
+            $install = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--install", "--no-distribution")
+            if ($install.ExitCode -eq 0) {
+                Write-Step "WSL2 installed. Restart Windows and run this installer again."
+                exit 3010
+            }
+            Write-Step "wsl --install --no-distribution did not complete (exit $($install.ExitCode))."
+        }
+        Fail "WSL2 is not ready. On Windows 10 22H2 or Windows 11, install or update WSL2 once from an elevated PowerShell with 'wsl --update' (or install 'Windows Subsystem for Linux' from Microsoft Store), restart Windows, then run this installer again. Only this one-time step needs internet; Diva Store runs offline."
+    }
+    # Explicit --version 2 on import is authoritative; this keeps a fresh
+    # distro on WSL2 when the user previously defaulted to WSL1.
+    Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--set-default-version", "2") | Out-Null
 }
 
 function Import-Distro {
@@ -185,29 +275,46 @@ function Import-Distro {
     }
     $target = Join-Path $InstallDir "wsl"
     Write-Step "Importing the Debian WSL2 distro (this can take a few minutes)..."
-    & wsl.exe --import $script:Distro $target $rootfs --version 2
-    if ($LASTEXITCODE -ne 0) {
-        Fail "wsl --import failed with exit code $LASTEXITCODE."
+    $import = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--import", $script:Distro, $target, $rootfs, "--version", "2")
+    if (($import.ExitCode -ne 0) -and ($import.Output -match "Invalid command line option|unrecognized|--version")) {
+        # Some Windows 10 inbox WSL builds reject --version on --import.
+        # The default version was set to 2 above; retry without the flag.
+        Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--set-default-version", "2") | Out-Null
+        $import = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--import", $script:Distro, $target, $rootfs)
+    }
+    if ($import.ExitCode -ne 0) {
+        $detail = $import.Output.Trim()
+        if ($detail -match "kernel|0x80040306|0x8007019e|WSL_E_WSL2_KERNEL|update to its kernel") {
+            Fail "WSL2 could not start the distro because its kernel is not installed (wsl --import exit $($import.ExitCode)). Run 'wsl --update' from an elevated PowerShell (or install 'Windows Subsystem for Linux' from Microsoft Store), restart Windows, then run this installer again. Details: $detail"
+        }
+        if ($detail -match "0x80370102|0x800701bc|virtualization|HCS_E_HYPERV_NOT_INSTALLED") {
+            Fail "WSL2 could not start because hardware virtualization is unavailable (wsl --import exit $($import.ExitCode)). Enable Intel VT-x or AMD-V in BIOS/UEFI, make sure Virtual Machine Platform is enabled, restart Windows, then run the installer again. Details: $detail"
+        }
+        Fail "wsl --import failed with exit code $($import.ExitCode): $detail"
     }
     Write-Ok "Distro imported."
 }
 
 function Start-Distro {
-    Write-Step "Booting the WSL2 distro..."
-    $code = Invoke-Wsl "true"
+    Write-Step "Booting the WSL2 distro and Docker Engine..."
+    # start.sh uses systemd when it is PID 1 (Windows 11 / Store WSL) and
+    # launches containerd + dockerd in the background on Windows 10 inbox WSL2
+    # where systemd is unavailable (DEC-161).
+    $code = Invoke-Wsl "/opt/diva/start.sh --daemon-only"
     if ($code -ne 0) {
-        Fail "The WSL2 distro did not start."
+        Fail "Docker Engine did not start inside the WSL2 distro. Check 'wsl -d $script:Distro -u root -- tail -n 100 /var/log/diva-dockerd.log' or 'journalctl -u docker'."
     }
-    Write-Step "Waiting for Docker Engine..."
-    $deadline = (Get-Date).AddMinutes(3)
-    while ((Get-Date) -lt $deadline) {
-        if ((Invoke-Wsl "docker info" -Quiet) -eq 0) {
-            Write-Ok "Docker Engine is running."
-            return
-        }
-        Start-Sleep -Seconds 3
+    Write-Ok "Docker Engine is running."
+}
+
+function Ensure-DistroDocker {
+    if (-not ((Get-WslDistros) -contains $script:Distro)) {
+        Fail "The WSL2 distro '$script:Distro' is not installed. Run the installer again to install or repair it."
     }
-    Fail "Docker Engine did not start inside the WSL2 distro. Check 'wsl -d $script:Distro -u root -- journalctl -u docker'."
+    $code = Invoke-Wsl "/opt/diva/start.sh --daemon-only"
+    if ($code -ne 0) {
+        Fail "Docker Engine did not start inside the WSL2 distro. Check 'wsl -d $script:Distro -u root -- tail -n 100 /var/log/diva-dockerd.log' or 'journalctl -u docker'."
+    }
 }
 
 function Copy-Payload {
@@ -215,7 +322,7 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
@@ -367,13 +474,14 @@ function Enable-PersistentStartup {
 
     # Register a logon task rather than a Startup shortcut: the task restarts
     # if it fails, can start after a missed schedule, and is visible in Task
-    # Scheduler. The distro's own diva-store.service then starts compose.
+    # Scheduler. start.sh starts Docker with systemd when available and
+    # launches dockerd itself on Windows 10 inbox WSL2 without systemd.
     try {
         $taskName = "Diva Store"
         $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
         $action = New-ScheduledTaskAction `
             -Execute (Join-Path $env:SystemRoot "System32\wsl.exe") `
-            -Argument "-d $script:Distro -u root -- true"
+            -Argument "-d $script:Distro -u root -- /opt/diva/start.sh"
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
         $settings = New-ScheduledTaskSettingsSet `
             -AllowStartIfOnBatteries `
@@ -391,8 +499,12 @@ function Enable-PersistentStartup {
     }
 
     # The rootfs enables this unit at build time; re-assert it after an import
-    # so an older image cannot leave the store down after a reboot.
-    Invoke-Wsl "systemctl enable diva-store.service" | Out-Null
+    # when systemd is available so an older image cannot leave the store down
+    # after a reboot. On Windows 10 inbox WSL2 systemd is unavailable and the
+    # scheduled task's start.sh handles startup instead.
+    if ((Invoke-Wsl "test -d /run/systemd/system" -Quiet) -eq 0) {
+        Invoke-Wsl "systemctl enable diva-store.service" | Out-Null
+    }
 
     # Remove the shortcut used by earlier installers.
     $legacyShortcut = Join-Path ([Environment]::GetFolderPath("Startup")) "Diva Store.lnk"
@@ -410,8 +522,11 @@ function Copy-ComposeIntoDistro {
     $wslCompose = ConvertTo-WslPath (Join-Path $script:Payload "store.prod.yml")
     $wslEnv = ConvertTo-WslPath $script:EnvFile
     $wslReadme = ConvertTo-WslPath (Join-Path $script:Payload "README.txt")
-    Write-Step "Installing compose file and secrets into the distro..."
-    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && chmod 600 /opt/diva/.env"
+    $wslStart = ConvertTo-WslPath (Join-Path $script:Payload "start.sh")
+    Write-Step "Installing compose file, start script and secrets into the distro..."
+    # start.sh is copied on upgrade too because an existing distro keeps its
+    # old rootfs; strip CR defensively and keep LF for bash.
+    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && cp '$wslStart' /opt/diva/start.sh && sed -i 's/\r$//' /opt/diva/start.sh && chmod 600 /opt/diva/.env && chmod 755 /opt/diva/start.sh"
     Write-Ok "Configuration copied."
 }
 
@@ -473,7 +588,7 @@ function Build-Assets {
 
 function Start-Stack {
     Write-Step "Starting the Diva Store stack..."
-    Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml up -d"
+    Invoke-WslChecked "/opt/diva/start.sh"
     Write-Ok "Stack started."
 }
 
@@ -546,17 +661,18 @@ function Open-Browser {
 
 function Install-Diva {
     Write-Step "Diva Store installer starting."
+    Assert-HostRequirements
     Ensure-Directories
     Assert-DiskSpace
     Copy-Payload
     Verify-Payload
     Ensure-Wsl
     Import-Distro
-    Enable-PersistentStartup
-    Start-Distro
     New-EnvFile
     Protect-Secrets
     Copy-ComposeIntoDistro
+    Enable-PersistentStartup
+    Start-Distro
     Load-Images
     Build-Assets
     Start-Stack
@@ -567,7 +683,7 @@ function Install-Diva {
 }
 
 function Start-Diva {
-    Start-Distro
+    Ensure-DistroDocker
     Start-Stack
     Wait-ForSite
     Write-Ok "Diva Store is running at $script:SiteUrl"
@@ -576,15 +692,17 @@ function Start-Diva {
 function Stop-Diva {
     Write-Step "Stopping Diva Store..."
     if ((Get-WslDistros) -contains $script:Distro) {
-        Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml stop" | Out-Null
+        if ((Invoke-Wsl "/opt/diva/start.sh --daemon-only") -eq 0) {
+            Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml stop" | Out-Null
+        } else {
+            Write-Step "Warning: Docker Engine is not running; the containers are already stopped."
+        }
     }
     Write-Ok "Diva Store stopped. Data is kept."
 }
 
 function Backup-Diva {
-    if (-not ((Get-WslDistros) -contains $script:Distro)) {
-        Fail "The distro is not installed."
-    }
+    Ensure-DistroDocker
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $target = Join-Path (Join-Path $InstallDir "backups") $stamp
     New-Item -ItemType Directory -Force -Path $target | Out-Null
@@ -602,6 +720,7 @@ function Restore-Diva {
     if (-not (Test-Path $BackupFile)) {
         Fail "Backup folder not found: $BackupFile"
     }
+    Ensure-DistroDocker
     $wslSource = ConvertTo-WslPath $BackupFile
     Write-Step "Restoring from $BackupFile ..."
     Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml stop backend frontend websocket scheduler queue-long queue-short"
@@ -620,6 +739,7 @@ function Uninstall-Diva {
     }
     Write-Step "Stopping and removing containers and volumes..."
     if ((Get-WslDistros) -contains $script:Distro) {
+        Invoke-Wsl "/opt/diva/start.sh --daemon-only" -Quiet | Out-Null
         Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml down -v" | Out-Null
         Write-Step "Unregistering the WSL2 distro..."
         & wsl.exe --terminate $script:Distro | Out-Null
@@ -644,6 +764,12 @@ function Show-Status {
     } else {
         Write-Host "  Service: not registered"
     }
+    if ((Invoke-Wsl "/opt/diva/start.sh --daemon-only" -Quiet) -ne 0) {
+        Write-Host "  Docker: not running"
+        Write-Host "  Stack:  not running"
+        return
+    }
+    Write-Host "  Docker: running"
     $code = Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml ps"
     if ($code -ne 0) {
         Write-Host "  Stack: not running"

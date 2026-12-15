@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the single-file Diva Store installer (PROD-05, DEC-109).
+# Build the single-file Diva Store installer (PROD-05, DEC-109, DEC-161).
 #
 # Produces:
 #   dist/installer/DivaStore-Setup-<version>.exe
@@ -104,11 +104,32 @@ cp "$ROOT/scripts/build-assets.sh" "$PAYLOAD/build-assets.sh"
 # The setup wizard template is patched at install time so an open page requests
 # a fresh setup token instead of failing after the one-hour token TTL.
 cp "$ROOT/apps/diva_guard/diva_guard/www/diva-setup.html" "$PAYLOAD/diva-setup.html"
+# Debian/Windows 10 systemd-free start path, copied into an existing distro on
+# upgrade because WSL import does not replace an already-imported distro.
+cp "$ROOT/scripts/wsl/start.sh" "$PAYLOAD/start.sh"
+
+EXPECTED_PAYLOAD=(
+    install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
+    build-assets.sh diva-setup.html start.sh rootfs.tar images.tar
+)
+
+echo "==> Checking the payload before compressing"
+for name in "${EXPECTED_PAYLOAD[@]}"; do
+    if [[ ! -s "$PAYLOAD/$name" ]]; then
+        echo "Payload file missing or empty: $name" >&2
+        exit 1
+    fi
+done
+tar -tf "$PAYLOAD/rootfs.tar" opt/diva/start.sh >/dev/null 2>&1 || {
+    echo "rootfs.tar does not contain opt/diva/start.sh" >&2
+    exit 1
+}
 
 (
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
-        build-assets.sh diva-setup.html rootfs.tar images.tar > SHA256SUMS
+        build-assets.sh diva-setup.html start.sh rootfs.tar images.tar > SHA256SUMS
+    sha256sum -c SHA256SUMS >/dev/null
 )
 
 echo "==> Compressing the payload (this is the long step)"

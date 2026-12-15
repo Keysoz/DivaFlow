@@ -109,6 +109,10 @@ def test_template_carries_image_and_warehouse_columns() -> None:
     assert 'image: str = ""' in creator
     assert 'item_values["image"]' in creator
     assert "invalid_image" in PAGE_JS.read_text(encoding="utf-8")
+    # DEC-158: the downloaded template highlights its header row.
+    assert "PatternFill" in guard
+    assert "cell.fill = header_fill" in guard
+    assert "cell.font = header_font" in guard
 
 
 def test_template_headers_match_the_rules_aliases() -> None:

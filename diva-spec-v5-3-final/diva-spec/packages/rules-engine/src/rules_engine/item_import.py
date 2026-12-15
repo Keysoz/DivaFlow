@@ -113,9 +113,7 @@ def _image(value: Any) -> tuple[str, bool]:
     text = _cell_text(value)
     if not text:
         return "", True
-    ok = not any(char.isspace() for char in text) and text.startswith(
-        ("http://", "https://", "/")
-    )
+    ok = not any(char.isspace() for char in text) and text.startswith(("http://", "https://", "/"))
     return text, ok
 
 

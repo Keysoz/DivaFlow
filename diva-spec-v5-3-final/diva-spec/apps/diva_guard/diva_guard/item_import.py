@@ -100,9 +100,7 @@ def _validate(supplier: str, warehouse: str, payload: bytes) -> dict:
 	valid = checked_valid
 
 	warehouse = (warehouse or "").strip()
-	needs_warehouse = any(
-		float(row["opening_qty"]) > 0 and not row["warehouse"] for row in valid
-	)
+	needs_warehouse = any(float(row["opening_qty"]) > 0 and not row["warehouse"] for row in valid)
 	if needs_warehouse and not warehouse:
 		errors.append({"line": 0, "code": "warehouse_required", "field": "warehouse"})
 	elif warehouse and not frappe.db.exists("Warehouse", warehouse):

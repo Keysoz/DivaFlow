@@ -25,6 +25,7 @@
 		selling_price_required: () => __("Selling Price must be greater than zero"),
 		duplicate_row: () => __("Same Item Code and Item Name already in this file"),
 		invalid_barcode: () => __("Barcode must be 8 or 13 digits"),
+		invalid_image: () => __("Image must be a web link (http:// or https://)"),
 		empty_row: () => __("Row is empty"),
 	};
 
@@ -132,14 +133,14 @@
 							(row) =>
 								`<tr><td>${escape(row.line)}</td><td>${escape(row.catalog_code)}</td><td>${escape(row.item_name)}</td>` +
 								`<td>${escape(row.item_group)}</td><td>${escape(row.buying_price)}</td><td>${escape(row.selling_price)}</td>` +
-								`<td>${escape(row.wholesale_price)}</td><td>${escape(row.opening_qty)}</td></tr>`
+								`<td>${escape(row.wholesale_price)}</td><td>${escape(row.opening_qty)}</td><td>${escape(row.warehouse)}</td><td>${escape(row.image)}</td></tr>`
 						)
 						.join("");
 					$(`<div class="table-responsive diva-import-table-wrap"><h4>${escape(__("New items"))} (${data.valid.length})</h4>
 						<table class="table table-sm"><thead><tr>
 						<th>${escape(__("Line"))}</th><th>${escape(__("Item Code"))}</th><th>${escape(__("Item Name"))}</th>
 						<th>${escape(__("Item Group"))}</th><th>${escape(__("Buying Price"))}</th><th>${escape(__("Selling Price"))}</th>
-						<th>${escape(__("Wholesale Price"))}</th><th>${escape(__("Opening Qty"))}</th>
+						<th>${escape(__("Wholesale Price"))}</th><th>${escape(__("Opening Qty"))}</th><th>${escape(__("Warehouse"))}</th><th>${escape(__("Image"))}</th>
 						</tr></thead><tbody>${rows}</tbody></table></div>`).appendTo($result);
 				}
 				if (!errors.length && data.valid && data.valid.length) {

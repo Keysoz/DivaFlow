@@ -38,6 +38,32 @@ def test_rows_from_sheet_maps_english_and_arabic_headers() -> None:
     ]
 
 
+def test_image_and_warehouse_columns_in_arabic_headers() -> None:
+    values = [
+        ["Item Name", "Selling Price", "الصورة", "المخزن"],
+        ["Widget", "144", "https://example.com/w.jpg", "Stores - DSC"],
+        ["Gadget", "10", "not a link", ""],
+    ]
+    rows = rows_from_sheet(values)
+    valid, errors = validate_import_rows(rows, GROUPS)
+    assert valid[0]["image"] == "https://example.com/w.jpg"
+    assert valid[0]["warehouse"] == "Stores - DSC"
+    assert errors == [{"line": 3, "code": "invalid_image", "field": "image"}]
+
+
+def test_image_blank_or_site_relative_path_is_allowed() -> None:
+    valid, errors = validate_import_rows(
+        [
+            _row(2, item_name="Widget", selling_price="10", image="/files/widget.jpg"),
+            _row(3, item_name="Gadget", selling_price="10"),
+        ],
+        GROUPS,
+    )
+    assert errors == []
+    assert valid[0]["image"] == "/files/widget.jpg"
+    assert valid[1]["image"] == "" and valid[1]["warehouse"] == ""
+
+
 def test_valid_row_gets_default_group_and_decimal_strings() -> None:
     valid, errors = validate_import_rows(
         [_row(2, item_name="Widget", buying_price="120.50", selling_price="144")], GROUPS

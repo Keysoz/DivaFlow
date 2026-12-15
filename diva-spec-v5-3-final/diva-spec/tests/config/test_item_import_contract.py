@@ -91,6 +91,26 @@ def test_desk_page_registered_like_the_settings_pages() -> None:
     }
 
 
+def test_template_carries_image_and_warehouse_columns() -> None:
+    guard = GUARD.read_text(encoding="utf-8")
+    headers = re.search(r"TEMPLATE_HEADERS = \[(.*?)\]", guard, re.S)
+    assert headers, "TEMPLATE_HEADERS missing"
+    names = re.findall(r'"([^"]+)"', headers.group(1))
+    assert names[-2:] == ["Image", "Warehouse"]
+    # Per-row warehouse overrides the page warehouse at commit; unknown
+    # row warehouses are line errors; the image reaches the creator.
+    assert 'row["warehouse"] or result["warehouse"]' in guard
+    assert 'image=row["image"]' in guard
+    assert '"unknown_warehouse", "field": "warehouse"' in guard
+    desk_api = (ROOT / "apps" / "diva_guard" / "diva_guard" / "desk_api.py").read_text(
+        encoding="utf-8"
+    )
+    creator = desk_api[desk_api.index("def create_item_with_opening_stock") :]
+    assert 'image: str = ""' in creator
+    assert 'item_values["image"]' in creator
+    assert "invalid_image" in PAGE_JS.read_text(encoding="utf-8")
+
+
 def test_template_headers_match_the_rules_aliases() -> None:
     guard = GUARD.read_text(encoding="utf-8")
     rules = RULES.read_text(encoding="utf-8")

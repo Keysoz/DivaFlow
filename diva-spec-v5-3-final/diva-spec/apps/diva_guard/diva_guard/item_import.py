@@ -32,6 +32,8 @@ TEMPLATE_HEADERS = [
 	"Wholesale Price",
 	"Opening Qty",
 	"Barcode",
+	"Image",
+	"Warehouse",
 ]
 
 
@@ -86,8 +88,21 @@ def _validate(supplier: str, warehouse: str, payload: bytes) -> dict:
 	valid, row_errors = validate_import_rows(rows, known_groups)
 	errors.extend(row_errors)
 
+	# DEC-157: a row may name its own opening-stock warehouse; blank
+	# falls back to the page warehouse. Unknown names are line errors.
+	known_warehouses = set(frappe.get_all("Warehouse", pluck="name", limit_page_length=0))
+	checked_valid: list[dict] = []
+	for row in valid:
+		if row["warehouse"] and row["warehouse"] not in known_warehouses:
+			errors.append({"line": row["line"], "code": "unknown_warehouse", "field": "warehouse"})
+		else:
+			checked_valid.append(row)
+	valid = checked_valid
+
 	warehouse = (warehouse or "").strip()
-	needs_warehouse = any(float(row["opening_qty"]) > 0 for row in valid)
+	needs_warehouse = any(
+		float(row["opening_qty"]) > 0 and not row["warehouse"] for row in valid
+	)
 	if needs_warehouse and not warehouse:
 		errors.append({"line": 0, "code": "warehouse_required", "field": "warehouse"})
 	elif warehouse and not frappe.db.exists("Warehouse", warehouse):
@@ -170,11 +185,12 @@ def commit_item_import(
 				item_name=row["item_name"],
 				item_group=row["item_group"],
 				barcode=row["barcode"],
+				image=row["image"],
 				selling_price=row["selling_price"],
 				wholesale_price=row["wholesale_price"],
 				buying_price=row["buying_price"],
 				accepted_qty=row["opening_qty"],
-				warehouse=result["warehouse"] if opening_qty > 0 else "",
+				warehouse=(row["warehouse"] or result["warehouse"]) if opening_qty > 0 else "",
 				post_opening_stock=1 if opening_qty > 0 else 0,
 			)
 			item = frappe.get_doc("Item", created_item["item_code"])
@@ -219,7 +235,20 @@ def item_import_template() -> dict:
 	workbook = openpyxl.Workbook()
 	sheet = workbook.active
 	sheet.append(TEMPLATE_HEADERS)
-	sheet.append(["RD-001", "Example item", "Accessories", "120", "144", "132", "10", ""])
+	sheet.append(
+		[
+			"RD-001",
+			"Example item",
+			"Accessories",
+			"120",
+			"144",
+			"132",
+			"10",
+			"",
+			"https://example.com/item.jpg",
+			"",
+		]
+	)
 	buffer = io.BytesIO()
 	workbook.save(buffer)
 	return {

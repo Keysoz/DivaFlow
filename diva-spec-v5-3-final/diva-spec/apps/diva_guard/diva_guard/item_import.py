@@ -32,8 +32,6 @@ TEMPLATE_HEADERS = [
 	"Wholesale Price",
 	"Opening Qty",
 	"Barcode",
-	"Image",
-	"Warehouse",
 ]
 
 
@@ -229,7 +227,7 @@ def item_import_template() -> dict:
 	"""A blank workbook with a highlighted header row (base64 for the page)."""
 	_require_item_create()
 	import openpyxl
-	from openpyxl.styles import Font, PatternFill
+	from openpyxl.styles import Alignment, Font, PatternFill
 
 	workbook = openpyxl.Workbook()
 	sheet = workbook.active
@@ -244,17 +242,17 @@ def item_import_template() -> dict:
 			"132",
 			"10",
 			"",
-			"https://example.com/item.jpg",
-			"",
 		]
 	)
-	# DEC-158: highlight the header row (white bold on navy) so staff
-	# can tell the column names from data at a glance.
-	header_fill = PatternFill(start_color="1F4E79", end_color="1F4E79", fill_type="solid")
-	header_font = Font(bold=True, color="FFFFFF")
+	# DEC-159: highlight the header row (black bold centred text on
+	# yellow) so the column names stand out from the data rows.
+	header_fill = PatternFill(start_color="FFFF00", end_color="FFFF00", fill_type="solid")
+	header_font = Font(bold=True, color="000000", size=12)
+	header_alignment = Alignment(horizontal="center", vertical="center")
 	for cell in sheet[1]:
 		cell.fill = header_fill
 		cell.font = header_font
+		cell.alignment = header_alignment
 	buffer = io.BytesIO()
 	workbook.save(buffer)
 	return {

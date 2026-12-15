@@ -341,3 +341,9 @@ doc_events = {
 # Desk search (Ctrl+K). The framework calls each method with the typed text and
 # merges the results into the search bar (DEC-87 search requirement).
 awesomebar_search = ["diva_guard.desk_api.awesomebar_search"]
+
+# DEC-154: default the mandatory company filter for the item-wise history
+# reports instead of crashing when it arrives empty (no core edits).
+override_doctype_class = {
+	"Report": "diva_guard.report_override.DivaReport",
+}

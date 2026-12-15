@@ -4319,6 +4319,17 @@ records:
     match: { language: ar, source_text: "Low Stock — Stores" }
     set: { translated_text: "المخزون المنخفض — المخزن الرئيسي" }
 
+  # DEC-160: Desk back/forward navigation buttons. Draft Arabic.
+  - doctype: Translation
+    match: { language: ar, source_text: "Page navigation" }
+    set: { translated_text: "التنقل بين الصفحات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Previous page" }
+    set: { translated_text: "الصفحة السابقة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Next page" }
+    set: { translated_text: "الصفحة التالية" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /desk/diva-store after login.

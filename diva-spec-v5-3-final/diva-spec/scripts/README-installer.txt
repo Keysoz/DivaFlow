@@ -1,27 +1,54 @@
-Diva Store — Windows 11 installer
-=================================
+Diva Store — Windows 10 / Windows 11 installer
+=============================================
 
-This file installs Diva Store on a Windows 11 Pro computer. It does not need
-internet access: the Linux environment, Docker Engine, ERPNext and every
-container image are inside the installer.
+This file installs Diva Store on a Windows 10 22H2 or Windows 11 64-bit
+computer. It does not need internet access: the Linux environment, Docker
+Engine, ERPNext and every container image are inside the installer.
 
 What it does
 ------------
-1. Enables the Windows features WSL2 needs (a restart may be required).
-2. Imports a Debian WSL2 distro named `diva-store`.
-3. Loads the offline container images.
-4. Creates the ERPNext site `diva.local`.
-5. Starts the store at http://localhost:8080.
-6. Opens the setup wizard, where you enter the company name, abbreviation,
+1. Checks the Windows version and virtualization support.
+2. Enables the Windows features WSL2 needs (a restart may be required).
+3. Imports a Debian WSL2 distro named `diva-store`.
+4. Loads the offline container images.
+5. Creates the ERPNext site `diva.local`.
+6. Starts the store at http://localhost:8080.
+7. Opens the setup wizard, where you enter the company name, abbreviation,
    logo and address. The store then applies its configuration in the
    background.
 
 Requirements
 ------------
-- Windows 11 Pro, 64-bit.
+- Windows 11 (64-bit), or Windows 10 22H2 (build 19045, 64-bit).
 - 8 GB RAM (16 GB recommended), 40 GB free disk.
 - Virtualization enabled in the BIOS/UEFI.
 - Administrator rights.
+
+Windows 10 end-of-support risk
+------------------------------
+Windows 10 reached the end of support on 14 October 2025 (consumer Extended
+Security Updates ended 13 October 2026). Diva Store works on Windows 10 22H2,
+but Microsoft no longer supplies security updates for it; the owner accepted
+this risk. Keep Windows 10 store PCs off the public internet where possible
+and prefer Windows 11 for new installations.
+
+Windows 10 one-time WSL2 setup
+------------------------------
+Windows 11 can install WSL2 by itself when the installer runs (that step may
+also need internet). Windows 10 needs WSL2 (and its kernel) installed once
+before the installer can use it.
+The installer does not bundle Microsoft's kernel installer. If WSL2 is not
+ready, the preflight stops before importing anything and prints the step.
+
+Do this once on Windows 10 22H2, in an elevated PowerShell:
+
+    wsl --update
+
+Or install "Windows Subsystem for Linux" from Microsoft Store. Restart
+Windows, then run the Diva Store installer again. Only this one-time step
+needs internet access; Diva Store itself runs offline. On Windows 10 without
+systemd the installer starts Docker Engine directly inside the distro, so
+nothing else is required.
 
 First run
 ---------
@@ -66,18 +93,30 @@ Run these in an elevated PowerShell from `C:\DivaStore\payload`:
     powershell -ExecutionPolicy Bypass -File install.ps1 -Action Backup
     powershell -ExecutionPolicy Bypass -File install.ps1 -Action Uninstall
 
+Start, Stop, Backup, Restore and Status make sure Docker Engine is running
+inside the WSL2 distro first (`/opt/diva/start.sh`).
+
 Backups are written to `C:\DivaStore\backups\<timestamp>`.
 `-Action Uninstall` deletes the site and its database; it asks for confirmation.
 
 After a Windows restart
 -----------------------
 The installer registers the **Diva Store** task in Task Scheduler. At logon it
-starts the `diva-store` WSL distro, whose own `diva-store.service` starts the
-Docker Compose stack. The task restarts if it fails and does not stop when the
-laptop switches to battery. Check it with:
+runs `/opt/diva/start.sh` inside the `diva-store` WSL distro. The script uses
+`diva-store.service` when systemd is available (Windows 11 / Store WSL) and
+starts containerd and dockerd itself on Windows 10 inbox WSL2 where systemd is
+not available. The task restarts if it fails and does not stop when the laptop
+switches to battery. Check it with:
 
     Get-ScheduledTask -TaskName "Diva Store"
+
+On Windows 11 or Store WSL:
+
     wsl -d diva-store -u root -- systemctl status diva-store.service
+
+On Windows 10 without systemd:
+
+    wsl -d diva-store -u root -- /opt/diva/start.sh --daemon-only
 
 If the store does not come back, run `-Action Start`.
 
@@ -91,6 +130,10 @@ Troubleshooting
 ---------------
 Installer log: `%TEMP%\diva-install.log`
 
+Docker Engine log (Windows 10 systemd-free start):
+
+    wsl -d diva-store -u root -- tail -n 100 /var/log/diva-dockerd.log
+
 Container logs:
 
     wsl -d diva-store -u root -- docker compose -f /opt/diva/store.prod.yml logs --tail 200
@@ -98,6 +141,10 @@ Container logs:
 Create-site log (first run):
 
     wsl -d diva-store -u root -- docker compose -f /opt/diva/store.prod.yml logs create-site
+
+If the installer says WSL2 is not ready on Windows 10, run `wsl --update` in an
+elevated PowerShell (or install "Windows Subsystem for Linux" from Microsoft
+Store), restart Windows, and run the installer again.
 
 Do not edit files inside the containers. Configuration is applied from
 `/opt/diva/store.prod.yml` and the Diva config scripts in the backend image.

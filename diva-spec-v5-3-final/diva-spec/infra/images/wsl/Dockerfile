@@ -79,10 +79,11 @@ RUN mkdir -p /etc/systemd/system/multi-user.target.wants \
 COPY --chown=root:root infra/compose/store.prod.yml /opt/diva/store.prod.yml
 COPY --chown=root:root infra/compose/.env.prod.example /opt/diva/.env.example
 COPY --chown=root:root scripts/wsl/boot.sh /opt/diva/boot.sh
+COPY --chown=root:root scripts/wsl/start.sh /opt/diva/start.sh
 COPY --chown=root:root scripts/wsl/restore.sh /opt/diva/restore.sh
 COPY --chown=root:root scripts/wsl/diva-store.service /etc/systemd/system/diva-store.service
 
-RUN chmod +x /opt/diva/boot.sh /opt/diva/restore.sh \
+RUN chmod +x /opt/diva/boot.sh /opt/diva/start.sh /opt/diva/restore.sh \
     && ln -sf /etc/systemd/system/diva-store.service /etc/systemd/system/multi-user.target.wants/diva-store.service
 
 # Keep the image lean and reproducible.

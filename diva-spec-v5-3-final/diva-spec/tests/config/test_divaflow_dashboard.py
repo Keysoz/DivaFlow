@@ -272,6 +272,7 @@ def test_dashboard_tile_sections_and_analytics_page() -> None:
         "Suppliers",
         "New Item",
         "Items",
+        "Import Items",
         "New Stock Entry",
         "Stock Entries",
         "Product Info",
@@ -281,6 +282,7 @@ def test_dashboard_tile_sections_and_analytics_page() -> None:
     ):
         assert label in source, label
     assert "/product_info" in source
+    assert "/desk/diva-item-import" in source
     assert "render_tiles(overview.can)" in source
     # Skeleton must tolerate the dashboard shell (no panel grid there).
     assert "if (!grid) return;" in source

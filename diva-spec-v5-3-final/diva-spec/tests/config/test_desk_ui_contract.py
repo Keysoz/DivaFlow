@@ -364,14 +364,16 @@ def test_divaflow_quick_actions_sit_above_analytics() -> None:
     assert ".df-panel-grid" in css
 
 
-def test_divaflow_route_is_70vw_centered_and_sidebar_scoped() -> None:
-    """DEC-140: 70vw centred main column (no data-page-route dependency),
-    full width below 1100px, blue active pill scoped to this route only."""
+def test_divaflow_route_is_60vw_centered_and_sidebar_scoped() -> None:
+    """DEC-140/DEC-156: 60vw centred main column (no data-page-route
+    dependency), full width below 1100px, blue active pill scoped to
+    this route only."""
     css = (
         ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "css" / "diva_desk.css"
     ).read_text(encoding="utf-8")
     assert "body.divaflow-route .layout-main" in css
-    assert "max-width: 70vw" in css
+    assert "max-width: 60vw" in css
+    assert "70vw" not in css
     assert "margin-inline: auto" in css
     assert '[data-page-route="Workspaces"] .layout-main' not in css
     route_block = css[css.index("body.divaflow-route .layout-main") :]

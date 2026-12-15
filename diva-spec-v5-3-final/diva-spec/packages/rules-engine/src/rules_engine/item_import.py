@@ -15,7 +15,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-DEFAULT_ITEM_GROUP = "Accessories"
+DEFAULT_ITEM_GROUP = "General"
 
 # Canonical field -> accepted sheet headers (English + Arabic, matched
 # case-insensitively after trimming). The first row of the sheet is the

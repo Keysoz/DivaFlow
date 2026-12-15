@@ -483,7 +483,7 @@
 			existing.set_values({
 				catalog_code: "",
 				item_name: "",
-				item_group: "Accessories",
+				item_group: "General",
 				barcode: "",
 				opening_stock: 1,
 				warehouse: DEFAULT_WAREHOUSE,
@@ -518,7 +518,7 @@
 					fieldtype: "Link",
 					options: "Item Group",
 					reqd: 1,
-					default: "Accessories",
+					default: "General",
 				},
 				{
 					fieldname: "barcode",
@@ -644,7 +644,7 @@
 			existing.set_values({
 				catalog_code: "",
 				item_name: "",
-				item_group: "Accessories",
+				item_group: "General",
 				barcode: "",
 				quantity: 1,
 				buying_price: 0,
@@ -679,7 +679,7 @@
 					fieldtype: "Link",
 					options: "Item Group",
 					reqd: 1,
-					default: "Accessories",
+					default: "General",
 				},
 				{
 					fieldname: "barcode",

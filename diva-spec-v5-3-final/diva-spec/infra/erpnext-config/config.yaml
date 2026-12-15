@@ -2024,6 +2024,180 @@ property_setters:
     property: hidden
     value: 1
 
+  # DEC-163: Egypt chart cleanup. Account Category stays as data; the chart
+  # import fields are hidden on a small shop's account form.
+  - doctype: Account
+    fieldname: account_category
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: account_number
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: tax_rate
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: freeze_account
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: balance_must_be
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: include_in_gross
+    property: hidden
+    value: 1
+  # DEC-163: warehouses are simple stock locations, not addresses or customer
+  # sites.
+  - doctype: Warehouse
+    fieldname: customer
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: address_html
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: contact_html
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: email_id
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: phone_no
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: mobile_no
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: address_line_1
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: address_line_2
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: city
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: state
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: pin
+    property: hidden
+    value: 1
+  # DEC-163: POS Profile keeps the counter fields; these are vendor or
+  # letterhead leftovers (the POS Next custom fields are vendor-owned data,
+  # hidden here, never edited in core).
+  - doctype: POS Profile
+    fieldname: country
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: letter_head
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: posa_allow_delete
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: posa_block_sale_beyond_available_qty
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: posa_cash_mode_of_payment
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: custom_brands_table
+    property: hidden
+    value: 1
+  # DEC-163: Stock Settings for a retail shop: no manufacturing, quality,
+  # over-delivery, reorder email, serial leftovers or back-dated role.
+  - doctype: Stock Settings
+    fieldname: over_delivery_receipt_allowance
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: mr_qty_allowance
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: over_picking_allowance
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: role_allowed_to_over_deliver_receive
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: allow_to_make_quality_inspection_after_purchase_or_delivery
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: action_if_quality_inspection_is_rejected
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: action_if_quality_inspection_is_not_submitted
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: allow_existing_serial_no
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: disable_serial_no_and_batch_selector
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: do_not_update_serial_batch_on_creation_of_auto_bundle
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: set_serial_and_batch_bundle_naming_based_on_naming_series
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: auto_map_raw_materials_to_finished_goods
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: auto_indent
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: reorder_email_notify
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: stock_frozen_upto_days
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: stock_frozen_upto
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: stock_auth_role
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: role_allowed_to_create_edit_back_dated_transactions
+    property: hidden
+    value: 1
+
 workspaces:
   # E-02: hide HR, payroll and manufacturing workspaces (DEC-24).
   # HR and Payroll are currently absent on the dev site and are reported as "missing".
@@ -2047,6 +2221,12 @@ workspaces:
   - name: CRM
     hidden: true
   - name: Build
+    hidden: true
+  # DEC-163: unused accounting workspaces; the chart and payment modes are
+  # trimmed, so their separate workspaces are noise.
+  - name: Invoicing
+    hidden: true
+  - name: Payments
     hidden: true
 
 singles:
@@ -2084,6 +2264,37 @@ singles:
   - doctype: Stock Settings
     field: auto_create_serial_and_batch_bundle_for_outward
     value: 1
+
+  # DEC-163: buying and selling defaults, one flat item group and Dozen UOM.
+  - doctype: Selling Settings
+    field: selling_price_list
+    value: Standard Selling
+  - doctype: Buying Settings
+    field: buying_price_list
+    value: Standard Buying
+  - doctype: Stock Settings
+    field: item_group
+    value: General
+  - doctype: Stock Settings
+    field: stock_uom
+    value: Dozen
+  # DEC-163: subscription, common-party accounting, deferred automation and
+  # automatic item taxes are off for this shop (DEC-26, DEC-163).
+  - doctype: Accounts Settings
+    field: enable_subscription
+    value: 0
+  - doctype: Accounts Settings
+    field: enable_common_party_accounting
+    value: 0
+  - doctype: Accounts Settings
+    field: automatically_process_deferred_accounting_entry
+    value: 0
+  - doctype: Accounts Settings
+    field: add_taxes_from_item_tax_template
+    value: 0
+  - doctype: Accounts Settings
+    field: add_taxes_from_taxes_and_charges_template
+    value: 0
 
 # DEC-78: one governed custom field so the Item quick entry can take a barcode.
 # diva_guard copies it into the Item Barcode child table on save.
@@ -2179,23 +2390,446 @@ print_formats:
     pdf_generator: chrome
 
 records:
-  # E-04: the Dozen UOM is a whole number (DEC-20); item group tree default (OPEN-13).
+  # E-04: the Dozen UOM is a whole number (DEC-20); Nos stays for piece counts.
   - doctype: UOM
     match: { uom_name: Dozen }
     set: { must_be_whole_number: 1, enabled: 1 }
+  - doctype: UOM
+    match: { uom_name: Nos }
+    set: { enabled: 1 }
+
+  # DEC-163: one flat item group for an accessories shop. Migration renames
+  # Accessories to General and moves every item before this config deletes the
+  # old groups (see infra/erpnext-config/migrate_egypt_config.py).
+  - doctype: Item Group
+    match: { item_group_name: General }
+    set: { is_group: 0, parent_item_group: All Item Groups }
   - doctype: Item Group
     match: { item_group_name: Accessories }
-    set: { is_group: 0, parent_item_group: All Item Groups }
+    delete: true
   - doctype: Item Group
     match: { item_group_name: Cosmetics }
-    set: { is_group: 0, parent_item_group: All Item Groups }
-  # E-05: one extra selling tier (OPEN-03 default: standard plus one tier).
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Jewelry }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Makeup and Cosmetics }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Products }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Raw Material }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Services }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Sub Assemblies }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Consumable }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: استانلس }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: بوك }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: توك }
+    delete: true
+
+  # DEC-163: Egyptian supplier groups. Migration merges Distributor into Local
+  # and reassigns the Chinese supplier after these groups exist.
+  - doctype: Supplier Group
+    match: { supplier_group_name: Local }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: "Import (China)" }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: "Shipping/Courier" }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: Packaging }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: Services }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: Distributor }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Electrical }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Hardware }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Pharmaceutical }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Raw Material }
+    delete: true
+
+  # DEC-163: two customer groups only; individuals and commercial accounts.
+  - doctype: Customer Group
+    match: { customer_group_name: Individual }
+    set: { is_group: 0, parent_customer_group: All Customer Groups }
+  - doctype: Customer Group
+    match: { customer_group_name: Commercial }
+    set: { is_group: 0, parent_customer_group: All Customer Groups }
+  - doctype: Customer Group
+    match: { customer_group_name: Non Profit }
+    delete: true
+  - doctype: Customer Group
+    match: { customer_group_name: Government }
+    delete: true
+
+  # DEC-163: one territory; every party is in Egypt.
+  - doctype: Territory
+    match: { territory_name: Egypt }
+    set: { is_group: 0, parent_territory: All Territories }
+  - doctype: Territory
+    match: { territory_name: Rest Of The World }
+    delete: true
+
+  # DEC-163: Egypt chart. Arabic accounts are created on a fresh Standard chart
+  # too, and the English standard duplicates are disabled by create: false
+  # records below. Account names are account_name + " - " + abbr.
+  - doctype: Account
+    match: { account_name: "Bank Misr" }
+    set:
+      company: "{company}"
+      parent_account: "Bank Accounts - {abbr}"
+      is_group: 0
+      account_type: Bank
+      disabled: 0
+  - doctype: Account
+    match: { account_name: Digital Wallets }
+    set:
+      company: "{company}"
+      parent_account: "Cash In Hand - {abbr}"
+      is_group: 1
+      disabled: 0
+  - doctype: Account
+    match: { account_name: "Vodafone Cash" }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: InstaPay }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: ECash }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: WePay }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: "Shop Rent" }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: Packaging }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: "Shop Maintenance" }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: نقدي }
+    set:
+      company: "{company}"
+      parent_account: "Cash In Hand - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: المبيعات }
+    set:
+      company: "{company}"
+      parent_account: "Direct Income - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: خدمة }
+    set:
+      company: "{company}"
+      parent_account: "Direct Income - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: تجاوز عن الفارق }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  # Standard English duplicates (fresh Standard chart only; create: false).
+  - doctype: Account
+    match: { account_name: Cash }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Account
+    match: { account_name: Sales }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Account
+    match: { account_name: Service }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Account
+    match: { account_name: "Write Off" }
+    create: false
+    set: { disabled: 1 }
+
+  # DEC-163: Bank Misr and its company bank account.
+  - doctype: Bank
+    match: { bank_name: "Bank Misr" }
+  - doctype: Bank Account
+    match: { account_name: Main Account, bank: "Bank Misr" }
+    set:
+      account: "Bank Misr - {abbr}"
+      company: "{company}"
+      is_company_account: 1
+      is_default: 1
+      disabled: 0
+
+  # DEC-163: Company defaults point at enabled Egyptian accounts and
+  # warehouses; the unused Fixed Assets defaults are cleared before the
+  # account sweep disables that subtree.
+  - doctype: Company
+    match: { name: "{company}" }
+    set:
+      default_bank_account: "Bank Misr - {abbr}"
+      default_cash_account: "نقدي - {abbr}"
+      default_income_account: "المبيعات - {abbr}"
+      write_off_account: "تجاوز عن الفارق - {abbr}"
+      default_receivable_account: "Debtors - {abbr}"
+      default_payable_account: "Creditors - {abbr}"
+      default_expense_account: "Cost of Goods Sold - {abbr}"
+      default_inventory_account: "Stock In Hand - {abbr}"
+      stock_adjustment_account: "Stock Adjustment - {abbr}"
+      stock_received_but_not_billed: "Stock Received But Not Billed - {abbr}"
+      round_off_account: "Round Off - {abbr}"
+      exchange_gain_loss_account: "Exchange Gain/Loss - {abbr}"
+      disposal_account: "Exchange Gain/Loss - {abbr}"
+      accumulated_depreciation_account: ""
+      depreciation_expense_account: ""
+      capital_work_in_progress_account: ""
+      asset_received_but_not_billed: ""
+      default_warehouse: "Stores - {abbr}"
+      default_fg_warehouse: "Stores - {abbr}"
+      default_wip_warehouse: "Stores - {abbr}"
+      default_warehouse_for_sales_return: "Stores - {abbr}"
+      default_scrap_warehouse: "Stores - {abbr}"
+      sample_retention_warehouse: "Samples - {abbr}"
+
+  # DEC-163: five usable warehouses; Finished Goods and Work In Progress are
+  # disabled after migration moves any opening stock to Stores.
+  - doctype: Warehouse
+    match: { warehouse_name: Stores, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: Samples, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: "Goods In Transit", company: "{company}" }
+    set:
+      parent_warehouse: "All Warehouses - {abbr}"
+      is_group: 0
+      disabled: 0
+      warehouse_type: Transit
+  - doctype: Warehouse
+    match: { warehouse_name: Shop, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: Gallery, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: "Returns and Defects", company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: "Finished Goods", company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Warehouse
+    match: { warehouse_name: "Work In Progress", company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+
+  # E-05 / DEC-163: buying and selling lists; the leftover "New" list is off.
+  - doctype: Price List
+    match: { price_list_name: Standard Buying }
+    set: { buying: 1, selling: 0, currency: EGP, enabled: 1 }
   - doctype: Price List
     match: { price_list_name: Standard Selling }
-    set: { selling: 1, currency: EGP, enabled: 1 }
+    set: { buying: 0, selling: 1, currency: EGP, enabled: 1 }
   - doctype: Price List
     match: { price_list_name: Wholesale }
-    set: { selling: 1, currency: EGP, enabled: 1 }
+    set: { buying: 0, selling: 1, currency: EGP, enabled: 1 }
+  - doctype: Price List
+    match: { price_list_name: New }
+    create: false
+    set: { enabled: 0 }
+
+  # DEC-163: no VAT (DEC-26); disable the unused Egypt tax templates.
+  - doctype: Item Tax Template
+    match: { name: "Egypt Tax - {abbr}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Sales Taxes and Charges Template
+    match: { name: "Egypt Tax - {abbr}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Purchase Taxes and Charges Template
+    match: { name: "Egypt Tax - {abbr}" }
+    create: false
+    set: { disabled: 1 }
+
+  # DEC-163: seven Egyptian payment modes. Cash is the POS default; Bank
+  # Transfer and Card use Bank Misr; the four wallets use their own Cash
+  # ledger accounts. Old modes are disabled, never deleted.
+  - doctype: Mode of Payment
+    match: { mode_of_payment: Cash }
+    set: { enabled: 1, type: Cash }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "نقدي - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: Bank Transfer }
+    set: { enabled: 1, type: Bank }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "Bank Misr - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: Card }
+    set: { enabled: 1, type: Bank }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "Bank Misr - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: "Vodafone Cash" }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "Vodafone Cash - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: InstaPay }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "InstaPay - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: ECash }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "ECash - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: WePay }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "WePay - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: Cheque }
+    create: false
+    set: { enabled: 0 }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: "Credit Card" }
+    create: false
+    set: { enabled: 0 }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: "Bank Draft" }
+    create: false
+    set: { enabled: 0 }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: "Wire Transfer" }
+    create: false
+    set: { enabled: 0 }
+
+  # DEC-163: generic counter customer, created before the POS Profile.
+  - doctype: Customer
+    match: { name: عميل }
+    set:
+      customer_name: عميل
+      customer_group: Individual
+      territory: Egypt
+      default_price_list: Standard Selling
+      disabled: 0
+
+  # DEC-163: one counter profile. Empty applicable_for_users means every user
+  # with POS access may open it; staff users are created per site, not in git.
+  - doctype: POS Profile
+    match: { name: Diva Counter }
+    set:
+      company: "{company}"
+      customer: عميل
+      country: Egypt
+      disabled: 0
+      warehouse: "Stores - {abbr}"
+      set_grand_total_to_default_mop: 1
+      currency: EGP
+      selling_price_list: Standard Selling
+      write_off_account: "Administrative Expenses - {abbr}"
+      write_off_cost_center: "Main - {abbr}"
+      write_off_limit: 1
+      disable_rounded_total: 0
+      apply_discount_on: Grand Total
+      allow_partial_payment: 0
+      validate_stock_on_save: 1
+      update_stock: 1
+      ignore_pricing_rule: 0
+      print_receipt_on_order_complete: 0
+      hide_images: 0
+      hide_unavailable_items: 1
+      auto_add_item_to_cart: 0
+      allow_rate_change: 0
+      allow_discount_change: 0
+      print_format: Diva Receipt 80mm
+    children:
+      payments:
+        - { mode_of_payment: Cash, default: 1, allow_in_returns: 0 }
+        - { mode_of_payment: Bank Transfer, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: Card, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: "Vodafone Cash", default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: InstaPay, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: ECash, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: WePay, default: 0, allow_in_returns: 0 }
+      applicable_for_users: []
+
   # Arabic for the one new quick-entry label/description (DEC-79).
   - doctype: Translation
     match: { language: ar, source_text: "Selling Price (EGP/Dozen)" }
@@ -4350,3 +4984,68 @@ user_roles:
   # the pipeline never removes a role.
   - user: ahmed_ramadan
     roles: [POSNext Cashier, Sales User, Stock User, Purchase User]
+
+record_sweeps:
+  # DEC-163: disable every chart account that is not part of the Egyptian shop
+  # baseline. Accounts are disabled, never deleted: history stays intact. New
+  # accounts created above are in keep so a second run changes nothing.
+  - doctype: Account
+    match: { company: "{company}" }
+    set: { disabled: 1 }
+    keep:
+      - Application of Funds (Assets) - {abbr}
+      - Source of Funds (Liabilities) - {abbr}
+      - Income - {abbr}
+      - Expenses - {abbr}
+      - Equity - {abbr}
+      - Current Assets - {abbr}
+      - Current Liabilities - {abbr}
+      - Stock Assets - {abbr}
+      - Stock In Hand - {abbr}
+      - Stock Expenses - {abbr}
+      - Stock Liabilities - {abbr}
+      - Stock Adjustment - {abbr}
+      - Stock Received But Not Billed - {abbr}
+      - Expenses Included In Valuation - {abbr}
+      - Cost of Goods Sold - {abbr}
+      - Direct Expenses - {abbr}
+      - Indirect Expenses - {abbr}
+      - Administrative Expenses - {abbr}
+      - Bank Charges - {abbr}
+      - Exchange Gain/Loss - {abbr}
+      - Freight and Forwarding Charges - {abbr}
+      - Marketing Expenses - {abbr}
+      - Salary - {abbr}
+      - Telephone Expenses - {abbr}
+      - Utility Expenses - {abbr}
+      - Shop Rent - {abbr}
+      - Packaging - {abbr}
+      - Shop Maintenance - {abbr}
+      - Direct Income - {abbr}
+      - المبيعات - {abbr}
+      - خدمة - {abbr}
+      - Bank Accounts - {abbr}
+      - Bank Misr - {abbr}
+      - Cash In Hand - {abbr}
+      - Digital Wallets - {abbr}
+      - Vodafone Cash - {abbr}
+      - InstaPay - {abbr}
+      - ECash - {abbr}
+      - WePay - {abbr}
+      - نقدي - {abbr}
+      - Accounts Receivable - {abbr}
+      - Debtors - {abbr}
+      - Accounts Payable - {abbr}
+      - Creditors - {abbr}
+      - Round Off - {abbr}
+      - Temporary Accounts - {abbr}
+      - Temporary Opening - {abbr}
+      - Capital Stock - {abbr}
+      - Opening Balance Equity - {abbr}
+      - Retained Earnings - {abbr}
+      - تجاوز عن الفارق - {abbr}
+  # DEC-163: only Dozen (trading) and Nos (piece counts) stay selectable.
+  - doctype: UOM
+    match: { enabled: 1 }
+    set: { enabled: 0 }
+    keep: [Dozen, Nos]

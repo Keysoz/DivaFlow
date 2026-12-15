@@ -236,7 +236,7 @@ def item_import_template() -> dict:
 		[
 			"RD-001",
 			"Example item",
-			"Accessories",
+			"General",
 			"120",
 			"144",
 			"132",

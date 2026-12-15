@@ -1,17 +1,20 @@
 """Unit tests for the Desk layout planner (ENH-E-02)."""
 
+import json
 from pathlib import Path
 from typing import Any, cast
 
-from apply import Action
+from apply import Action, ApiError
 from apply_desk import (
     _desired,
     _same,
     _workspace_content,
     apply_entries,
+    apply_workspace_trims,
     custom_block_removals,
     load_block_files,
     plan_entries,
+    trim_workspace_content,
 )
 
 
@@ -260,6 +263,80 @@ def test_custom_sidebar_create_noop_update() -> None:
     assert apply_custom_sidebars(cast(Any, client), [entry], apply=True) == 1
     assert client.calls[0][0] == "PUT"
     assert "abc123" in client.calls[0][1]
+
+
+def test_trim_workspace_content_removes_only_named_cards() -> None:
+    content = json.dumps(
+        [
+            {"id": "a", "type": "card", "data": {"card_name": "Keep Me", "col": 4}},
+            {"id": "b", "type": "card", "data": {"card_name": "Drop Me", "col": 4}},
+            {"id": "c", "type": "shortcut", "data": {"shortcut_name": "Open POS"}},
+        ]
+    )
+    trimmed, removed = trim_workspace_content(content, ["Drop Me"])
+    assert removed == ["Drop Me"]
+    blocks = json.loads(trimmed)
+    assert [block["data"].get("card_name") or block["type"] for block in blocks] == [
+        "Keep Me",
+        "shortcut",
+    ]
+
+
+class _FakeWorkspaceClient:
+    def __init__(self, base: dict[str, Any], custom: dict[str, Any] | None = None) -> None:
+        self.base = base
+        self.custom = custom
+        self.calls: list[tuple[str, str, dict[str, Any]]] = []
+
+    def get(self, path: str) -> dict[str, Any]:
+        if "/Custom%20Workspace/" in path:
+            if self.custom is None:
+                raise ApiError("missing", 404)
+            return {"data": self.custom}
+        if "/Workspace/" in path:
+            return {"data": self.base}
+        return {"data": {}}
+
+    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        self.calls.append(("POST", path, payload))
+        return {}
+
+    def put(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        self.calls.append(("PUT", path, payload))
+        return {}
+
+
+def test_apply_workspace_trims_create_update_noop() -> None:
+    content = json.dumps(
+        [
+            {"id": "a", "type": "card", "data": {"card_name": "Keep Me", "col": 4}},
+            {"id": "b", "type": "card", "data": {"card_name": "Drop Me", "col": 4}},
+        ]
+    )
+    entry = {"workspace": "Accounting", "remove_cards": ["Drop Me"]}
+    base = {"name": "Accounting", "content": content}
+    # Missing Custom Workspace -> create a snapshot without the card.
+    client = _FakeWorkspaceClient(base)
+    assert apply_workspace_trims(cast(Any, client), [entry], apply=True) == 1
+    assert client.calls[0][0] == "POST"
+    assert client.calls[0][2]["workspace"] == "Accounting"
+    assert "Drop Me" not in client.calls[0][2]["content"]
+    # Existing snapshot already trimmed -> noop.
+    client = _FakeWorkspaceClient(
+        base,
+        {
+            "name": "Accounting",
+            "content": json.dumps([json.loads(content)[0]]),
+            "widgets": "{}",
+        },
+    )
+    assert apply_workspace_trims(cast(Any, client), [entry], apply=True) == 0
+    assert client.calls == []
+    # Existing snapshot still has the card -> update content in place.
+    client = _FakeWorkspaceClient(base, {"name": "Accounting", "content": content, "widgets": "{}"})
+    assert apply_workspace_trims(cast(Any, client), [entry], apply=True) == 1
+    assert client.calls[0][0] == "PUT"
+    assert "Drop Me" not in client.calls[0][2]["content"]
 
 
 def test_custom_block_removal_is_detected_and_refused() -> None:

@@ -308,6 +308,129 @@ def apply_standard_shortcuts(client: Client, entries: list[dict[str, Any]], appl
     return changes
 
 
+def _blocks(content: Any) -> list[dict[str, Any]]:
+    if isinstance(content, str):
+        try:
+            parsed = json.loads(content)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"workspace content is not valid JSON: {exc}") from exc
+    else:
+        parsed = content
+    if not isinstance(parsed, list):
+        raise ValueError("workspace content must be a JSON list")
+    return [block for block in parsed if isinstance(block, dict)]
+
+
+def _card_names(content: Any) -> set[str]:
+    return {
+        str((block.get("data") or {}).get("card_name"))
+        for block in _blocks(content)
+        if block.get("type") == "card" and (block.get("data") or {}).get("card_name")
+    }
+
+
+def trim_workspace_content(content: Any, remove_cards: list[str]) -> tuple[str, list[str]]:
+    """Return workspace content without the named link cards and the removed names."""
+    blocks = _blocks(content)
+    wanted = {str(name) for name in remove_cards}
+    kept: list[dict[str, Any]] = []
+    removed: list[str] = []
+    for block in blocks:
+        card = str((block.get("data") or {}).get("card_name") or "")
+        if block.get("type") == "card" and card in wanted:
+            removed.append(card)
+            continue
+        kept.append(block)
+    return json.dumps(kept, separators=(",", ":")), removed
+
+
+def _prune_card_widgets(widgets: Any, remove_cards: list[str]) -> tuple[str, bool]:
+    """Drop added card widget definitions matching trimmed card names."""
+    text = widgets if isinstance(widgets, str) and widgets else "{}"
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return text, False
+    if not isinstance(parsed, dict):
+        return text, False
+    cards = parsed.get("card")
+    if not isinstance(cards, list):
+        return text, False
+    wanted = {str(name) for name in remove_cards}
+    kept = [card for card in cards if str(card.get("label")) not in wanted]
+    if len(kept) == len(cards):
+        return text, False
+    parsed["card"] = kept
+    return json.dumps(parsed, separators=(",", ":")), True
+
+
+def apply_workspace_trims(client: Client, entries: list[dict[str, Any]], apply: bool) -> int:
+    """Trim named cards from standard workspaces via a Custom Workspace snapshot.
+
+    Standard workspaces are app-owned; their layout changes live in a
+    `Custom Workspace` delta whose content is a full snapshot of the blocks.
+    Removing a card block hides that card (its links stay in the base record).
+    """
+    changes = 0
+    for entry in entries:
+        workspace = str(entry["workspace"])
+        remove_cards = [str(name) for name in entry.get("remove_cards") or []]
+        target = f"workspace_trim  {workspace}"
+        try:
+            base = client.get("/api/resource/Workspace/" + _quoted(workspace))["data"]
+        except ApiError as exc:
+            if exc.code == 404:
+                print(f"missing  {target}")
+                continue
+            raise
+        try:
+            custom = client.get("/api/resource/Custom%20Workspace/" + _quoted(workspace))["data"]
+        except ApiError as exc:
+            if exc.code != 404:
+                raise
+            custom = None
+        base_content = base.get("content") or "[]"
+        current_source = (custom or {}).get("content") or base_content
+        known = _card_names(base_content) | _card_names(current_source)
+        missing_cards = [name for name in remove_cards if name not in known]
+        if missing_cards:
+            raise ValueError(f"{target}: unknown card(s) in config: {', '.join(missing_cards)}")
+        desired_content, removed = trim_workspace_content(current_source, remove_cards)
+        desired_widgets, widgets_changed = _prune_card_widgets(
+            (custom or {}).get("widgets"), remove_cards
+        )
+        custom_widgets = (custom or {}).get("widgets") or "{}"
+        content_changed = custom is None or _canon(custom.get("content") or base_content) != _canon(
+            desired_content
+        )
+        if custom is not None and not content_changed and not widgets_changed:
+            print(f"noop     {target}")
+            continue
+        changes += 1
+        if custom is None:
+            print(f"create   {target}")
+            if apply:
+                client.post(
+                    "/api/resource/" + _quoted("Custom Workspace"),
+                    {
+                        "workspace": workspace,
+                        "content": desired_content,
+                        "widgets": desired_widgets,
+                    },
+                )
+        else:
+            print(f"update   {target}")
+            if apply:
+                payload: dict[str, Any] = {"content": desired_content}
+                if widgets_changed or custom_widgets != desired_widgets:
+                    payload["widgets"] = desired_widgets
+                client.put(
+                    "/api/resource/" + _quoted("Custom Workspace") + "/" + _quoted(workspace),
+                    payload,
+                )
+    return changes
+
+
 def apply_custom_sidebars(client: Client, entries: list[dict[str, Any]], apply: bool) -> int:
     """Create/update the site-wide `Custom Sidebar` layer, idempotently (DEC-140).
 
@@ -432,7 +555,10 @@ def main() -> int:
     sidebar_changes = apply_custom_sidebars(
         client, config.get("custom_sidebars", []), apply=args.apply
     )
-    total = len(changed) + shortcut_changes + sidebar_changes
+    trim_changes = apply_workspace_trims(
+        client, config.get("workspace_trims", []), apply=args.apply
+    )
+    total = len(changed) + shortcut_changes + sidebar_changes + trim_changes
     print(f"\n{total} change(s), {len(actions) - len(changed)} no-op/missing")
 
     if args.apply and changed:

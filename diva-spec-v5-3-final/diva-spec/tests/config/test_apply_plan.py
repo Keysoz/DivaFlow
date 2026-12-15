@@ -5,10 +5,12 @@ from apply import (
     ApiError,
     apply_actions,
     fetch_existing_print_formats,
+    fetch_existing_records,
     plan_custom_fields,
     plan_permission_mirrors,
     plan_print_formats,
     plan_property_setters,
+    plan_record_sweeps,
     plan_records,
     plan_singles,
     plan_user_roles,
@@ -128,6 +130,123 @@ def test_plan_records() -> None:
         plan_records(entries, {key: {"name": "Dozen", "must_be_whole_number": 0}})[0].action
         == "update"
     )
+
+
+def test_plan_records_children_compare_only_configured_keys() -> None:
+    entries = [
+        {
+            "doctype": "Mode of Payment",
+            "match": {"mode_of_payment": "Cash"},
+            "set": {"enabled": 1},
+            "children": {
+                "accounts": [{"company": "Diva Store Cairo", "default_account": "نقدي - DSC"}]
+            },
+        }
+    ]
+    key = "Mode of Payment::" + '{"mode_of_payment": "Cash"}'
+    existing = {
+        key: {
+            "name": "Cash",
+            "enabled": 1,
+            "accounts": [
+                {
+                    "name": "row-1",
+                    "company": "Diva Store Cairo",
+                    "default_account": "نقدي - DSC",
+                    "parent": "Cash",
+                }
+            ],
+        }
+    }
+    assert plan_records(entries, existing)[0].action == "noop"
+    existing[key]["accounts"][0]["default_account"] = "Other - DSC"
+    assert plan_records(entries, existing)[0].action == "update"
+
+
+def test_plan_records_delete_and_missing_delete_noop() -> None:
+    entries = [
+        {"doctype": "Item Group", "match": {"item_group_name": "Accessories"}, "delete": True}
+    ]
+    key = "Item Group::" + '{"item_group_name": "Accessories"}'
+    action = plan_records(entries, {key: {"name": "Accessories"}})[0]
+    assert action.action == "delete"
+    assert action.current == {"name": "Accessories"}
+    assert plan_records(entries, {})[0].action == "noop"
+
+
+def test_record_children_create_update_and_delete_payloads() -> None:
+    class RecordingClient(FakeClient):
+        def delete(self, path: str) -> dict:
+            self.calls.append(("DELETE", path, {}))
+            return {}
+
+    entry = {
+        "doctype": "Mode of Payment",
+        "match": {"mode_of_payment": "Cash"},
+        "set": {"enabled": 1, "type": "Cash"},
+        "children": {
+            "accounts": [{"company": "Diva Store Cairo", "default_account": "نقدي - DSC"}]
+        },
+    }
+    key = "Mode of Payment::" + '{"mode_of_payment": "Cash"}'
+    client = RecordingClient()
+    apply_actions(
+        client,
+        [Action("record:Mode of Payment", key, "create", None, {})],
+        {},
+        {},
+        {key: entry},
+    )
+    method, path, payload = client.calls[-1]
+    assert method == "POST"
+    assert path.endswith("/Mode%20of%20Payment")
+    assert payload["accounts"] == [{"company": "Diva Store Cairo", "default_account": "نقدي - DSC"}]
+    client = RecordingClient()
+    apply_actions(
+        client,
+        [Action("record:Mode of Payment", key, "update", {"name": "Cash"}, {})],
+        {},
+        {},
+        {key: entry},
+    )
+    method, path, payload = client.calls[-1]
+    assert method == "PUT"
+    assert path.endswith("/Mode%20of%20Payment/Cash")
+    assert payload["accounts"][0]["default_account"] == "نقدي - DSC"
+    delete_entry = {
+        "doctype": "Item Group",
+        "match": {"item_group_name": "Accessories"},
+        "delete": True,
+    }
+    delete_key = "Item Group::" + '{"item_group_name": "Accessories"}'
+    client = RecordingClient()
+    apply_actions(
+        client,
+        [Action("record:Item Group", delete_key, "delete", {"name": "Accessories"}, None)],
+        {},
+        {},
+        {delete_key: delete_entry},
+    )
+    method, path, _payload = client.calls[-1]
+    assert method == "DELETE"
+    assert path.endswith("/Item%20Group/Accessories")
+
+
+def test_plan_record_sweeps_disables_only_non_kept_rows() -> None:
+    entries = [{"doctype": "UOM", "keep": ["Dozen", "Nos"], "set": {"enabled": 0}}]
+    existing = {
+        "UOM": [
+            {"name": "Dozen", "enabled": 1},
+            {"name": "Nos", "enabled": 1},
+            {"name": "Kg", "enabled": 1},
+            {"name": "Box", "enabled": 0},
+        ]
+    }
+    actions = plan_record_sweeps(entries, existing)
+    assert [(a.target, a.action) for a in actions] == [
+        ("UOM::Kg", "update"),
+        ("UOM::Box", "noop"),
+    ]
 
 
 def test_plan_records_create_false_skips_a_missing_record() -> None:
@@ -485,3 +604,43 @@ def test_custom_field_update_payload() -> None:
     assert method == "PUT"
     assert path.endswith("/Custom%20Field/Item-custom_barcode")
     assert payload == {"label": "Barcode", "allow_in_quick_entry": 1}
+
+
+def test_record_with_children_is_fetched_as_a_full_document() -> None:
+    class ListThenDocClient:
+        def __init__(self) -> None:
+            self.paths: list[str] = []
+
+        def get(self, path: str) -> dict:
+            self.paths.append(path)
+            if path.startswith("/api/resource/Mode%20of%20Payment?"):
+                return {"data": [{"name": "Cash"}]}
+            return {
+                "data": {
+                    "name": "Cash",
+                    "accounts": [{"company": "Diva", "default_account": "Cash"}],
+                }
+            }
+
+    client = ListThenDocClient()
+    existing = fetch_existing_records(
+        client,
+        [
+            {
+                "doctype": "Mode of Payment",
+                "match": {"mode_of_payment": "Cash"},
+                "set": {"enabled": 1},
+                "children": {"accounts": [{"company": "Diva", "default_account": "Cash"}]},
+            }
+        ],
+    )
+    assert client.paths[-1] == "/api/resource/Mode%20of%20Payment/Cash"
+    assert next(iter(existing.values()))["accounts"][0]["default_account"] == "Cash"
+
+
+def test_float_and_integer_values_compare_equal() -> None:
+    from apply import _normalize
+
+    assert _normalize(1.0) == _normalize(1) == "1"
+    assert _normalize(0.0) == _normalize(0) == "0"
+    assert _normalize(1.5) == "1.5"

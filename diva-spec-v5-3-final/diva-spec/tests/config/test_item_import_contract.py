@@ -9,6 +9,7 @@ rules-engine aliases.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -71,6 +72,23 @@ def test_desk_page_registered_like_the_settings_pages() -> None:
     assert "preview_item_import" in render_js
     assert "commit_item_import" in render_js
     assert "item_import_template" in render_js
+    # DEC-147 follow-up: reachable from Dashboard -> Inventory, and the
+    # page roles cover the purchasers who actually import supplier files
+    # (the API still requires Item create, so this is visibility only).
+    flow_js = (
+        ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_flow.js"
+    ).read_text(encoding="utf-8")
+    assert 't("Import Items")' in flow_js
+    assert 'href: "/desk/diva-item-import"' in flow_js
+    page_doc = json.loads((PAGE_DIR / "diva_item_import.json").read_text(encoding="utf-8"))
+    roles = {row["role"] for row in page_doc["roles"]}
+    assert roles == {
+        "System Manager",
+        "Stock Manager",
+        "Stock User",
+        "Purchase Manager",
+        "Purchase User",
+    }
 
 
 def test_template_headers_match_the_rules_aliases() -> None:

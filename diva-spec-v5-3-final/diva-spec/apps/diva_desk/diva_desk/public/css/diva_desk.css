@@ -427,7 +427,9 @@ body.diva-block-route .custom-block-widget-box .widget-head {
 .form-control {
 	border-color: var(--diva-border);
 	border-radius: 0.5rem;
-	background-color: var(--diva-panel);
+	/* DEC-154: fields sit on white panels/cards, so the panel token made
+	   them invisible; the control token reads as an inset field. */
+	background-color: var(--diva-control);
 }
 
 .form-control:focus {

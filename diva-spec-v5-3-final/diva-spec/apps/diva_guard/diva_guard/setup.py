@@ -81,6 +81,11 @@ def ensure_site_defaults() -> None:
 	frappe.db.set_single_value("System Settings", "time_format", "HH:mm")
 	frappe.db.set_single_value("Global Defaults", "country", "Egypt")
 	frappe.db.set_single_value("Global Defaults", "default_currency", "EGP")
+	# DEC-154: report company filters default from the "company" user
+	# default, which a bare site never gets; mirror the Global Default.
+	company = frappe.db.get_single_value("Global Defaults", "default_company")
+	if company and not frappe.defaults.get_global_default("company"):
+		frappe.defaults.set_global_default("company", company)
 	frappe.db.commit()
 
 
@@ -277,6 +282,8 @@ def apply_configuration(company: str, abbr: str) -> dict:
 	fresh install; their desk routes 404 without them.
 	"""
 	_ensure_sample_warehouse(company, abbr)
+	if not frappe.defaults.get_global_default("company"):
+		frappe.defaults.set_global_default("company", company)
 	config_path, apply_path = _config_path(), _apply_path()
 	desk_config_path, desk_apply_path = _desk_config_path(), _desk_apply_path()
 	missing = [

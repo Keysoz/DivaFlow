@@ -107,6 +107,8 @@
 			'<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.4a2 2 0 0 1-1 1.7l-.4.2a2 2 0 0 1-2 0l-.3-.2a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.3.2a2 2 0 0 1 1 1.7v.4a2 2 0 0 1-1 1.7l-.3.2a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.3-.2a2 2 0 0 1 2 0l.4.2a2 2 0 0 1 1 1.7v.4a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.4a2 2 0 0 1 1-1.7l.4-.2a2 2 0 0 1 2 0l.3.2a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.3-.2a2 2 0 0 1-1-1.7v-.4a2 2 0 0 1 1-1.7l.3-.2a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.3.2a2 2 0 0 1-2 0l-.4-.2a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/>',
 		upload:
 			'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+		share:
+			'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m15.41 6.51-6.82 3.98"/><path d="m8.59 13.51 6.83 3.98"/>',
 	};
 
 	/* Group a Decimal string without converting it to a float. */
@@ -655,6 +657,7 @@
 				{ label: () => t("Share Invoices"), icon: "share", href: "/desk/diva-invoices", can: (can) => can.sales },
 				{ label: () => t("New Customer"), icon: "user-plus", href: "/desk/customer/new", can: (can) => can.sales },
 				{ label: () => t("Customers"), icon: "users", href: "/desk/customer", can: (can) => can.sales },
+				{ label: () => t("Product Info"), icon: "search", href: "/product_info", can: () => true },
 			],
 		},
 		{
@@ -684,7 +687,6 @@
 				{ label: () => t("Import Items"), icon: "upload", href: "/desk/diva-item-import", can: (can) => can.inventory },
 				{ label: () => t("New Stock Entry"), icon: "clipboard", href: "/desk/stock-entry/new", can: (can) => can.inventory },
 				{ label: () => t("Stock Entries"), icon: "clipboard", href: "/desk/stock-entry", can: (can) => can.inventory },
-				{ label: () => t("Product Info"), icon: "search", href: "/product_info", can: () => true },
 				{ label: () => t("Stock Ops"), icon: "clipboard", href: "/desk/diva-ops", can: () => true },
 			],
 		},

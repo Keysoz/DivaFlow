@@ -36,6 +36,8 @@ HEADER_ALIASES: dict[str, tuple[str, ...]] = {
         "الكمية",
     ),
     "barcode": ("barcode", "الباركود"),
+    "image": ("image", "الصورة"),
+    "warehouse": ("warehouse", "المخزن"),
 }
 
 _ALIAS_TO_FIELD = {alias: field for field, aliases in HEADER_ALIASES.items() for alias in aliases}
@@ -48,6 +50,7 @@ ERR_NEGATIVE = "negative_value"
 ERR_SELLING_REQUIRED = "selling_price_required"
 ERR_DUPLICATE_ROW = "duplicate_row"
 ERR_BAD_BARCODE = "invalid_barcode"
+ERR_BAD_IMAGE = "invalid_image"
 ERR_EMPTY_ROW = "empty_row"
 
 
@@ -104,6 +107,16 @@ def _money(value: Any) -> Decimal | None:
     return parsed if parsed.is_finite() else None
 
 
+def _image(value: Any) -> tuple[str, bool]:
+    """(link, ok): blank is allowed; otherwise a whitespace-free web link
+    (http/https URL or a site-relative path such as /files/...)."""
+    text = _cell_text(value)
+    if not text:
+        return "", True
+    ok = not any(char.isspace() for char in text) and text.startswith(("http://", "https://", "/"))
+    return text, ok
+
+
 def _barcode(value: Any) -> tuple[str, bool]:
     """(digits, ok): blank is allowed (a barcode is generated later)."""
     text = _cell_text(value).replace(" ", "").replace("-", "")
@@ -138,6 +151,8 @@ def validate_import_rows(
         item_name = _cell_text(row.get("item_name"))
         item_group = _cell_text(row.get("item_group")) or DEFAULT_ITEM_GROUP
         barcode, barcode_ok = _barcode(row.get("barcode"))
+        image, image_ok = _image(row.get("image"))
+        warehouse = _cell_text(row.get("warehouse"))
         selling = _money(row.get("selling_price"))
         buying = _money(row.get("buying_price"))
         wholesale = _money(row.get("wholesale_price"))
@@ -149,6 +164,8 @@ def validate_import_rows(
                 item_name,
                 _cell_text(row.get("item_group")),
                 _cell_text(row.get("barcode")),
+                image,
+                warehouse,
                 selling is not None,
                 buying is not None,
                 wholesale is not None,
@@ -167,6 +184,9 @@ def validate_import_rows(
             row_errors += 1
         if not barcode_ok:
             fail(line, ERR_BAD_BARCODE, "barcode")
+            row_errors += 1
+        if not image_ok:
+            fail(line, ERR_BAD_IMAGE, "image")
             row_errors += 1
 
         normalised: dict[str, Decimal] = {}
@@ -208,6 +228,8 @@ def validate_import_rows(
                 "item_name": item_name,
                 "item_group": item_group,
                 "barcode": barcode,
+                "image": image,
+                "warehouse": warehouse,
                 "buying_price": str(normalised["buying_price"]),
                 "selling_price": str(normalised["selling_price"]),
                 "wholesale_price": str(normalised["wholesale_price"]),

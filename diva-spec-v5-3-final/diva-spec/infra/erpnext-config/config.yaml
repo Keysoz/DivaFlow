@@ -3997,6 +3997,12 @@ records:
     match: { language: ar, source_text: "Download template" }
     set: { translated_text: "تنزيل القالب" }
   - doctype: Translation
+    match: { language: ar, source_text: "Image" }
+    set: { translated_text: "الصورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Image must be a web link (http:// or https://)" }
+    set: { translated_text: "يجب أن تكون الصورة رابط ويب (http:// أو https://)" }
+  - doctype: Translation
     match: { language: ar, source_text: "Import Items" }
     set: { translated_text: "استيراد الأصناف" }
   - doctype: Translation

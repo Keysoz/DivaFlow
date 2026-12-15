@@ -41,6 +41,7 @@ def create_item_with_opening_stock(
 	accepted_qty: float | str = 0,
 	warehouse: str = "",
 	post_opening_stock: int | str = 1,
+	image: str = "",
 ) -> dict[str, Any]:
 	"""Create a stock Item and optionally post its opening stock (DEC-90, DEC-100).
 
@@ -125,6 +126,9 @@ def create_item_with_opening_stock(
 		item_values["item_code"] = explicit_internal_id
 	if catalog and frappe.get_meta("Item").has_field("custom_catalog_code"):
 		item_values["custom_catalog_code"] = catalog
+	image_link = (image or "").strip()
+	if image_link:
+		item_values["image"] = image_link
 	item = frappe.get_doc(item_values)
 	item.insert(ignore_permissions=True)
 

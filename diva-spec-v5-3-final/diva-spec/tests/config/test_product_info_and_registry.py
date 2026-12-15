@@ -74,7 +74,7 @@ def test_install_scripts_run_the_ensure_script() -> None:
 
 
 def test_desk_install_publishes_css_assets_not_only_js() -> None:
-    """The 70vw route width + hero gradient live in diva_desk.css; a JS-only
+    """The 60vw route width + hero gradient live in diva_desk.css; a JS-only
     publish left the frontend serving the stale 900px stylesheet."""
     source = (ROOT / "scripts" / "install_diva_desk.sh").read_text(encoding="utf-8")
     assert "public/css" in source

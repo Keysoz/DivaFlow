@@ -158,16 +158,16 @@
    width and edge-to-edge resets to the dashboard route only, so every other
    Desk screen keeps Frappe's stock 900px reading width and widget padding.
    `data-page-route` is null on this route, so the rule keys on the route
-   class alone; the main column is 70vw, centred, full width below 1100px. */
+   class alone; the main column is 60vw, centred, full width below 1100px. */
 /* The Desk's own Workspaces-route layout rule sets its max-width from
    `--page-max-width` (900px stock) at higher specificity, so scope the
    variable here and repeat the class to win the cascade. */
 body.divaflow-route {
-	--page-max-width: 70vw;
+	--page-max-width: 60vw;
 }
 
 body.divaflow-route .layout-main.layout-main {
-	max-width: 70vw;
+	max-width: 60vw;
 	width: 100%;
 	margin-inline: auto;
 }

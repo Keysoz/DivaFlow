@@ -475,6 +475,50 @@ body.diva-block-route .custom-block-widget-box .widget-head {
 	background-color: transparent;
 }
 
+/* DEC-160: Previous/Next page buttons in the Desk page head. Logical
+   margins keep the same placement in Arabic RTL and English LTR; the
+   arrows mirror in RTL so Back always points to the inline start. */
+.diva-nav {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin-inline-end: 0.5rem;
+	flex-shrink: 0;
+}
+
+.diva-nav-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.25rem;
+	line-height: 1;
+	color: var(--diva-text-secondary);
+	background-color: transparent;
+	border-color: transparent;
+}
+
+.diva-nav-btn:hover:not(:disabled),
+.diva-nav-btn:focus-visible {
+	color: var(--diva-primary);
+	background-color: var(--diva-control);
+	border-color: var(--diva-border);
+}
+
+.diva-nav-btn:disabled {
+	opacity: 0.4;
+}
+
+[dir="rtl"] .diva-nav-back .icon,
+[dir="rtl"] .diva-nav-forward .icon {
+	transform: scaleX(-1);
+}
+
+@media print {
+	.diva-nav {
+		display: none !important;
+	}
+}
+
 /* Smaller screens: keep daily tiles tappable, soften section titles */
 @media (max-width: 991px) {
 	.ce-header,

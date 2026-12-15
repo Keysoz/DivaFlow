@@ -38,6 +38,7 @@ app_include_css = _asset_url("/assets/diva_desk/css/diva_desk.css")
 # state, and pre-fill Cairo/Egypt.
 app_include_js = [
     _asset_url("/assets/diva_desk/js/diva_desk.js"),
+    _asset_url("/assets/diva_desk/js/diva_nav.js"),
     _asset_url("/assets/diva_desk/js/party_quick_entry.js"),
     _asset_url("/assets/diva_desk/js/diva_party_pay.js"),
 ]

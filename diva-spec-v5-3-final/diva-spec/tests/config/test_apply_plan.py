@@ -6,6 +6,7 @@ from apply import (
     apply_actions,
     fetch_existing_print_formats,
     fetch_existing_records,
+    fetch_role_users,
     plan_custom_fields,
     plan_permission_mirrors,
     plan_print_formats,
@@ -205,6 +206,118 @@ def test_plan_records_children_compare_only_configured_keys() -> None:
     assert plan_records(entries, existing)[0].action == "noop"
     existing[key]["accounts"][0]["default_account"] = "Other - DSC"
     assert plan_records(entries, existing)[0].action == "update"
+
+
+def test_plan_records_role_children_expand_users_and_are_idempotent() -> None:
+    entries = [
+        {
+            "doctype": "POS Profile",
+            "match": {"name": "Diva Counter"},
+            "set": {"disabled": 0},
+            "children": {"payments": [{"mode_of_payment": "Cash", "default": 1}]},
+            "children_from_roles": {
+                "applicable_for_users": {
+                    "roles": ["POSNext Cashier", "Nexus POS Manager"],
+                    "include_users": ["Administrator"],
+                    "set": {"default": 1},
+                }
+            },
+        }
+    ]
+    role_users = {
+        "POSNext Cashier": ["cashier@diva.local", "owner@example.com"],
+        "Nexus POS Manager": ["owner@example.com"],
+    }
+    key = "POS Profile::" + '{"name": "Diva Counter"}'
+    created = plan_records(entries, {}, role_users)[0]
+    assert created.action == "create"
+    assert created.desired["applicable_for_users"] == [
+        {"user": "Administrator", "default": "1"},
+        {"user": "cashier@diva.local", "default": "1"},
+        {"user": "owner@example.com", "default": "1"},
+    ]
+    existing = {
+        key: {
+            "name": "Diva Counter",
+            "disabled": 0,
+            "payments": [{"mode_of_payment": "Cash", "default": 1, "name": "row-1"}],
+            "applicable_for_users": [
+                {"user": "owner@example.com", "default": 1, "name": "row-3"},
+                {"user": "Administrator", "default": 1, "name": "row-1"},
+                {"user": "cashier@diva.local", "default": 1, "name": "row-2"},
+            ],
+        }
+    }
+    assert plan_records(entries, existing, role_users)[0].action == "noop"
+    existing[key]["applicable_for_users"] = existing[key]["applicable_for_users"][:2]
+    assert plan_records(entries, existing, role_users)[0].action == "update"
+
+
+def test_role_children_payload_resolves_users_on_write() -> None:
+    entry = {
+        "doctype": "POS Profile",
+        "match": {"name": "Diva Counter"},
+        "set": {"disabled": 0},
+        "children_from_roles": {
+            "applicable_for_users": {
+                "roles": ["POSNext Cashier"],
+                "include_users": ["Administrator"],
+                "set": {"default": 1},
+            }
+        },
+    }
+    key = "POS Profile::" + '{"name": "Diva Counter"}'
+    client = FakeClient()
+    apply_actions(
+        client,
+        [Action("record:POS Profile", key, "update", {"name": "Diva Counter"}, {})],
+        {},
+        {},
+        {key: entry},
+        {"POSNext Cashier": ["cashier@diva.local"]},
+    )
+    method, path, payload = client.calls[-1]
+    assert method == "PUT"
+    assert path.endswith("/POS%20Profile/Diva%20Counter")
+    assert payload["applicable_for_users"] == [
+        {"user": "Administrator", "default": 1},
+        {"user": "cashier@diva.local", "default": 1},
+    ]
+
+
+def test_fetch_role_users_ignores_non_user_has_role_rows_and_disabled_users() -> None:
+    class RoleClient:
+        def get(self, path: str) -> dict:
+            if "Has%20Role" in path:
+                return {
+                    "data": [
+                        {"parent": "cashier@diva.local", "role": "POSNext Cashier"},
+                        {"parent": "owner@example.com", "role": "Nexus POS Manager"},
+                        {"parent": "disabled@example.com", "role": "POSNext Cashier"},
+                        {"parent": "diva-ops", "role": "POSNext Cashier"},
+                    ]
+                }
+            return {
+                "data": [
+                    {"name": "Administrator"},
+                    {"name": "cashier@diva.local"},
+                    {"name": "owner@example.com"},
+                ]
+            }
+
+    records = [
+        {
+            "doctype": "POS Profile",
+            "match": {"name": "Diva Counter"},
+            "children_from_roles": {
+                "applicable_for_users": {"roles": ["POSNext Cashier", "Nexus POS Manager"]}
+            },
+        }
+    ]
+    assert fetch_role_users(RoleClient(), records) == {
+        "Nexus POS Manager": ["owner@example.com"],
+        "POSNext Cashier": ["cashier@diva.local"],
+    }
 
 
 def test_plan_records_delete_and_missing_delete_noop() -> None:

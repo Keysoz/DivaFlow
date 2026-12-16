@@ -2790,8 +2790,11 @@ records:
       default_price_list: Standard Selling
       disabled: 0
 
-  # DEC-163: one counter profile. Empty applicable_for_users means every user
-  # with POS access may open it; staff users are created per site, not in git.
+  # DEC-163: one counter profile. POS Next lists profiles by an inner join on
+  # POS Profile User, so an empty applicable_for_users hides the profile from
+  # every cashier. Staff users are created per site, not in git: apply.py
+  # resolves the enabled users holding these roles (plus Administrator) at
+  # apply time and writes a default POS Profile User row for each.
   - doctype: POS Profile
     match: { name: Diva Counter }
     set:
@@ -2828,7 +2831,11 @@ records:
         - { mode_of_payment: InstaPay, default: 0, allow_in_returns: 0 }
         - { mode_of_payment: ECash, default: 0, allow_in_returns: 0 }
         - { mode_of_payment: WePay, default: 0, allow_in_returns: 0 }
-      applicable_for_users: []
+    children_from_roles:
+      applicable_for_users:
+        roles: [POSNext Cashier, Nexus POS Manager]
+        include_users: [Administrator]
+        set: { default: 1 }
 
   # Arabic for the one new quick-entry label/description (DEC-79).
   - doctype: Translation

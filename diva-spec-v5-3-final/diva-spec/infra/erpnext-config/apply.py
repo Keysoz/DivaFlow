@@ -209,6 +209,35 @@ def _record_key(entry: dict[str, Any]) -> str:
     return doctype + "::" + json.dumps(entry["match"], sort_keys=True)
 
 
+def _role_children_rows(
+    spec: dict[str, Any], role_users: dict[str, list[str]]
+) -> list[dict[str, Any]]:
+    """Resolve a children_from_roles spec into child table rows.
+
+    Users are site-specific and never listed in git, so rows are built from
+    enabled users holding the configured roles plus any explicit docnames.
+    The result is sorted so repeated runs are stable.
+    """
+    users = {str(user) for user in spec.get("include_users") or []}
+    for role in spec.get("roles") or []:
+        users.update(str(user) for user in role_users.get(str(role), []))
+    extra = {key: value for key, value in (spec.get("set") or {}).items() if key != "user"}
+    return [{"user": user, **extra} for user in sorted(users)]
+
+
+def _desired_children(
+    entry: dict[str, Any], role_users: dict[str, list[str]]
+) -> dict[str, list[dict[str, Any]]]:
+    children = {
+        str(key): [dict(row) for row in rows] for key, rows in (entry.get("children") or {}).items()
+    }
+    for key, spec in (entry.get("children_from_roles") or {}).items():
+        if key in children:
+            raise ValueError(f"Record {entry.get('match')} defines child table {key} twice")
+        children[str(key)] = _role_children_rows(spec, role_users)
+    return children
+
+
 PRINT_FORMAT_FIELDS = (
     "doc_type",
     "print_format_type",
@@ -295,8 +324,11 @@ def _rows_equal(current: Any, desired: list[dict[str, Any]]) -> bool:
 
 
 def plan_records(
-    entries: list[dict[str, Any]], existing: dict[str, dict[str, Any]]
+    entries: list[dict[str, Any]],
+    existing: dict[str, dict[str, Any]],
+    role_users: dict[str, list[str]] | None = None,
 ) -> list[Action]:
+    role_users = role_users or {}
     actions: list[Action] = []
     for entry in entries:
         key = _record_key(entry)
@@ -316,7 +348,7 @@ def plan_records(
                 )
             continue
         flat = entry.get("set") or {}
-        children = entry.get("children") or {}
+        children = _desired_children(entry, role_users)
         desired: dict[str, Any] = {k: _normalize(v) for k, v in flat.items()}
         for child_key, rows in children.items():
             desired[child_key] = [
@@ -552,13 +584,14 @@ def fetch_existing_records(
             *match.keys(),
             *(entry.get("set") or {}).keys(),
             *(entry.get("children") or {}).keys(),
+            *(entry.get("children_from_roles") or {}).keys(),
         ):
             if name not in fields:
                 fields.append(name)
         rows = client.get("/api/resource/" + _quoted(doctype) + _query(filters, fields))["data"]
         if rows:
             record = rows[0]
-            if entry.get("children"):
+            if entry.get("children") or entry.get("children_from_roles"):
                 # The list endpoint omits child tables; fetch the document so
                 # a second run compares the real rows instead of None.
                 record = client.get(
@@ -566,6 +599,41 @@ def fetch_existing_records(
                 )["data"]
             existing[_record_key(entry)] = record
     return existing
+
+
+def fetch_role_users(client: Client, records: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Enabled User docnames that hold each role used by children_from_roles.
+
+    `Has Role` also has rows whose parent is a Page/Report/Workspace; only
+    parents that are enabled users count. Disabled and Website users are
+    excluded so the POS Profile never lists someone who cannot log in.
+    """
+    specs = [
+        spec for entry in records for spec in (entry.get("children_from_roles") or {}).values()
+    ]
+    roles = sorted({str(role) for spec in specs for role in (spec.get("roles") or [])})
+    if not roles:
+        return {}
+    rows = client.get(
+        "/api/resource/"
+        + _quoted("Has Role")
+        + _query([["role", "in", roles]], ["parent", "role"])
+        + "&limit_page_length=0"
+    )["data"]
+    users = client.get(
+        "/api/resource/"
+        + _quoted("User")
+        + _query([["enabled", "=", 1], ["user_type", "=", "System User"]], ["name"])
+        + "&limit_page_length=0"
+    )["data"]
+    enabled = {str(row["name"]) for row in users}
+    by_role: dict[str, set[str]] = {role: set() for role in roles}
+    for row in rows:
+        parent = str(row.get("parent"))
+        role = str(row.get("role"))
+        if parent in enabled and role in by_role:
+            by_role[role].add(parent)
+    return {role: sorted(members) for role, members in by_role.items()}
 
 
 def fetch_existing_sweeps(
@@ -699,7 +767,9 @@ def apply_actions(
     entries_by_target: dict[str, dict[str, Any]],
     singles_by_target: dict[str, dict[str, Any]],
     records_by_key: dict[str, dict[str, Any]],
+    role_users: dict[str, list[str]] | None = None,
 ) -> None:
+    role_users = role_users or {}
     for action in actions:
         if action.action in {"noop", "missing"}:
             continue
@@ -802,7 +872,7 @@ def apply_actions(
                 client.delete("/api/resource/" + _quoted(doctype) + "/" + _quoted(name))
                 continue
             record_payload: dict[str, Any] = dict(record_entry.get("set") or {})
-            for child_key, rows in (record_entry.get("children") or {}).items():
+            for child_key, rows in _desired_children(record_entry, role_users).items():
                 record_payload[child_key] = [dict(row) for row in rows]
             if action.action == "create":
                 client.post(
@@ -961,6 +1031,7 @@ def main() -> int:
     existing_ws = fetch_existing_workspaces(client, [w["name"] for w in workspaces])
     existing_singles = fetch_existing_singles(client, singles)
     existing_records = fetch_existing_records(client, records)
+    role_users = fetch_role_users(client, records)
     existing_sweeps = fetch_existing_sweeps(client, record_sweeps)
     standard_perms = fetch_standard_permissions(client, permission_mirrors)
     custom_perms = fetch_custom_permissions(client, permission_mirrors)
@@ -977,7 +1048,7 @@ def main() -> int:
         + plan_print_formats(print_formats, existing_print_formats)
         # Records and sweeps before singles: singles can point at records
         # created here (for example Stock Settings.item_group expects General).
-        + plan_records(records, existing_records)
+        + plan_records(records, existing_records, role_users)
         + plan_record_sweeps(record_sweeps, existing_sweeps)
         + plan_singles(singles, existing_singles)
         + plan_permission_mirrors(standard_perms, custom_perms)
@@ -997,7 +1068,14 @@ def main() -> int:
         entries_by_target = {f"{e['doctype']}.{e['fieldname']}.{e['property']}": e for e in entries}
         singles_by_target = {f"{e['doctype']}.{e['field']}": e for e in singles}
         records_by_key = {_record_key(e): e for e in records}
-        apply_actions(client, changed, entries_by_target, singles_by_target, records_by_key)
+        apply_actions(
+            client,
+            changed,
+            entries_by_target,
+            singles_by_target,
+            records_by_key,
+            role_users,
+        )
         print("applied")
     elif not args.apply:
         print("dry run (use --apply to write)")

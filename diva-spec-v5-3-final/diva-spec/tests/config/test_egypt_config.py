@@ -146,7 +146,13 @@ def test_price_lists_warehouses_and_counter_profile() -> None:
     payments = profile["children"]["payments"]
     assert len(payments) == 7
     assert [row["mode_of_payment"] for row in payments if row["default"]] == ["Cash"]
-    assert profile["children"]["applicable_for_users"] == []
+    # POS Next requires a POS Profile User row for the signed-in user; staff
+    # users are per-site, so the rows are resolved from roles at apply time.
+    assert "applicable_for_users" not in profile["children"]
+    role_children = profile["children_from_roles"]["applicable_for_users"]
+    assert role_children["roles"] == ["POSNext Cashier", "Nexus POS Manager"]
+    assert role_children["include_users"] == ["Administrator"]
+    assert role_children["set"] == {"default": 1}
 
 
 def test_settings_singles_and_workspace_trims() -> None:

@@ -226,11 +226,36 @@ def _check_pos_price_list(doc) -> None:
 	if not doc.get("pos_profile"):
 		frappe.throw(_("A POS sale must have a POS profile."), frappe.ValidationError)
 	expected = frappe.db.get_value("POS Profile", doc.pos_profile, "selling_price_list")
-	if expected and doc.selling_price_list != expected:
-		frappe.throw(
-			_("This POS profile must use the {0} price list.").format(expected),
-			frappe.ValidationError,
+	if not expected or doc.selling_price_list == expected:
+		return
+	# ERPNext's SalesInvoice.set_pos_fields(for_validate=True) prefers the
+	# customer's (or customer group's) default price list over the profile, so
+	# a counter sale to a customer with another default arrives here carrying
+	# that list even though POS Next priced every line from the profile list.
+	# Re-apply the profile list in exactly that case; any other mismatch is a
+	# real violation and is still rejected.
+	customer = (
+		frappe.db.get_value(
+			"Customer",
+			doc.customer,
+			["default_price_list", "customer_group"],
+			as_dict=True,
 		)
+		or {}
+	)
+	group_default = (
+		frappe.db.get_value("Customer Group", customer.get("customer_group"), "default_price_list")
+		if customer.get("customer_group")
+		else None
+	)
+	customer_defaults = {customer.get("default_price_list"), group_default}
+	if not doc.selling_price_list or doc.selling_price_list in customer_defaults:
+		doc.selling_price_list = expected
+		return
+	frappe.throw(
+		_("This POS profile must use the {0} price list.").format(expected),
+		frappe.ValidationError,
+	)
 
 
 def _check_discount(doc, consume: bool = True) -> None:

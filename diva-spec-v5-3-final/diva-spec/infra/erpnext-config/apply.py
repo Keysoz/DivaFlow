@@ -40,6 +40,8 @@ class Action:
 def _normalize(value: Any) -> str:
     if isinstance(value, bool):
         return "1" if value else "0"
+    if isinstance(value, (int, float)) and float(value).is_integer():
+        return str(int(value))
     return str(value)
 
 
@@ -207,6 +209,35 @@ def _record_key(entry: dict[str, Any]) -> str:
     return doctype + "::" + json.dumps(entry["match"], sort_keys=True)
 
 
+def _role_children_rows(
+    spec: dict[str, Any], role_users: dict[str, list[str]]
+) -> list[dict[str, Any]]:
+    """Resolve a children_from_roles spec into child table rows.
+
+    Users are site-specific and never listed in git, so rows are built from
+    enabled users holding the configured roles plus any explicit docnames.
+    The result is sorted so repeated runs are stable.
+    """
+    users = {str(user) for user in spec.get("include_users") or []}
+    for role in spec.get("roles") or []:
+        users.update(str(user) for user in role_users.get(str(role), []))
+    extra = {key: value for key, value in (spec.get("set") or {}).items() if key != "user"}
+    return [{"user": user, **extra} for user in sorted(users)]
+
+
+def _desired_children(
+    entry: dict[str, Any], role_users: dict[str, list[str]]
+) -> dict[str, list[dict[str, Any]]]:
+    children = {
+        str(key): [dict(row) for row in rows] for key, rows in (entry.get("children") or {}).items()
+    }
+    for key, spec in (entry.get("children_from_roles") or {}).items():
+        if key in children:
+            raise ValueError(f"Record {entry.get('match')} defines child table {key} twice")
+        children[str(key)] = _role_children_rows(spec, role_users)
+    return children
+
+
 PRINT_FORMAT_FIELDS = (
     "doc_type",
     "print_format_type",
@@ -265,20 +296,72 @@ def _summary(values: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in values.items() if key not in {"_html_sha", "html"}}
 
 
+def _rows_equal(current: Any, desired: list[dict[str, Any]]) -> bool:
+    """Compare child-table rows as an order-independent multiset.
+
+    Server-added fields (name, idx, parent, ...) are ignored so a second run is
+    a no-op even though Frappe returns extra columns for every child row. Row
+    order is not significant, so a server-side reorder does not cause a
+    perpetual update.
+    """
+    current_rows = current or []
+    if not isinstance(current_rows, list) or len(current_rows) != len(desired):
+        return False
+    if any(not isinstance(row, dict) for row in current_rows):
+        return False
+    keys = sorted({key for row in desired for key in row})
+
+    def signature(row: dict[str, Any]) -> str:
+        return json.dumps(
+            {key: _normalize(row.get(key)) for key in keys},
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+
+    return sorted(signature(row) for row in current_rows) == sorted(
+        signature(row) for row in desired
+    )
+
+
 def plan_records(
-    entries: list[dict[str, Any]], existing: dict[str, dict[str, Any]]
+    entries: list[dict[str, Any]],
+    existing: dict[str, dict[str, Any]],
+    role_users: dict[str, list[str]] | None = None,
 ) -> list[Action]:
+    role_users = role_users or {}
     actions: list[Action] = []
     for entry in entries:
         key = _record_key(entry)
-        desired = {k: _normalize(v) for k, v in entry["set"].items()}
+        kind = "record:" + entry["doctype"]
+        if entry.get("delete"):
+            if key in existing:
+                actions.append(Action(kind, key, "delete", existing[key], None))
+            else:
+                actions.append(
+                    Action(
+                        kind,
+                        key,
+                        "noop",
+                        None,
+                        {"_note": "missing; delete -> already absent"},
+                    )
+                )
+            continue
+        flat = entry.get("set") or {}
+        children = _desired_children(entry, role_users)
+        desired: dict[str, Any] = {k: _normalize(v) for k, v in flat.items()}
+        for child_key, rows in children.items():
+            desired[child_key] = [
+                {row_key: _normalize(row_value) for row_key, row_value in row.items()}
+                for row in rows
+            ]
         if key not in existing:
             if not entry.get("create", True):
                 # create: false — the pipeline only updates records that already
                 # exist (e.g. a named staff user); a missing record is left alone.
                 actions.append(
                     Action(
-                        "record:" + entry["doctype"],
+                        kind,
                         key,
                         "noop",
                         None,
@@ -286,13 +369,56 @@ def plan_records(
                     )
                 )
                 continue
-            actions.append(Action("record:" + entry["doctype"], key, "create", None, desired))
+            actions.append(Action(kind, key, "create", None, desired))
             continue
         current = existing[key]
-        if any(_normalize(current.get(k)) != v for k, v in desired.items()):
-            actions.append(Action("record:" + entry["doctype"], key, "update", current, desired))
+        changed = any(_normalize(current.get(k)) != _normalize(v) for k, v in flat.items()) or any(
+            not _rows_equal(current.get(child_key), rows) for child_key, rows in children.items()
+        )
+        if changed:
+            actions.append(Action(kind, key, "update", current, desired))
         else:
-            actions.append(Action("record:" + entry["doctype"], key, "noop", current, desired))
+            actions.append(Action(kind, key, "noop", current, desired))
+    return actions
+
+
+def plan_record_sweeps(
+    entries: list[dict[str, Any]], existing: dict[str, list[dict[str, Any]]]
+) -> list[Action]:
+    """Bulk-disable records that carry a plain on/off field (e.g. UOM.enabled).
+
+    `keep` lists the record names that stay untouched; every other row gets
+    `set` applied. Missing records and kept rows produce no action so the
+    sweep stays idempotent across fresh installs and existing sites.
+    """
+    actions: list[Action] = []
+    for entry in entries:
+        doctype = str(entry["doctype"])
+        keep = {str(name) for name in entry.get("keep") or []}
+        match = entry.get("match") or {}
+        values = entry.get("set") or {}
+        for row in existing.get(doctype, []):
+            name = str(row.get("name"))
+            if name in keep:
+                continue
+            if any(_normalize(row.get(key)) != _normalize(value) for key, value in match.items()):
+                continue
+            current = {key: row.get(key) for key in values}
+            if any(
+                _normalize(current.get(key)) != _normalize(value) for key, value in values.items()
+            ):
+                action = "update"
+            else:
+                action = "noop"
+            actions.append(
+                Action(
+                    "record_sweep",
+                    f"{doctype}::{name}",
+                    action,
+                    current,
+                    dict(values),
+                )
+            )
     return actions
 
 
@@ -316,7 +442,14 @@ class Client:
         cooker = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cooker))
 
-    def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        retry: bool = True,
+    ) -> Any:
         data = None
         headers = dict(self.headers)
         if payload is not None:
@@ -326,7 +459,10 @@ class Client:
         # recycle mid-run surfaces as nginx 502/503/504 (or a refused
         # connection) and must not abort the whole plan. Retry those
         # transient failures with backoff; real 4xx/5xx errors still fail fast.
-        for attempt in range(len(RETRY_DELAYS) + 1):
+        # Non-idempotent writes can opt out (`retry=False`) so a lost response
+        # never duplicates a created document.
+        attempts = len(RETRY_DELAYS) + 1 if retry else 1
+        for attempt in range(attempts):
             request = urllib.request.Request(
                 self.base + path, data=data, headers=headers, method=method
             )
@@ -334,13 +470,14 @@ class Client:
                 with self.opener.open(request, timeout=120) as response:
                     return json.loads(response.read() or b"{}")
             except urllib.error.HTTPError as exc:
-                if exc.code not in TRANSIENT_STATUS_CODES or attempt == len(RETRY_DELAYS):
+                if exc.code not in TRANSIENT_STATUS_CODES or attempt == attempts - 1:
                     message = f"{method} {path} failed: {exc.code} {exc.read()[:200]!r}"
                     raise ApiError(message, exc.code) from exc
             except urllib.error.URLError as exc:
-                if attempt == len(RETRY_DELAYS):
+                if attempt == attempts - 1:
                     raise ApiError(f"{method} {path} failed: {exc.reason}", 0) from exc
-            time.sleep(RETRY_DELAYS[attempt])
+            if attempt < attempts - 1:
+                time.sleep(RETRY_DELAYS[attempt])
 
     def get(self, path: str) -> Any:
         return self._request("GET", path)
@@ -348,8 +485,11 @@ class Client:
     def put(self, path: str, payload: dict[str, Any]) -> Any:
         return self._request("PUT", path, payload)
 
-    def post(self, path: str, payload: dict[str, Any]) -> Any:
-        return self._request("POST", path, payload)
+    def post(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> Any:
+        return self._request("POST", path, payload, retry=retry)
+
+    def delete(self, path: str) -> Any:
+        return self._request("DELETE", path)
 
 
 def _quoted(value: str) -> str:
@@ -436,11 +576,89 @@ def fetch_existing_records(
     existing: dict[str, dict[str, Any]] = {}
     for entry in entries:
         doctype = entry["doctype"]
-        filters = [[k, "=", v] for k, v in entry["match"].items()]
-        fields = ["name", *entry["match"].keys(), *entry["set"].keys()]
+        match = entry.get("match") or {}
+        filters = [[k, "=", v] for k, v in match.items()]
+        fields: list[str] = []
+        for name in (
+            "name",
+            *match.keys(),
+            *(entry.get("set") or {}).keys(),
+            *(entry.get("children") or {}).keys(),
+            *(entry.get("children_from_roles") or {}).keys(),
+        ):
+            if name not in fields:
+                fields.append(name)
         rows = client.get("/api/resource/" + _quoted(doctype) + _query(filters, fields))["data"]
         if rows:
-            existing[_record_key(entry)] = rows[0]
+            record = rows[0]
+            if entry.get("children") or entry.get("children_from_roles"):
+                # The list endpoint omits child tables; fetch the document so
+                # a second run compares the real rows instead of None.
+                record = client.get(
+                    "/api/resource/" + _quoted(doctype) + "/" + _quoted(str(record["name"]))
+                )["data"]
+            existing[_record_key(entry)] = record
+    return existing
+
+
+def fetch_role_users(client: Client, records: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Enabled User docnames that hold each role used by children_from_roles.
+
+    `Has Role` also has rows whose parent is a Page/Report/Workspace; only
+    parents that are enabled users count. Disabled and Website users are
+    excluded so the POS Profile never lists someone who cannot log in.
+    """
+    specs = [
+        spec for entry in records for spec in (entry.get("children_from_roles") or {}).values()
+    ]
+    roles = sorted({str(role) for spec in specs for role in (spec.get("roles") or [])})
+    if not roles:
+        return {}
+    rows = client.get(
+        "/api/resource/"
+        + _quoted("Has Role")
+        + _query([["role", "in", roles]], ["parent", "role"])
+        + "&limit_page_length=0"
+    )["data"]
+    users = client.get(
+        "/api/resource/"
+        + _quoted("User")
+        + _query([["enabled", "=", 1], ["user_type", "=", "System User"]], ["name"])
+        + "&limit_page_length=0"
+    )["data"]
+    enabled = {str(row["name"]) for row in users}
+    by_role: dict[str, set[str]] = {role: set() for role in roles}
+    for row in rows:
+        parent = str(row.get("parent"))
+        role = str(row.get("role"))
+        if parent in enabled and role in by_role:
+            by_role[role].add(parent)
+    return {role: sorted(members) for role, members in by_role.items()}
+
+
+def fetch_existing_sweeps(
+    client: Client, entries: list[dict[str, Any]]
+) -> dict[str, list[dict[str, Any]]]:
+    existing: dict[str, list[dict[str, Any]]] = {}
+    by_doctype: dict[str, list[dict[str, Any]]] = {}
+    for entry in entries:
+        by_doctype.setdefault(str(entry["doctype"]), []).append(entry)
+    for doctype, related in by_doctype.items():
+        fields: list[str] = ["name"]
+        for entry in related:
+            for name in entry.get("match") or {}:
+                if name not in fields:
+                    fields.append(name)
+            for name in entry.get("set") or {}:
+                if name not in fields:
+                    fields.append(name)
+        existing[doctype] = client.get(
+            "/api/resource/"
+            + _quoted(doctype)
+            + "?fields="
+            + _quoted(json.dumps(fields))
+            + "&limit_page_length=0"
+        )["data"]
     return existing
 
 
@@ -549,7 +767,9 @@ def apply_actions(
     entries_by_target: dict[str, dict[str, Any]],
     singles_by_target: dict[str, dict[str, Any]],
     records_by_key: dict[str, dict[str, Any]],
+    role_users: dict[str, list[str]] | None = None,
 ) -> None:
+    role_users = role_users or {}
     for action in actions:
         if action.action in {"noop", "missing"}:
             continue
@@ -567,7 +787,7 @@ def apply_actions(
                 "property_type": entry.get("property_type", "Check"),
             }
             if action.action == "create":
-                client.post("/api/resource/" + _quoted("Property Setter"), payload)
+                client.post("/api/resource/" + _quoted("Property Setter"), payload, retry=False)
             else:
                 if fieldname:
                     filters = [
@@ -609,7 +829,7 @@ def apply_actions(
                     action.desired,
                 )
             else:
-                client.post("/api/resource/" + _quoted("Custom Field"), payload)
+                client.post("/api/resource/" + _quoted("Custom Field"), payload, retry=False)
         elif action.kind == "docperm":
             doctype, role, permlevel = action.target.split("::")
             payload = {
@@ -627,7 +847,7 @@ def apply_actions(
                     action.desired,
                 )
             else:
-                client.post("/api/resource/" + _quoted("Custom DocPerm"), payload)
+                client.post("/api/resource/" + _quoted("Custom DocPerm"), payload, retry=False)
         elif action.kind == "print_format":
             payload = {
                 "name": action.target,
@@ -641,23 +861,37 @@ def apply_actions(
                     payload,
                 )
             else:
-                client.post("/api/resource/" + _quoted("Print Format"), payload)
+                client.post("/api/resource/" + _quoted("Print Format"), payload, retry=False)
         elif action.kind.startswith("record:"):
             doctype = action.kind.split(":", 1)[1]
             record_entry = records_by_key.get(action.target)
             if record_entry is None:
                 continue
+            if action.action == "delete":
+                name = action.current.get("name")
+                client.delete("/api/resource/" + _quoted(doctype) + "/" + _quoted(name))
+                continue
+            record_payload: dict[str, Any] = dict(record_entry.get("set") or {})
+            for child_key, rows in _desired_children(record_entry, role_users).items():
+                record_payload[child_key] = [dict(row) for row in rows]
             if action.action == "create":
                 client.post(
                     "/api/resource/" + _quoted(doctype),
-                    {**record_entry["match"], **record_entry["set"]},
+                    {**(record_entry.get("match") or {}), **record_payload},
+                    retry=False,
                 )
             else:
                 name = action.current.get("name")
                 client.put(
                     "/api/resource/" + _quoted(doctype) + "/" + _quoted(name),
-                    record_entry["set"],
+                    record_payload,
                 )
+        elif action.kind == "record_sweep":
+            doctype, name = action.target.split("::", 1)
+            client.put(
+                "/api/resource/" + _quoted(doctype) + "/" + _quoted(name),
+                dict(action.desired or {}),
+            )
         elif action.kind == "user_roles":
             rows = list(action.current.get("roles") or [])
             wanted = set(action.desired.get("roles") or [])
@@ -680,17 +914,25 @@ def _short(value: Any, limit: int = 160) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-IDENTITY_PLACEHOLDERS = ("{company}", "{abbr}")
+IDENTITY_PLACEHOLDERS = ("{company}", "{abbr}", "{company_phone}")
 
 
-def _substitute(value: Any, company: str, abbr: str) -> Any:
-    """Return a copy of the config with {company} and {abbr} replaced (PROD-22)."""
+def _substitute(value: Any, company: str, abbr: str, company_phone: str = "") -> Any:
+    """Return a copy of the config with the identity placeholders replaced (PROD-22).
+
+    `{company_phone}` is the Company `phone_no`: the default counter customer
+    carries the shop's number, and that differs per site just like the name.
+    """
     if isinstance(value, dict):
-        return {key: _substitute(item, company, abbr) for key, item in value.items()}
+        return {key: _substitute(item, company, abbr, company_phone) for key, item in value.items()}
     if isinstance(value, list):
-        return [_substitute(item, company, abbr) for item in value]
+        return [_substitute(item, company, abbr, company_phone) for item in value]
     if isinstance(value, str):
-        return value.replace("{company}", company).replace("{abbr}", abbr)
+        return (
+            value.replace("{company}", company)
+            .replace("{abbr}", abbr)
+            .replace("{company_phone}", company_phone)
+        )
     return value
 
 
@@ -730,6 +972,17 @@ def resolve_identity(client: Client, company: str | None, abbr: str | None) -> t
     return str(name), str(abbreviation)
 
 
+def resolve_company_phone(client: Client, company: str) -> str:
+    """The Company's phone number, or an empty string when it has none.
+
+    Used by `{company_phone}`: the shop's number is site data, so it is read
+    from the Company instead of being committed to `config.yaml`.
+    """
+    path = "/api/resource/" + _quoted("Company") + "/" + _quoted(company)
+    record = client.get(path).get("data") or {}
+    return str(record.get("phone_no") or "")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -737,7 +990,7 @@ def main() -> int:
     parser.add_argument("--company", help="Value for {company} (default: the site's company)")
     parser.add_argument("--abbr", help="Value for {abbr} (default: the site's abbreviation)")
     parser.add_argument(
-        "--strict", action="store_true", help="fail if a {company}/{abbr} placeholder is unresolved"
+        "--strict", action="store_true", help="fail if an identity placeholder is unresolved"
     )
     args = parser.parse_args()
 
@@ -759,7 +1012,7 @@ def main() -> int:
         client.post("/api/method/login", {"usr": user, "pwd": password})
 
     company, abbr = resolve_identity(client, args.company, args.abbr)
-    config = _substitute(config, company, abbr)
+    config = _substitute(config, company, abbr, resolve_company_phone(client, company))
     if args.strict:
         missing = _unresolved_placeholders(config)
         if missing:
@@ -769,6 +1022,7 @@ def main() -> int:
     workspaces = config.get("workspaces", [])
     singles = config.get("singles", [])
     records = config.get("records", [])
+    record_sweeps = config.get("record_sweeps", [])
     permission_mirrors = config.get("permission_mirrors", [])
     custom_fields = config.get("custom_fields", [])
     user_roles = config.get("user_roles", [])
@@ -796,6 +1050,8 @@ def main() -> int:
     existing_ws = fetch_existing_workspaces(client, [w["name"] for w in workspaces])
     existing_singles = fetch_existing_singles(client, singles)
     existing_records = fetch_existing_records(client, records)
+    role_users = fetch_role_users(client, records)
+    existing_sweeps = fetch_existing_sweeps(client, record_sweeps)
     standard_perms = fetch_standard_permissions(client, permission_mirrors)
     custom_perms = fetch_custom_permissions(client, permission_mirrors)
     existing_print_formats = fetch_existing_print_formats(
@@ -806,10 +1062,15 @@ def main() -> int:
     actions = (
         plan_property_setters(entries, existing_ps)
         + plan_workspaces(workspaces, existing_ws)
-        + plan_singles(singles, existing_singles)
-        + plan_records(records, existing_records)
-        + plan_permission_mirrors(standard_perms, custom_perms)
+        # Print formats before records: a POS Profile record points at Diva
+        # Receipt 80mm, which must exist on a fresh install.
         + plan_print_formats(print_formats, existing_print_formats)
+        # Records and sweeps before singles: singles can point at records
+        # created here (for example Stock Settings.item_group expects General).
+        + plan_records(records, existing_records, role_users)
+        + plan_record_sweeps(record_sweeps, existing_sweeps)
+        + plan_singles(singles, existing_singles)
+        + plan_permission_mirrors(standard_perms, custom_perms)
         + plan_custom_fields(custom_fields, existing_custom_fields)
         + plan_user_roles(user_roles, existing_user_roles)
     )
@@ -819,14 +1080,21 @@ def main() -> int:
             f"{action.action:8} {action.kind:15} {action.target}  "
             f"current={_short(action.current)} desired={_short(action.desired)}"
         )
-    changed = [a for a in actions if a.action in {"create", "update"}]
+    changed = [a for a in actions if a.action in {"create", "update", "delete"}]
     print(f"\n{len(changed)} change(s), {len(actions) - len(changed)} no-op/missing")
 
     if args.apply and changed:
         entries_by_target = {f"{e['doctype']}.{e['fieldname']}.{e['property']}": e for e in entries}
         singles_by_target = {f"{e['doctype']}.{e['field']}": e for e in singles}
         records_by_key = {_record_key(e): e for e in records}
-        apply_actions(client, changed, entries_by_target, singles_by_target, records_by_key)
+        apply_actions(
+            client,
+            changed,
+            entries_by_target,
+            singles_by_target,
+            records_by_key,
+            role_users,
+        )
         print("applied")
     elif not args.apply:
         print("dry run (use --apply to write)")

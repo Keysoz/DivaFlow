@@ -47,7 +47,7 @@ def test_stock_settings_pin_negative_off_reservations_and_fefo() -> None:
     assert singles[("Stock Settings", "pick_serial_and_batch_based_on")] == "Expiry"
 
 
-def test_item_form_keeps_batch_fields_and_two_top_groups_exist() -> None:
+def test_item_form_keeps_batch_fields_and_one_group_exists() -> None:
     cfg = _config()
     parsed = cfg.get("property_setters") or []
     field_orders = [
@@ -59,12 +59,12 @@ def test_item_form_keeps_batch_fields_and_two_top_groups_exist() -> None:
     order = json.loads(field_orders[-1])
     for kept in ("has_batch_no", "has_expiry_date", "valuation_method", "stock_uom"):
         assert kept in order, kept
-    groups = {
+    created_groups = {
         record["match"]["item_group_name"]
         for record in cfg["records"]
-        if record.get("doctype") == "Item Group"
+        if record.get("doctype") == "Item Group" and not record.get("delete")
     }
-    assert {"Accessories", "Cosmetics"} <= groups
+    assert created_groups == {"General"}
 
 
 def test_supplier_payments_and_payables_are_wired() -> None:

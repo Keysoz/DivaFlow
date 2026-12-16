@@ -94,3 +94,11 @@ def test_retry_applies_to_writes_too() -> None:
     assert client.put("/api/resource/Item/X", {"value": "1"}) == {"data": []}
     assert opener.calls == 2
     assert json.loads(b"{}") == {}
+
+
+def test_non_idempotent_post_can_opt_out_of_retry() -> None:
+    client, opener = _client([_http_error(503)])
+    with pytest.raises(ApiError) as excinfo:
+        client.post("/api/resource/Stock%20Entry", {"items": []}, retry=False)
+    assert excinfo.value.code == 503
+    assert opener.calls == 1

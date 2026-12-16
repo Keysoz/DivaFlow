@@ -20,10 +20,22 @@ def _pin_patch() -> str:
     return matches[0].read_text(encoding="utf-8")
 
 
-def test_patch_series_has_22_patches_ending_with_the_pin_dialog() -> None:
+def test_patch_series_has_23_patches_ending_with_the_exact_quick_amount() -> None:
     patches = sorted(PATCHES.glob("*.patch"))
-    assert len(patches) == 22
-    assert patches[-1].name.startswith("0022-")
+    assert len(patches) == 23
+    assert patches[-2].name.startswith("0022-")
+    assert patches[-1].name.startswith("0023-")
+
+
+def test_quick_amount_patch_starts_with_the_exact_invoice_total() -> None:
+    """DEC-163 follow-up: one tap pays the bill, cash included."""
+    matches = sorted(PATCHES.glob("0023-*.patch"))
+    assert len(matches) == 1, matches
+    patch = matches[0].read_text(encoding="utf-8")
+    assert "useQuickAmounts(remainingAmount)" in patch
+    assert "roundCurrency(remaining)" in patch
+    assert "Math.ceil(remaining)" in patch  # removed line, kept in the diff context
+    assert "isLastMethodCash" in patch
 
 
 def test_pin_patch_wires_dialog_token_and_csrf() -> None:

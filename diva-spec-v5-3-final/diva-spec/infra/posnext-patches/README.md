@@ -32,6 +32,8 @@ Patches we apply on top of the vendor app **POS Next by BrainWise** (`pos_next`,
 | 19 | `feat(apps): show the POS Next tile to the administrator only` | DEC-105 (supersedes the tile half of 0018): the Administrator / System Manager sees every app on the apps screen; every other user sees ERPNext and Diva Store and opens the till from the Diva Store dashboard. |
 | 20 | `feat(theme): Diva navy + Cairo via CSS variables` | BRAND-04/DEC-134: two-file theme — bundled Cairo `@font-face` (served from `custom_reports` assets, no CDN) plus frappe-ui variable overrides (`--blue-500/600/700`, `--surface-blue-3`, `--ink-blue-3`) and a Tailwind palette override for the blue scale in `POS/src/index.css` + `POS/tailwind.config.js` (utilities compile to literal colours, so variables alone do not recolor them), all mapped to the Diva Navy tokens. No component or behaviour change; rebases cleanly on the pinned tag. |
 | 21 | `feat(pos): catalog codes in search, cards and product create` | DEC-145: item search matches the repeatable `custom_catalog_code` (server SQL in `get_items`, relevance just below exact name, and the offline worker index/score), item cards + table + scan card display it, the product form gains an **Item Code** field, and `save_product` stores it as the catalog code instead of minting `POS-ITEM-.#####` (the `DIV-ITEM-.#####` internal ID comes from `diva_guard`). Every touch is guarded by `has_field`, so a site without the field keeps the old behaviour. |
+| 22 | `feat(pos): manager PIN approval dialog for discounts` | DEC-153: above the cashier limit the payment flow opens **ManagerPinDialog**, posts the PIN to `diva_guard.api.approve_discount`, sends the returned `X-Diva-Override-Token` with the invoice (CSRF header included) and shows the Arabic approval string. The dialog is registered so Escape and the shortcut guard treat it like the other custom popups. |
+| 23 | `feat(pos): exact invoice total as the first quick amount` | DEC-163 follow-up: `useQuickAmounts` puts the exact remaining total first for every payment method, Cash included (the vendor rounded cash up to the next whole pound). The first quick-amount button therefore pays the bill in one tap; no backend change. |
 
 ## Apply
 
@@ -69,6 +71,8 @@ The production packaging (Node build stage in the image, asset deployment) belon
 13. Invoice Management -> View shows **Print** and one **Share** menu holding **Download PDF** and **Open in WhatsApp** for a submitted invoice; Download opens the Diva A4 print preview with `trigger_print=1`; WhatsApp opens a `wa.me` link with the normalized number and the message in the POS language; drafts and local-only invoices hide the whole Share menu.
 14. The POS Next app tile is visible to the cashier (`POSNext Cashier`), the managers and System Manager (not only System Manager), so they can open POS Next from the apps screen.
 15. Theme (BRAND-04): POS accents render in Diva navy (`#1F3A5F` family), Arabic/Latin text uses the bundled Diva Cairo font, and scanning, cart, payment and shift dialogs behave exactly as before patch 20.
+16. Discount above the cashier limit opens the manager PIN dialog; a valid PIN completes the sale, a wrong PIN blocks it, and the dialog closes with Escape (DEC-153).
+17. In the payment dialog the **first** quick-amount button shows the exact remaining total for Cash as well as for the other methods; tapping it clears the balance with no rounding (DEC-163 follow-up).
 
 ## Rebase recipe
 

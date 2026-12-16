@@ -12,7 +12,7 @@ from rules_engine.item_import import (
     validate_import_rows,
 )
 
-GROUPS = {"Accessories", "All Item Groups", "Electronics"}
+GROUPS = {"General", "All Item Groups", "Electronics"}
 
 
 def _row(line: int, **values: object) -> dict:
@@ -22,7 +22,7 @@ def _row(line: int, **values: object) -> dict:
 def test_rows_from_sheet_maps_english_and_arabic_headers() -> None:
     values = [
         ["Item Code", "اسم الصنف", "Item Group", "سعر الشراء", "Selling Price", "الكمية"],
-        ["RD-1", "Widget", "Accessories", "120", "144", "5"],
+        ["RD-1", "Widget", "General", "120", "144", "5"],
     ]
     rows = rows_from_sheet(values)
     assert rows == [
@@ -30,7 +30,7 @@ def test_rows_from_sheet_maps_english_and_arabic_headers() -> None:
             "line": 2,
             "catalog_code": "RD-1",
             "item_name": "Widget",
-            "item_group": "Accessories",
+            "item_group": "General",
             "buying_price": "120",
             "selling_price": "144",
             "opening_qty": "5",

@@ -1101,6 +1101,26 @@ workspaces:
   - label: DivaFlow Analytics
     custom_block_name: DivaFlow Analytics
 
+# DEC-163: trim standard workspaces that carry features this shop does not
+# use. Cards are removed through a Custom Workspace snapshot; the base links
+# stay in the app-owned workspace.
+workspace_trims:
+- workspace: Accounting
+  remove_cards:
+  - Banking
+  - Tax & Compliance
+  - Invoicing & Payments
+  - Share Management
+  - Reconciliation
+- workspace: Buying
+  remove_cards:
+  - Subcontracting Reports
+  - Setup
+- workspace: Selling
+  remove_cards:
+  - Sales Team Reports
+  - Pricing
+
 # Append-only shortcuts for the standard ERPNext workspaces (the file above
 # declares Diva's own workspaces; these are merged into the stock ones).
 standard_shortcuts:

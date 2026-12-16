@@ -88,5 +88,15 @@ def test_standard_selling_price_list_is_configured() -> None:
         for record in config["records"]
         if record.get("doctype") == "Price List"
     }
-    assert records["Standard Selling"] == {"selling": 1, "currency": "EGP", "enabled": 1}
-    assert records["Wholesale"] == {"selling": 1, "currency": "EGP", "enabled": 1}
+    assert records["Standard Selling"] == {
+        "buying": 0,
+        "selling": 1,
+        "currency": "EGP",
+        "enabled": 1,
+    }
+    assert records["Wholesale"] == {
+        "buying": 0,
+        "selling": 1,
+        "currency": "EGP",
+        "enabled": 1,
+    }

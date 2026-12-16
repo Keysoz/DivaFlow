@@ -155,6 +155,46 @@ def test_price_lists_warehouses_and_counter_profile() -> None:
     assert role_children["set"] == {"default": 1}
 
 
+def test_default_counter_customer_uses_the_shop_phone_and_cairo() -> None:
+    """DEC-163 follow-up: the walk-in customer is real, complete and site-neutral."""
+    governorate = _record("Governorate", "name", "Cairo")
+    assert governorate["set"] == {"governorate": "Cairo"}
+    customer = _record("Customer", "name", "عميل")
+    assert customer["set"] == {
+        "customer_name": "عميل",
+        "customer_group": "Individual",
+        "territory": "Egypt",
+        "custom_governorate": "Cairo",
+        "default_price_list": "Standard Selling",
+        "customer_primary_contact": "عميل",
+        "mobile_no": "{company_phone}",
+        "disabled": 0,
+    }
+    # Customer.mobile_no is read-only and refilled from the primary contact, so
+    # the number is owned by a Contact created before the Customer.
+    contact = _record("Contact", "name", "عميل")
+    assert contact["set"] == {"first_name": "عميل", "mobile_no": "{company_phone}"}
+    assert contact["children"]["phone_nos"] == [
+        {"phone": "{company_phone}", "is_primary_mobile_no": 1}
+    ]
+    # The linked master and the phone-bearing contact must exist before the
+    # Customer is created or updated.
+    records = _config()["records"]
+    governorate_at = next(i for i, row in enumerate(records) if row.get("doctype") == "Governorate")
+    contact_at = next(
+        i
+        for i, row in enumerate(records)
+        if row.get("doctype") == "Contact" and row["match"].get("name") == "عميل"
+    )
+    customer_at = next(
+        i
+        for i, row in enumerate(records)
+        if row.get("doctype") == "Customer" and row["match"].get("name") == "عميل"
+    )
+    assert governorate_at < customer_at
+    assert contact_at < customer_at
+
+
 def test_settings_singles_and_workspace_trims() -> None:
     singles = {(row["doctype"], row["field"]): row["value"] for row in _config()["singles"]}
     assert singles[("Stock Settings", "item_group")] == "General"

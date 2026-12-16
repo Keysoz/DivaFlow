@@ -2780,14 +2780,37 @@ records:
     create: false
     set: { enabled: 0 }
 
-  # DEC-163: generic counter customer, created before the POS Profile.
+  # DEC-163: generic counter customer, created before the POS Profile. The
+  # governorate needs its master first; the phone comes from the Company, since
+  # it differs per shop and must not be committed.
+  - doctype: Governorate
+    match: { name: Cairo }
+    set: { governorate: Cairo }
+
+  # Customer.mobile_no is read-only and ERPNext refills it from the primary
+  # contact on every save, so the number is stored on a Contact. The contact is
+  # created first because a fresh site has no customer to link it to yet; the
+  # Customer names it as its primary contact below.
+  - doctype: Contact
+    match: { name: عميل }
+    set:
+      first_name: عميل
+      mobile_no: "{company_phone}"
+    children:
+      phone_nos:
+        - phone: "{company_phone}"
+          is_primary_mobile_no: 1
+
   - doctype: Customer
     match: { name: عميل }
     set:
       customer_name: عميل
       customer_group: Individual
       territory: Egypt
+      custom_governorate: Cairo
       default_price_list: Standard Selling
+      customer_primary_contact: عميل
+      mobile_no: "{company_phone}"
       disabled: 0
 
   # DEC-163: one counter profile. POS Next lists profiles by an inner join on

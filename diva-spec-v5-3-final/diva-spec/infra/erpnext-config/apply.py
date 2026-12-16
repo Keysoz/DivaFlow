@@ -914,17 +914,25 @@ def _short(value: Any, limit: int = 160) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-IDENTITY_PLACEHOLDERS = ("{company}", "{abbr}")
+IDENTITY_PLACEHOLDERS = ("{company}", "{abbr}", "{company_phone}")
 
 
-def _substitute(value: Any, company: str, abbr: str) -> Any:
-    """Return a copy of the config with {company} and {abbr} replaced (PROD-22)."""
+def _substitute(value: Any, company: str, abbr: str, company_phone: str = "") -> Any:
+    """Return a copy of the config with the identity placeholders replaced (PROD-22).
+
+    `{company_phone}` is the Company `phone_no`: the default counter customer
+    carries the shop's number, and that differs per site just like the name.
+    """
     if isinstance(value, dict):
-        return {key: _substitute(item, company, abbr) for key, item in value.items()}
+        return {key: _substitute(item, company, abbr, company_phone) for key, item in value.items()}
     if isinstance(value, list):
-        return [_substitute(item, company, abbr) for item in value]
+        return [_substitute(item, company, abbr, company_phone) for item in value]
     if isinstance(value, str):
-        return value.replace("{company}", company).replace("{abbr}", abbr)
+        return (
+            value.replace("{company}", company)
+            .replace("{abbr}", abbr)
+            .replace("{company_phone}", company_phone)
+        )
     return value
 
 
@@ -964,6 +972,17 @@ def resolve_identity(client: Client, company: str | None, abbr: str | None) -> t
     return str(name), str(abbreviation)
 
 
+def resolve_company_phone(client: Client, company: str) -> str:
+    """The Company's phone number, or an empty string when it has none.
+
+    Used by `{company_phone}`: the shop's number is site data, so it is read
+    from the Company instead of being committed to `config.yaml`.
+    """
+    path = "/api/resource/" + _quoted("Company") + "/" + _quoted(company)
+    record = client.get(path).get("data") or {}
+    return str(record.get("phone_no") or "")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True)
@@ -971,7 +990,7 @@ def main() -> int:
     parser.add_argument("--company", help="Value for {company} (default: the site's company)")
     parser.add_argument("--abbr", help="Value for {abbr} (default: the site's abbreviation)")
     parser.add_argument(
-        "--strict", action="store_true", help="fail if a {company}/{abbr} placeholder is unresolved"
+        "--strict", action="store_true", help="fail if an identity placeholder is unresolved"
     )
     args = parser.parse_args()
 
@@ -993,7 +1012,7 @@ def main() -> int:
         client.post("/api/method/login", {"usr": user, "pwd": password})
 
     company, abbr = resolve_identity(client, args.company, args.abbr)
-    config = _substitute(config, company, abbr)
+    config = _substitute(config, company, abbr, resolve_company_phone(client, company))
     if args.strict:
         missing = _unresolved_placeholders(config)
         if missing:

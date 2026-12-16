@@ -83,6 +83,20 @@ def test_substitution_leaves_jinja_alone() -> None:
     assert apply._substitute(template, "Diva", "DD") == "{{ doc.company }} uses DD"
 
 
+def test_substitution_replaces_the_company_phone() -> None:
+    """The counter customer carries the shop's number, which is site data."""
+    assert apply._substitute("Call {company_phone}", "Diva", "DD", "01000000000") == (
+        "Call 01000000000"
+    )
+    # Leaving the argument out keeps older callers working and leaves no token
+    # behind when the config has none.
+    assert apply._substitute("Stores - {abbr}", "Diva", "DD") == "Stores - DD"
+
+
+def test_unresolved_placeholders_finds_a_missing_company_phone() -> None:
+    assert apply._unresolved_placeholders({"value": "{company_phone}"}) == ["{company_phone}"]
+
+
 def test_substitution_does_not_mutate_the_input() -> None:
     config = {"singles": [{"value": "{company}"}]}
     apply._substitute(config, "Diva", "DD")
@@ -110,6 +124,16 @@ def test_resolve_identity_falls_back_to_the_site() -> None:
     assert apply.resolve_identity(client, None, None) == ("Diva Dev", "DD")
     assert any("Global%20Defaults" in path for path in client.paths)
     assert any("Company" in path for path in client.paths)
+
+
+def test_resolve_company_phone_reads_the_site_number() -> None:
+    client = FakeClient({}, {"abbr": "DD", "phone_no": "01018782255"})
+    assert apply.resolve_company_phone(client, "Diva Dev") == "01018782255"
+    assert any("Company" in path for path in client.paths)
+
+
+def test_resolve_company_phone_is_empty_when_the_company_has_none() -> None:
+    assert apply.resolve_company_phone(FakeClient({}, {"abbr": "DD"}), "Diva Dev") == ""
 
 
 def test_resolve_identity_rejects_half_a_pair() -> None:

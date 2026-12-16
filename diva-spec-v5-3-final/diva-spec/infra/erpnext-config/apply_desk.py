@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -216,13 +217,13 @@ def apply_entries(client: Client, entries: list[dict[str, Any]], actions: list[A
             # document name as a temporary label, then set the display label.
             if doctype == "Number Card" and payload.get("label") != name:
                 body["label"] = name
-                client.post("/api/resource/" + _quoted(doctype), body)
+                client.post("/api/resource/" + _quoted(doctype), body, retry=False)
                 client.put(
                     "/api/resource/" + _quoted(doctype) + "/" + _quoted(name),
                     {"label": payload["label"]},
                 )
             else:
-                client.post("/api/resource/" + _quoted(doctype), body)
+                client.post("/api/resource/" + _quoted(doctype), body, retry=False)
         else:
             client.put(
                 "/api/resource/" + _quoted(doctype) + "/" + _quoted(name),
@@ -304,8 +305,18 @@ def apply_standard_shortcuts(client: Client, entries: list[dict[str, Any]], appl
                     payload,
                 )
             else:
-                client.post("/api/resource/" + _quoted("Custom Workspace"), payload)
+                client.post("/api/resource/" + _quoted("Custom Workspace"), payload, retry=False)
     return changes
+
+
+@dataclass(frozen=True)
+class WorkspaceTrimPlan:
+    """A validated workspace-trim action, computed before any write happens."""
+
+    target: str
+    action: str
+    workspace: str
+    payload: dict[str, Any] | None = None
 
 
 def _blocks(content: Any) -> list[dict[str, Any]]:
@@ -318,14 +329,24 @@ def _blocks(content: Any) -> list[dict[str, Any]]:
         parsed = content
     if not isinstance(parsed, list):
         raise ValueError("workspace content must be a JSON list")
-    return [block for block in parsed if isinstance(block, dict)]
+    blocks: list[dict[str, Any]] = []
+    for index, block in enumerate(parsed):
+        if not isinstance(block, dict):
+            raise ValueError(f"workspace content block #{index} is not an object")
+        blocks.append(block)
+    return blocks
+
+
+def _block_data(block: dict[str, Any]) -> dict[str, Any]:
+    data = block.get("data")
+    return data if isinstance(data, dict) else {}
 
 
 def _card_names(content: Any) -> set[str]:
     return {
-        str((block.get("data") or {}).get("card_name"))
+        str(_block_data(block).get("card_name"))
         for block in _blocks(content)
-        if block.get("type") == "card" and (block.get("data") or {}).get("card_name")
+        if block.get("type") == "card" and _block_data(block).get("card_name")
     }
 
 
@@ -336,7 +357,7 @@ def trim_workspace_content(content: Any, remove_cards: list[str]) -> tuple[str, 
     kept: list[dict[str, Any]] = []
     removed: list[str] = []
     for block in blocks:
-        card = str((block.get("data") or {}).get("card_name") or "")
+        card = str(_block_data(block).get("card_name") or "")
         if block.get("type") == "card" and card in wanted:
             removed.append(card)
             continue
@@ -357,21 +378,23 @@ def _prune_card_widgets(widgets: Any, remove_cards: list[str]) -> tuple[str, boo
     if not isinstance(cards, list):
         return text, False
     wanted = {str(name) for name in remove_cards}
-    kept = [card for card in cards if str(card.get("label")) not in wanted]
+    kept = [
+        card for card in cards if not (isinstance(card, dict) and str(card.get("label")) in wanted)
+    ]
     if len(kept) == len(cards):
         return text, False
     parsed["card"] = kept
     return json.dumps(parsed, separators=(",", ":")), True
 
 
-def apply_workspace_trims(client: Client, entries: list[dict[str, Any]], apply: bool) -> int:
-    """Trim named cards from standard workspaces via a Custom Workspace snapshot.
+def plan_workspace_trims(client: Client, entries: list[dict[str, Any]]) -> list[WorkspaceTrimPlan]:
+    """Validate every trim and compute its write payload without mutating anything.
 
-    Standard workspaces are app-owned; their layout changes live in a
-    `Custom Workspace` delta whose content is a full snapshot of the blocks.
-    Removing a card block hides that card (its links stay in the base record).
+    Validation runs for all workspaces first, so an unknown card or malformed
+    content on a later workspace cannot leave earlier workspaces partially
+    trimmed.
     """
-    changes = 0
+    plans: list[WorkspaceTrimPlan] = []
     for entry in entries:
         workspace = str(entry["workspace"])
         remove_cards = [str(name) for name in entry.get("remove_cards") or []]
@@ -380,7 +403,7 @@ def apply_workspace_trims(client: Client, entries: list[dict[str, Any]], apply: 
             base = client.get("/api/resource/Workspace/" + _quoted(workspace))["data"]
         except ApiError as exc:
             if exc.code == 404:
-                print(f"missing  {target}")
+                plans.append(WorkspaceTrimPlan(target, "missing", workspace))
                 continue
             raise
         try:
@@ -395,39 +418,81 @@ def apply_workspace_trims(client: Client, entries: list[dict[str, Any]], apply: 
         missing_cards = [name for name in remove_cards if name not in known]
         if missing_cards:
             raise ValueError(f"{target}: unknown card(s) in config: {', '.join(missing_cards)}")
-        desired_content, removed = trim_workspace_content(current_source, remove_cards)
+        desired_content, _removed = trim_workspace_content(current_source, remove_cards)
         desired_widgets, widgets_changed = _prune_card_widgets(
             (custom or {}).get("widgets"), remove_cards
         )
         custom_widgets = (custom or {}).get("widgets") or "{}"
-        content_changed = custom is None or _canon(custom.get("content") or base_content) != _canon(
-            desired_content
-        )
-        if custom is not None and not content_changed and not widgets_changed:
-            print(f"noop     {target}")
-            continue
-        changes += 1
         if custom is None:
-            print(f"create   {target}")
-            if apply:
-                client.post(
-                    "/api/resource/" + _quoted("Custom Workspace"),
+            plans.append(
+                WorkspaceTrimPlan(
+                    target,
+                    "create",
+                    workspace,
                     {
                         "workspace": workspace,
                         "content": desired_content,
                         "widgets": desired_widgets,
                     },
                 )
+            )
+            continue
+        content_changed = _canon(custom.get("content") or base_content) != _canon(desired_content)
+        if not content_changed and not widgets_changed:
+            plans.append(WorkspaceTrimPlan(target, "noop", workspace))
+            continue
+        payload: dict[str, Any] = {"content": desired_content}
+        if widgets_changed or custom_widgets != desired_widgets:
+            payload["widgets"] = desired_widgets
+        plans.append(WorkspaceTrimPlan(target, "update", workspace, payload))
+    return plans
+
+
+def apply_workspace_trims(
+    client: Client,
+    entries: list[dict[str, Any]],
+    apply: bool,
+    *,
+    plans: list[WorkspaceTrimPlan] | None = None,
+) -> int:
+    """Trim named cards from standard workspaces via a Custom Workspace snapshot.
+
+    Standard workspaces are app-owned; their layout changes live in a
+    `Custom Workspace` delta whose content is a full snapshot of the blocks.
+    Removing a card block hides that card (its links stay in the base record).
+
+    Limitation: the snapshot is copied from the base workspace the first time a
+    trim is written. If a later ERPNext upgrade adds blocks to that standard
+    workspace, the old Custom Workspace snapshot hides them; after an upgrade,
+    delete that Custom Workspace record and re-run `apply_desk.py` to rebuild
+    the snapshot from the new base layout.
+    """
+    resolved = plans if plans is not None else plan_workspace_trims(client, entries)
+    changes = 0
+    for plan in resolved:
+        if plan.action == "missing":
+            print(f"missing  {plan.target}")
+            continue
+        if plan.action == "noop":
+            print(f"noop     {plan.target}")
+            continue
+        changes += 1
+        print(f"{plan.action:8} {plan.target}")
+        if not apply or plan.payload is None:
+            continue
+        if plan.action == "create":
+            client.post(
+                "/api/resource/" + _quoted("Custom Workspace"),
+                plan.payload,
+                retry=False,
+            )
+        elif plan.action == "update":
+            client.put(
+                "/api/resource/" + _quoted("Custom Workspace") + "/" + _quoted(plan.workspace),
+                plan.payload,
+            )
         else:
-            print(f"update   {target}")
-            if apply:
-                payload: dict[str, Any] = {"content": desired_content}
-                if widgets_changed or custom_widgets != desired_widgets:
-                    payload["widgets"] = desired_widgets
-                client.put(
-                    "/api/resource/" + _quoted("Custom Workspace") + "/" + _quoted(workspace),
-                    payload,
-                )
+            raise ValueError(f"{plan.target}: unknown trim action {plan.action!r}")
     return changes
 
 
@@ -467,6 +532,7 @@ def apply_custom_sidebars(client: Client, entries: list[dict[str, Any]], apply: 
                 client.post(
                     "/api/resource/" + _quoted("Custom Sidebar"),
                     {"doctype": "Custom Sidebar", **desired},
+                    retry=False,
                 )
             continue
         current = client.get(
@@ -549,15 +615,19 @@ def main() -> int:
                 file=sys.stderr,
             )
         return 2
+    trim_entries = config.get("workspace_trims", [])
+    try:
+        trim_plans = plan_workspace_trims(client, trim_entries)
+    except ValueError as exc:
+        print(f"refusing workspace trim: {exc}", file=sys.stderr)
+        return 2
     shortcut_changes = apply_standard_shortcuts(
         client, config.get("standard_shortcuts", []), apply=args.apply
     )
     sidebar_changes = apply_custom_sidebars(
         client, config.get("custom_sidebars", []), apply=args.apply
     )
-    trim_changes = apply_workspace_trims(
-        client, config.get("workspace_trims", []), apply=args.apply
-    )
+    trim_changes = apply_workspace_trims(client, trim_entries, apply=args.apply, plans=trim_plans)
     total = len(changed) + shortcut_changes + sidebar_changes + trim_changes
     print(f"\n{total} change(s), {len(actions) - len(changed)} no-op/missing")
 

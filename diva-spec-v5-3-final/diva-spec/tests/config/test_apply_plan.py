@@ -61,9 +61,11 @@ def test_workspace_noop_and_update() -> None:
 class FakeClient:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict]] = []
+        self.retry_flags: list[bool] = []
 
-    def post(self, path: str, payload: dict) -> dict:
+    def post(self, path: str, payload: dict, *, retry: bool = True) -> dict:
         self.calls.append(("POST", path, payload))
+        self.retry_flags.append(retry)
         return {}
 
     def put(self, path: str, payload: dict) -> dict:
@@ -88,6 +90,9 @@ def test_property_setter_create_payload() -> None:
     assert payload["doctype_or_field"] == "DocField"
     assert payload["property_type"] == "Check"
     assert payload["value"] == "1"
+    # A create whose response is lost must not be retried automatically: the
+    # retry could create a duplicate row. The operator re-runs the planner.
+    assert client.retry_flags == [False]
 
 
 def test_property_setter_update_payload() -> None:
@@ -130,6 +135,45 @@ def test_plan_records() -> None:
         plan_records(entries, {key: {"name": "Dozen", "must_be_whole_number": 0}})[0].action
         == "update"
     )
+
+
+def test_plan_records_children_compare_as_an_order_independent_multiset() -> None:
+    entries = [
+        {
+            "doctype": "Mode of Payment",
+            "match": {"mode_of_payment": "Cash"},
+            "set": {"enabled": 1},
+            "children": {
+                "accounts": [
+                    {"company": "Diva Store Cairo", "default_account": "نقدي - DSC"},
+                    {"company": "Diva Store Cairo", "default_account": "Bank Misr - DSC"},
+                ]
+            },
+        }
+    ]
+    key = "Mode of Payment::" + '{"mode_of_payment": "Cash"}'
+    existing = {
+        key: {
+            "name": "Cash",
+            "enabled": 1,
+            "accounts": [
+                {
+                    "name": "row-2",
+                    "company": "Diva Store Cairo",
+                    "default_account": "Bank Misr - DSC",
+                },
+                {
+                    "name": "row-1",
+                    "company": "Diva Store Cairo",
+                    "default_account": "نقدي - DSC",
+                },
+            ],
+        }
+    }
+    # Server row order differs, but the configured row multiset matches.
+    assert plan_records(entries, existing)[0].action == "noop"
+    existing[key]["accounts"][1]["default_account"] = "Bank Misr - DSC"
+    assert plan_records(entries, existing)[0].action == "update"
 
 
 def test_plan_records_children_compare_only_configured_keys() -> None:

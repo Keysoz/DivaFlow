@@ -2500,7 +2500,7 @@ records:
   # too, and the English standard duplicates are disabled by create: false
   # records below. Account names are account_name + " - " + abbr.
   - doctype: Account
-    match: { account_name: "Bank Misr" }
+    match: { account_name: "Bank Misr", company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Bank Accounts - {abbr}"
@@ -2508,14 +2508,14 @@ records:
       account_type: Bank
       disabled: 0
   - doctype: Account
-    match: { account_name: Digital Wallets }
+    match: { account_name: Digital Wallets, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Cash In Hand - {abbr}"
       is_group: 1
       disabled: 0
   - doctype: Account
-    match: { account_name: "Vodafone Cash" }
+    match: { account_name: "Vodafone Cash", company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Digital Wallets - {abbr}"
@@ -2523,7 +2523,7 @@ records:
       account_type: Cash
       disabled: 0
   - doctype: Account
-    match: { account_name: InstaPay }
+    match: { account_name: InstaPay, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Digital Wallets - {abbr}"
@@ -2531,7 +2531,7 @@ records:
       account_type: Cash
       disabled: 0
   - doctype: Account
-    match: { account_name: ECash }
+    match: { account_name: ECash, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Digital Wallets - {abbr}"
@@ -2539,7 +2539,7 @@ records:
       account_type: Cash
       disabled: 0
   - doctype: Account
-    match: { account_name: WePay }
+    match: { account_name: WePay, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Digital Wallets - {abbr}"
@@ -2547,28 +2547,28 @@ records:
       account_type: Cash
       disabled: 0
   - doctype: Account
-    match: { account_name: "Shop Rent" }
+    match: { account_name: "Shop Rent", company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Indirect Expenses - {abbr}"
       is_group: 0
       disabled: 0
   - doctype: Account
-    match: { account_name: Packaging }
+    match: { account_name: Packaging, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Indirect Expenses - {abbr}"
       is_group: 0
       disabled: 0
   - doctype: Account
-    match: { account_name: "Shop Maintenance" }
+    match: { account_name: "Shop Maintenance", company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Indirect Expenses - {abbr}"
       is_group: 0
       disabled: 0
   - doctype: Account
-    match: { account_name: نقدي }
+    match: { account_name: نقدي, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Cash In Hand - {abbr}"
@@ -2576,21 +2576,21 @@ records:
       account_type: Cash
       disabled: 0
   - doctype: Account
-    match: { account_name: المبيعات }
+    match: { account_name: المبيعات, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Direct Income - {abbr}"
       is_group: 0
       disabled: 0
   - doctype: Account
-    match: { account_name: خدمة }
+    match: { account_name: خدمة, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Direct Income - {abbr}"
       is_group: 0
       disabled: 0
   - doctype: Account
-    match: { account_name: تجاوز عن الفارق }
+    match: { account_name: تجاوز عن الفارق, company: "{company}" }
     set:
       company: "{company}"
       parent_account: "Indirect Expenses - {abbr}"
@@ -2598,19 +2598,19 @@ records:
       disabled: 0
   # Standard English duplicates (fresh Standard chart only; create: false).
   - doctype: Account
-    match: { account_name: Cash }
+    match: { account_name: Cash, company: "{company}" }
     create: false
     set: { disabled: 1 }
   - doctype: Account
-    match: { account_name: Sales }
+    match: { account_name: Sales, company: "{company}" }
     create: false
     set: { disabled: 1 }
   - doctype: Account
-    match: { account_name: Service }
+    match: { account_name: Service, company: "{company}" }
     create: false
     set: { disabled: 1 }
   - doctype: Account
-    match: { account_name: "Write Off" }
+    match: { account_name: "Write Off", company: "{company}" }
     create: false
     set: { disabled: 1 }
 

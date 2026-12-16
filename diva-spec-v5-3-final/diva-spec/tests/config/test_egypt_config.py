@@ -2,19 +2,31 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
+from urllib.parse import unquote
 
+import pytest
 import yaml
+from apply import ApiError
 from migrate_egypt_config import (
     Change,
+    MigrationBlocked,
+    apply_change,
+    collect_changes,
     plan_customer_assignments,
+    plan_customer_group_consolidation,
     plan_item_group_consolidation,
     plan_item_group_rename,
     plan_item_moves,
     plan_stock_transfers,
     plan_supplier_assignments,
+    plan_supplier_group_consolidation,
     plan_supplier_group_rename,
+    plan_territory_consolidation,
+    preflight_blockers,
+    stock_transfer_remarks,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -88,6 +100,11 @@ def test_chart_has_egyptian_accounts_and_keeps_opening_accounts() -> None:
     for english_duplicate in ("Cash", "Sales", "Service", "Write Off"):
         assert accounts[english_duplicate].get("create") is False
         assert accounts[english_duplicate]["set"]["disabled"] == 1
+
+    account_records = [
+        row for row in _records("Account") if "account_name" in (row.get("match") or {})
+    ]
+    assert all(row["match"].get("company") == "{company}" for row in account_records)
 
     sweeps = {row["doctype"]: row for row in _config()["record_sweeps"]}
     keep = set(sweeps["Account"]["keep"])
@@ -288,3 +305,363 @@ def test_migration_transfers_only_positive_stock_from_retired_warehouses() -> No
 def test_change_summary_is_stable() -> None:
     change = Change("item", "DIV-1", "update", {"item_group": "General"})
     assert change.summary() == '{"item_group": "General"}'
+
+
+def test_migration_consolidates_supplier_customer_and_territory_groups() -> None:
+    supplier_merge = plan_supplier_group_consolidation(
+        [
+            {"name": "All Supplier Groups"},
+            {"name": "Distributor"},
+            {"name": "Electrical"},
+            {"name": "Local"},
+        ]
+    )
+    assert [
+        (change.action, change.payload["old_name"], change.payload["new_name"])
+        for change in supplier_merge
+    ] == [
+        ("merge", "Distributor", "Local"),
+        ("merge", "Electrical", "Local"),
+    ]
+    supplier_rename = plan_supplier_group_consolidation(
+        [{"name": "All Supplier Groups"}, {"name": "Distributor"}, {"name": "Electrical"}]
+    )
+    assert [(change.action, change.payload["old_name"]) for change in supplier_rename] == [
+        ("rename", "Distributor"),
+        ("merge", "Electrical"),
+    ]
+    assert (
+        plan_supplier_group_consolidation([{"name": "All Supplier Groups"}, {"name": "Local"}])
+        == []
+    )
+
+    customer_merge = plan_customer_group_consolidation(
+        [
+            {"name": "All Customer Groups"},
+            {"name": "Non Profit"},
+            {"name": "Government"},
+            {"name": "Individual"},
+        ]
+    )
+    assert {change.payload["old_name"] for change in customer_merge} == {
+        "Non Profit",
+        "Government",
+    }
+    assert all(
+        change.action == "merge" and change.payload["new_name"] == "Individual"
+        for change in customer_merge
+    )
+
+    territory_merge = plan_territory_consolidation(
+        [{"name": "All Territories"}, {"name": "Rest Of The World"}, {"name": "Egypt"}]
+    )
+    assert [(change.action, change.payload["old_name"]) for change in territory_merge] == [
+        ("merge", "Rest Of The World")
+    ]
+    territory_rename = plan_territory_consolidation(
+        [{"name": "All Territories"}, {"name": "Rest Of The World"}]
+    )
+    assert [
+        (change.action, change.payload["old_name"], change.payload["new_name"])
+        for change in territory_rename
+    ] == [("rename", "Rest Of The World", "Egypt")]
+
+
+def test_customer_assignment_skips_missing_territory_and_group_targets() -> None:
+    customers = [{"name": "C1", "customer_group": "Government", "territory": "Rest Of The World"}]
+    without_territory = plan_customer_assignments(customers, [{"name": "Individual"}], [])
+    assert without_territory[0].payload == {"customer_group": "Individual"}
+    without_group = plan_customer_assignments(customers, [], [{"name": "Egypt"}])
+    assert without_group[0].payload == {"territory": "Egypt"}
+    changes = plan_customer_assignments(customers, [{"name": "Individual"}], [{"name": "Egypt"}])
+    assert changes[0].payload == {"customer_group": "Individual", "territory": "Egypt"}
+
+
+def test_preflight_blocks_missing_targets_negative_and_tracked_stock() -> None:
+    warehouses = [
+        {
+            "name": "Stores - DSC",
+            "company": "Diva Store Cairo",
+            "disabled": 0,
+            "is_group": 0,
+        },
+        {
+            "name": "Finished Goods - DSC",
+            "company": "Diva Store Cairo",
+            "disabled": 0,
+            "is_group": 0,
+        },
+        {
+            "name": "Work In Progress - DSC",
+            "company": "Diva Store Cairo",
+            "disabled": 0,
+            "is_group": 0,
+        },
+    ]
+    items = [
+        {"name": "BATCH", "has_batch_no": 1, "has_serial_no": 0},
+        {"name": "SERIAL", "has_batch_no": 0, "has_serial_no": 1},
+        {"name": "PLAIN", "has_batch_no": 0, "has_serial_no": 0},
+    ]
+    bins = [
+        {
+            "item_code": "BATCH",
+            "warehouse": "Finished Goods - DSC",
+            "company": "Diva Store Cairo",
+            "actual_qty": 2,
+        },
+        {
+            "item_code": "SERIAL",
+            "warehouse": "Finished Goods - DSC",
+            "company": "Diva Store Cairo",
+            "actual_qty": 1,
+        },
+        {
+            "item_code": "PLAIN",
+            "warehouse": "Work In Progress - DSC",
+            "company": "Diva Store Cairo",
+            "actual_qty": -1,
+        },
+        {
+            "item_code": "PLAIN",
+            "warehouse": "Finished Goods - DSC",
+            "company": "Other Company",
+            "actual_qty": -99,
+        },
+    ]
+    blockers = preflight_blockers(
+        company="Diva Store Cairo",
+        abbr="DSC",
+        item_group_names={"General"},
+        warehouses=warehouses,
+        items=items,
+        bins=bins,
+    )
+    assert any("batch/serial" in blocker and "BATCH" in blocker for blocker in blockers)
+    assert any("batch/serial" in blocker and "SERIAL" in blocker for blocker in blockers)
+    assert any("Negative stock" in blocker for blocker in blockers)
+    assert not any("Other Company" in blocker for blocker in blockers)
+
+    missing = preflight_blockers(
+        company="Diva Store Cairo",
+        abbr="DSC",
+        item_group_names={"All Item Groups"},
+        warehouses=[],
+        items=[],
+        bins=[],
+    )
+    assert any("'General'" in blocker for blocker in missing)
+    assert any("'Stores - DSC'" in blocker for blocker in missing)
+
+
+def test_stock_transfer_key_is_deterministic_and_resumes_existing_entries() -> None:
+    bins = [
+        {
+            "item_code": "A",
+            "warehouse": "Finished Goods - DSC",
+            "actual_qty": 10,
+            "stock_uom": "Dozen",
+        }
+    ]
+    company = "Diva Store Cairo"
+    planned = plan_stock_transfers(bins, target_warehouse="Stores - DSC", company=company)
+    assert len(planned) == 1
+    assert planned[0].action == "create"
+    payload = planned[0].payload
+    assert payload["remarks"] == stock_transfer_remarks(
+        "Finished Goods - DSC", "Stores - DSC", payload["items"], company
+    )
+    remarks = payload["remarks"]
+
+    submitted = [
+        {
+            "name": "MAT-STE-00001",
+            "remarks": remarks,
+            "docstatus": 1,
+            "company": company,
+            "stock_entry_type": "Material Transfer",
+        }
+    ]
+    assert (
+        plan_stock_transfers(
+            bins,
+            target_warehouse="Stores - DSC",
+            company=company,
+            existing_entries=submitted,
+        )
+        == []
+    )
+
+    draft = [{**submitted[0], "docstatus": 0}]
+    resumed = plan_stock_transfers(
+        bins, target_warehouse="Stores - DSC", company=company, existing_entries=draft
+    )
+    assert resumed[0].action == "submit"
+    assert resumed[0].payload["name"] == "MAT-STE-00001"
+
+    duplicate_draft = [{**draft[0], "name": "MAT-STE-00002"}]
+    with pytest.raises(MigrationBlocked, match="Multiple draft"):
+        plan_stock_transfers(
+            bins,
+            target_warehouse="Stores - DSC",
+            company=company,
+            existing_entries=[*draft, *duplicate_draft],
+        )
+
+    cancelled = [{**submitted[0], "docstatus": 2}]
+    recreated = plan_stock_transfers(
+        bins, target_warehouse="Stores - DSC", company=company, existing_entries=cancelled
+    )
+    assert recreated[0].action == "create"
+
+
+class _FakeErp:
+    """Minimal stateful REST fake for the migration execution tests."""
+
+    def __init__(
+        self, data: dict[str, list[dict[str, Any]]], *, fail_submit_once: bool = False
+    ) -> None:
+        self.data: dict[str, list[dict[str, Any]]] = json.loads(json.dumps(data))
+        self.fail_submit_once = fail_submit_once
+        self.posts: list[tuple[str, dict[str, Any], bool]] = []
+        self.created = 0
+
+    def get(self, path: str) -> dict[str, Any]:
+        if "/api/resource/Stock%20Entry/" in path:
+            name = unquote(path.rsplit("/", 1)[-1])
+            for row in self.data.get("Stock Entry", []):
+                if row["name"] == name:
+                    return {"data": dict(row)}
+            raise ApiError("missing", 404)
+        if path.startswith("/api/resource/"):
+            raw = path[len("/api/resource/") :].split("?", 1)[0]
+            doctype = unquote(raw)
+            return {"data": [dict(row) for row in self.data.get(doctype, [])]}
+        raise AssertionError(f"unexpected GET {path}")
+
+    def post(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> dict[str, Any]:
+        self.posts.append((path, payload, retry))
+        if path.endswith("/api/method/frappe.client.submit"):
+            if self.fail_submit_once:
+                self.fail_submit_once = False
+                raise RuntimeError("simulated crash before submit")
+            doc = json.loads(str(payload["doc"]))
+            for row in self.data["Stock Entry"]:
+                if row["name"] == doc["name"]:
+                    row["docstatus"] = 1
+                    return {}
+            raise AssertionError(f"unknown Stock Entry {doc['name']}")
+        if path.endswith("/api/resource/Stock%20Entry"):
+            self.created += 1
+            document = {
+                "name": f"MAT-STE-TEST-{self.created:05d}",
+                "docstatus": 0,
+                **payload,
+            }
+            self.data["Stock Entry"].append(document)
+            return {"data": dict(document)}
+        raise AssertionError(f"unexpected POST {path}")
+
+    def put(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        raise AssertionError(f"unexpected PUT {path}")
+
+
+def _migration_data() -> dict[str, list[dict[str, Any]]]:
+    return {
+        "Item Group": [
+            {"name": "All Item Groups", "is_group": 1},
+            {"name": "General", "is_group": 0},
+        ],
+        "Item": [{"name": "A", "item_group": "General", "has_batch_no": 0, "has_serial_no": 0}],
+        "Supplier Group": [
+            {"name": "All Supplier Groups", "is_group": 1},
+            {"name": "Local", "is_group": 0},
+        ],
+        "Supplier": [],
+        "Customer Group": [
+            {"name": "All Customer Groups", "is_group": 1},
+            {"name": "Individual", "is_group": 0},
+            {"name": "Commercial", "is_group": 0},
+        ],
+        "Customer": [],
+        "Territory": [
+            {"name": "All Territories", "is_group": 1},
+            {"name": "Egypt", "is_group": 0},
+        ],
+        "Warehouse": [
+            {
+                "name": "Stores - DSC",
+                "warehouse_name": "Stores",
+                "company": "Diva Store Cairo",
+                "disabled": 0,
+                "is_group": 0,
+            },
+            {
+                "name": "Finished Goods - DSC",
+                "warehouse_name": "Finished Goods",
+                "company": "Diva Store Cairo",
+                "disabled": 0,
+                "is_group": 0,
+            },
+        ],
+        "Bin": [
+            {
+                "item_code": "A",
+                "warehouse": "Finished Goods - DSC",
+                "company": "Diva Store Cairo",
+                "actual_qty": 10,
+                "stock_uom": "Dozen",
+            },
+            {
+                "item_code": "A",
+                "warehouse": "Finished Goods - DSC",
+                "company": "Other Company",
+                "actual_qty": 5,
+                "stock_uom": "Dozen",
+            },
+        ],
+        "Stock Entry": [],
+    }
+
+
+def test_migration_blocks_before_writing_when_preflight_fails() -> None:
+    data = _migration_data()
+    data["Item Group"] = [{"name": "All Item Groups", "is_group": 1}]
+    data["Item"] = []
+    data["Warehouse"] = []
+    erp = _FakeErp(data)
+    with pytest.raises(MigrationBlocked) as excinfo:
+        collect_changes(cast(Any, erp), "Diva Store Cairo", "DSC")
+    message = str(excinfo.value)
+    assert "General" in message
+    assert "Stores - DSC" in message
+    assert erp.posts == []
+    assert erp.data["Stock Entry"] == []
+
+
+def test_migration_stock_transfer_is_idempotent_across_a_crash() -> None:
+    erp = _FakeErp(_migration_data(), fail_submit_once=True)
+    company, abbr = "Diva Store Cairo", "DSC"
+
+    planned = collect_changes(cast(Any, erp), company, abbr)
+    assert len(planned) == 1
+    assert planned[0].action == "create"
+    # Bins from another company are ignored.
+    assert [row["qty"] for row in planned[0].payload["items"]] == [10.0]
+
+    with pytest.raises(RuntimeError, match="simulated crash"):
+        apply_change(cast(Any, erp), planned[0], company)
+    assert len(erp.data["Stock Entry"]) == 1
+    assert erp.data["Stock Entry"][0]["docstatus"] == 0
+    assert [retry for _path, _payload, retry in erp.posts] == [False, False]
+
+    resumed = collect_changes(cast(Any, erp), company, abbr)
+    assert len(resumed) == 1
+    assert resumed[0].action == "submit"
+    assert resumed[0].payload["name"] == "MAT-STE-TEST-00001"
+    apply_change(cast(Any, erp), resumed[0], company)
+
+    assert erp.created == 1
+    assert erp.data["Stock Entry"][0]["docstatus"] == 1
+    assert collect_changes(cast(Any, erp), company, abbr) == []
+    assert all(not retry for _path, _payload, retry in erp.posts)

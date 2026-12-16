@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
 from apply import Action, ApiError
 from apply_desk import (
     _desired,
@@ -14,6 +15,7 @@ from apply_desk import (
     custom_block_removals,
     load_block_files,
     plan_entries,
+    plan_workspace_trims,
     trim_workspace_content,
 )
 
@@ -131,7 +133,7 @@ class _FakeClient:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, Any]]] = []
 
-    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def post(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> dict[str, Any]:
         self.calls.append(("POST", path, payload))
         return {}
 
@@ -201,7 +203,7 @@ class _FakeSidebarClient:
             }
         return {"data": self.existing}
 
-    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def post(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> dict[str, Any]:
         self.calls.append(("POST", path, payload))
         return {}
 
@@ -297,7 +299,7 @@ class _FakeWorkspaceClient:
             return {"data": self.base}
         return {"data": {}}
 
-    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+    def post(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> dict[str, Any]:
         self.calls.append(("POST", path, payload))
         return {}
 
@@ -384,3 +386,80 @@ def test_custom_block_removal_is_detected_and_refused() -> None:
         {"content": without_block},
     )
     assert custom_block_removals([broken]) == []
+
+
+class _MultiWorkspaceClient:
+    def __init__(self, bases: dict[str, dict[str, Any]]) -> None:
+        self.bases = bases
+        self.writes: list[tuple[str, str, dict[str, Any]]] = []
+
+    def get(self, path: str) -> dict[str, Any]:
+        if "/Custom%20Workspace/" in path:
+            raise ApiError("missing", 404)
+        workspace = path.rsplit("/", 1)[-1]
+        return {"data": self.bases[workspace]}
+
+    def post(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> dict[str, Any]:
+        self.writes.append(("POST", path, payload))
+        return {}
+
+    def put(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> dict[str, Any]:
+        self.writes.append(("PUT", path, payload))
+        return {}
+
+
+def test_workspace_trim_validation_finishes_before_any_write() -> None:
+    def content(*cards: str) -> str:
+        return json.dumps(
+            [{"id": name, "type": "card", "data": {"card_name": name, "col": 4}} for name in cards]
+        )
+
+    client = _MultiWorkspaceClient(
+        {
+            "Accounting": {"name": "Accounting", "content": content("Drop Me")},
+            "Buying": {"name": "Buying", "content": content("Keep Me")},
+        }
+    )
+    entries = [
+        {"workspace": "Accounting", "remove_cards": ["Drop Me"]},
+        {"workspace": "Buying", "remove_cards": ["Not In Workspace"]},
+    ]
+    with pytest.raises(ValueError, match="unknown card"):
+        plan_workspace_trims(cast(Any, client), entries)
+    with pytest.raises(ValueError, match="unknown card"):
+        apply_workspace_trims(cast(Any, client), entries, apply=True)
+    # The first workspace was valid, but validation failed before any write.
+    assert client.writes == []
+
+
+def test_workspace_trim_rejects_non_dict_blocks_and_guards_widget_cards() -> None:
+    with pytest.raises(ValueError, match="not an object"):
+        trim_workspace_content(json.dumps([{"type": "card"}, "oops"]), ["Drop Me"])
+
+    content = json.dumps(
+        [
+            {"id": "a", "type": "card", "data": "malformed data"},
+            {"id": "b", "type": "card", "data": {"card_name": "Drop Me", "col": 4}},
+        ]
+    )
+    trimmed, removed = trim_workspace_content(content, ["Drop Me"])
+    assert removed == ["Drop Me"]
+    assert json.loads(trimmed) == [{"id": "a", "type": "card", "data": "malformed data"}]
+
+    base = {"name": "Accounting", "content": content}
+    custom = {
+        "name": "Accounting",
+        "content": content,
+        "widgets": json.dumps({"card": [{"label": "Drop Me"}, "junk"]}),
+    }
+    client = _FakeWorkspaceClient(base, custom)
+    assert (
+        apply_workspace_trims(
+            cast(Any, client),
+            [{"workspace": "Accounting", "remove_cards": ["Drop Me"]}],
+            apply=True,
+        )
+        == 1
+    )
+    widgets = json.loads(client.calls[0][2]["widgets"])
+    assert widgets == {"card": ["junk"]}

@@ -268,23 +268,30 @@ def _summary(values: dict[str, Any]) -> dict[str, Any]:
 
 
 def _rows_equal(current: Any, desired: list[dict[str, Any]]) -> bool:
-    """Compare child-table rows on the configured keys only.
+    """Compare child-table rows as an order-independent multiset.
 
     Server-added fields (name, idx, parent, ...) are ignored so a second run is
-    a no-op even though Frappe returns extra columns for every child row.
+    a no-op even though Frappe returns extra columns for every child row. Row
+    order is not significant, so a server-side reorder does not cause a
+    perpetual update.
     """
     current_rows = current or []
     if not isinstance(current_rows, list) or len(current_rows) != len(desired):
         return False
-    for current_row, desired_row in zip(current_rows, desired, strict=True):
-        if not isinstance(current_row, dict):
-            return False
-        if any(
-            _normalize(current_row.get(key)) != _normalize(value)
-            for key, value in desired_row.items()
-        ):
-            return False
-    return True
+    if any(not isinstance(row, dict) for row in current_rows):
+        return False
+    keys = sorted({key for row in desired for key in row})
+
+    def signature(row: dict[str, Any]) -> str:
+        return json.dumps(
+            {key: _normalize(row.get(key)) for key in keys},
+            sort_keys=True,
+            ensure_ascii=False,
+        )
+
+    return sorted(signature(row) for row in current_rows) == sorted(
+        signature(row) for row in desired
+    )
 
 
 def plan_records(
@@ -403,7 +410,14 @@ class Client:
         cooker = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cooker))
 
-    def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> Any:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        payload: dict[str, Any] | None = None,
+        *,
+        retry: bool = True,
+    ) -> Any:
         data = None
         headers = dict(self.headers)
         if payload is not None:
@@ -413,7 +427,10 @@ class Client:
         # recycle mid-run surfaces as nginx 502/503/504 (or a refused
         # connection) and must not abort the whole plan. Retry those
         # transient failures with backoff; real 4xx/5xx errors still fail fast.
-        for attempt in range(len(RETRY_DELAYS) + 1):
+        # Non-idempotent writes can opt out (`retry=False`) so a lost response
+        # never duplicates a created document.
+        attempts = len(RETRY_DELAYS) + 1 if retry else 1
+        for attempt in range(attempts):
             request = urllib.request.Request(
                 self.base + path, data=data, headers=headers, method=method
             )
@@ -421,13 +438,14 @@ class Client:
                 with self.opener.open(request, timeout=120) as response:
                     return json.loads(response.read() or b"{}")
             except urllib.error.HTTPError as exc:
-                if exc.code not in TRANSIENT_STATUS_CODES or attempt == len(RETRY_DELAYS):
+                if exc.code not in TRANSIENT_STATUS_CODES or attempt == attempts - 1:
                     message = f"{method} {path} failed: {exc.code} {exc.read()[:200]!r}"
                     raise ApiError(message, exc.code) from exc
             except urllib.error.URLError as exc:
-                if attempt == len(RETRY_DELAYS):
+                if attempt == attempts - 1:
                     raise ApiError(f"{method} {path} failed: {exc.reason}", 0) from exc
-            time.sleep(RETRY_DELAYS[attempt])
+            if attempt < attempts - 1:
+                time.sleep(RETRY_DELAYS[attempt])
 
     def get(self, path: str) -> Any:
         return self._request("GET", path)
@@ -435,8 +453,8 @@ class Client:
     def put(self, path: str, payload: dict[str, Any]) -> Any:
         return self._request("PUT", path, payload)
 
-    def post(self, path: str, payload: dict[str, Any]) -> Any:
-        return self._request("POST", path, payload)
+    def post(self, path: str, payload: dict[str, Any], *, retry: bool = True) -> Any:
+        return self._request("POST", path, payload, retry=retry)
 
     def delete(self, path: str) -> Any:
         return self._request("DELETE", path)
@@ -699,7 +717,7 @@ def apply_actions(
                 "property_type": entry.get("property_type", "Check"),
             }
             if action.action == "create":
-                client.post("/api/resource/" + _quoted("Property Setter"), payload)
+                client.post("/api/resource/" + _quoted("Property Setter"), payload, retry=False)
             else:
                 if fieldname:
                     filters = [
@@ -741,7 +759,7 @@ def apply_actions(
                     action.desired,
                 )
             else:
-                client.post("/api/resource/" + _quoted("Custom Field"), payload)
+                client.post("/api/resource/" + _quoted("Custom Field"), payload, retry=False)
         elif action.kind == "docperm":
             doctype, role, permlevel = action.target.split("::")
             payload = {
@@ -759,7 +777,7 @@ def apply_actions(
                     action.desired,
                 )
             else:
-                client.post("/api/resource/" + _quoted("Custom DocPerm"), payload)
+                client.post("/api/resource/" + _quoted("Custom DocPerm"), payload, retry=False)
         elif action.kind == "print_format":
             payload = {
                 "name": action.target,
@@ -773,7 +791,7 @@ def apply_actions(
                     payload,
                 )
             else:
-                client.post("/api/resource/" + _quoted("Print Format"), payload)
+                client.post("/api/resource/" + _quoted("Print Format"), payload, retry=False)
         elif action.kind.startswith("record:"):
             doctype = action.kind.split(":", 1)[1]
             record_entry = records_by_key.get(action.target)
@@ -790,6 +808,7 @@ def apply_actions(
                 client.post(
                     "/api/resource/" + _quoted(doctype),
                     {**(record_entry.get("match") or {}), **record_payload},
+                    retry=False,
                 )
             else:
                 name = action.current.get("name")

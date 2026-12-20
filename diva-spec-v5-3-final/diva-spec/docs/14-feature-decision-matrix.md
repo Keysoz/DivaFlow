@@ -64,7 +64,7 @@ Offline-first selling with automatic sync (the developer says it holds for about
 | Overdue customer alerts (backlog) | not built | Phase G |
 
 ### Dropped
-Desk-injected POS (22 JS modules), the CSS that hides Desk elements, the Diva Sale pilot, `Diva POS Settings`, duplicate and `*_old` files, committed build artifacts and the zip inside the package.
+Desk-injected POS (22 JS modules), the CSS that hides Desk elements, the Diva Sale pilot, `Dukkan POS Settings`, duplicate and `*_old` files, committed build artifacts and the zip inside the package.
 
 ## 4. Net effect on the plan
 - Counter work shrinks to configure, guard, patch and cut over (`E-14` to `E-14d`).

@@ -1,6 +1,6 @@
 app_name = "custom_reports"
-app_title = "Diva"
-app_publisher = "Diva"
+app_title = "Dukkan"
+app_publisher = "Dukkan"
 app_description = "Diva custom Frappe reports"
 app_email = "ops@diva.local"
 app_license = "mit"
@@ -8,8 +8,20 @@ app_license = "mit"
 after_install = "custom_reports.install.after_install"
 after_migrate = "custom_reports.install.after_migrate"
 
+# Override whitelisted methods for dashboard data
+override_whitelisted_methods = {
+    "custom_reports.analytics.get_overview": "custom_reports.analytics.get_overview",
+    "custom_reports.analytics.get_chart": "custom_reports.analytics.get_chart",
+    "custom_reports.low_stock_data.available_warehouses": (
+        "custom_reports.low_stock_data.available_warehouses"
+    ),
+    "custom_reports.low_stock_data.sellable_warehouses": (
+        "custom_reports.low_stock_data.sellable_warehouses"
+    ),
+}
+
 # Show the app on the Desk "Apps" screen and open the store dashboard.
-# DEC-105: every desk user sees the Diva Store tile (no has_permission).
+# DEC-105: every desk user sees the Dukkan tile (no has_permission).
 add_to_apps_screen = [
     {
         "name": app_name,
@@ -24,7 +36,7 @@ add_to_apps_screen = [
             "PSI3IiBoZWlnaHQ9IjMxIiByeD0iMiIgZmlsbD0iI2ZmZmZmZiIvPgo8L3N2Zz4K"
         ),
         "title": app_title,
-        "route": "/desk/diva-store",
+        "route": "/desk/dukkan",
         "sequence_id": 2,
     }
 ]

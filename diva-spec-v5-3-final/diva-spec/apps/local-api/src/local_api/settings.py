@@ -20,7 +20,7 @@ class Settings:
     username: str | None
     password: str | None
     api_token: str | None
-    low_stock_warehouses: tuple[str, ...] = ("Main Inventory", "Shop")
+    low_stock_warehouses: tuple[str, ...] = ("المخزن", "المحل")
     # DEC-123: a submitted Sales Invoice above this alerts the owner; blank/zero
     # disables it. Purchase Receipt stays off until the owner asks for it.
     large_sale_threshold: Decimal | None = DEFAULT_LARGE_SALE_THRESHOLD
@@ -36,7 +36,7 @@ class Settings:
             password=os.environ.get("ERPNEXT_PASSWORD"),
             api_token=os.environ.get("LOCAL_API_TOKEN"),
             low_stock_warehouses=_warehouse_list(
-                os.environ.get("LOW_STOCK_WAREHOUSES", "Main Inventory,Shop")
+                os.environ.get("LOW_STOCK_WAREHOUSES", "المخزن,المحل")
             ),
             large_sale_threshold=parse_threshold(
                 os.environ.get("LARGE_SALE_THRESHOLD", str(DEFAULT_LARGE_SALE_THRESHOLD))

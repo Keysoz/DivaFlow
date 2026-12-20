@@ -28,16 +28,38 @@ CONFIG = ROOT / "infra" / "erpnext-config" / "config.yaml"
 GITIGNORE = ROOT / ".gitignore"
 
 LICENSE_STRINGS = (
-    "Diva Store License",
+    "Dukkan License",
     "Activate license",
     "Installation ID",
     "The license signature is not valid.",
     "The trial has ended. Activate a license key to continue.",
-    "Your Diva subscription has ended. Open /diva-license to activate a new key.",
+    "Your Dukkan subscription has ended. Open /diva-license to activate a new key.",
     "License term",
     "Perpetual",
     "Licensed to {0} (perpetual)",
 )
+
+PRODUCTION_PUBLIC_KEY_HEX = "e3e04cbcf97b40290d5940d3726b6f39977e96550f00e699564e71f810b650b9"
+DEV_PUBLIC_KEY_HEX = "a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787"
+
+
+def test_embedded_key_is_the_production_trust_anchor() -> None:
+    """DEC-162: the release trust anchor is the vendor's production public key.
+
+    The throwaway DEC-116 dev pair must not reappear in the shipped store or
+    the vendor console; the installer build gate still refuses it explicitly.
+    """
+    licensing = LICENSING.read_text(encoding="utf-8")
+    assert f'PUBLIC_KEY_HEX = "{PRODUCTION_PUBLIC_KEY_HEX}"' in licensing
+    assert DEV_PUBLIC_KEY_HEX not in licensing
+    keys = (ROOT / "vendor" / "console" / "src" / "diva_vendor" / "keys.py").read_text(
+        encoding="utf-8"
+    )
+    assert f'PUBLIC_KEY_HEX = "{PRODUCTION_PUBLIC_KEY_HEX}"' in keys
+    assert DEV_PUBLIC_KEY_HEX not in keys
+    build = (ROOT / "scripts" / "build-installer.sh").read_text(encoding="utf-8")
+    assert f'DEV_PUBLIC_KEY_HEX="{DEV_PUBLIC_KEY_HEX}"' in build
+    assert "REFUSING TO BUILD" in build
 
 
 def test_license_single_doctype_is_read_only_and_manager_only() -> None:

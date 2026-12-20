@@ -80,7 +80,7 @@
     {% if doc.total_taxes_and_charges %}<tr><td>الضريبة / Tax</td><td class="value">{{ doc.get_formatted("total_taxes_and_charges") }}</td></tr>{% endif %}
     <tr class="grand"><td>الإجمالي / Grand Total</td><td class="value">{{ doc.get_formatted("grand_total") }}</td></tr>
     <tr><td>المدفوع / Paid</td><td class="value">{{ doc.get_formatted("paid_amount") }}</td></tr>
-    <tr><td>المتبقي / Outstanding</td><td class="value">{{ doc.get_formatted("outstanding_amount") }}</td></tr>
+    {% if doc.outstanding_amount %}<tr><td>المتبقي / Outstanding</td><td class="value">{{ doc.get_formatted("outstanding_amount") }}</td></tr>{% endif %}
     {% if doc.change_amount and doc.change_amount > 0 %}<tr><td>الباقي / Change</td><td class="value">{{ doc.get_formatted("change_amount") }}</td></tr>{% endif %}
   </table>
 

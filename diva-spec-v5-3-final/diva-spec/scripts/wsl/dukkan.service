@@ -1,5 +1,5 @@
 [Unit]
-Description=Diva Store compose stack
+Description=Dukkan compose stack
 Documentation=file:///opt/diva/README.txt
 Requires=docker.service
 After=docker.service network-online.target

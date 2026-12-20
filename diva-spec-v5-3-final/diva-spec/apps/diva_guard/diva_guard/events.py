@@ -14,6 +14,10 @@ from frappe import _
 from frappe.utils import get_datetime, now_datetime
 from rules_engine import (
 	PCS_PER_DOZEN,
+	PRICE_LIST_BUYING,
+	PRICE_LIST_SELLING,
+	PRICE_LIST_WHOLESALE,
+	is_below_cost,
 	is_valid_ean13,
 	next_internal_ean13,
 	quantize_money,
@@ -24,6 +28,22 @@ from rules_engine import (
 
 MANAGER_ROLES = {"Sales Manager", "Sales Master Manager", "System Manager"}
 OVERRIDE_HEADER = "X-Diva-Override-Token"
+
+LEGACY_PRICE_LISTS = {
+	PRICE_LIST_SELLING: "Standard Selling",
+	PRICE_LIST_BUYING: "Standard Buying",
+	PRICE_LIST_WHOLESALE: "Wholesale",
+}
+
+
+def _price_list_name(name: str) -> str:
+	"""Resolve an operational price list to its live name (Arabic, else legacy)."""
+	if frappe.db.exists("Price List", name):
+		return name
+	legacy = LEGACY_PRICE_LISTS.get(name, "")
+	if legacy and frappe.db.exists("Price List", legacy):
+		return legacy
+	return name
 
 
 def _setting(name: str, default: object = None) -> object:
@@ -226,11 +246,36 @@ def _check_pos_price_list(doc) -> None:
 	if not doc.get("pos_profile"):
 		frappe.throw(_("A POS sale must have a POS profile."), frappe.ValidationError)
 	expected = frappe.db.get_value("POS Profile", doc.pos_profile, "selling_price_list")
-	if expected and doc.selling_price_list != expected:
-		frappe.throw(
-			_("This POS profile must use the {0} price list.").format(expected),
-			frappe.ValidationError,
+	if not expected or doc.selling_price_list == expected:
+		return
+	# ERPNext's SalesInvoice.set_pos_fields(for_validate=True) prefers the
+	# customer's (or customer group's) default price list over the profile, so
+	# a counter sale to a customer with another default arrives here carrying
+	# that list even though POS Next priced every line from the profile list.
+	# Re-apply the profile list in exactly that case; any other mismatch is a
+	# real violation and is still rejected.
+	customer = (
+		frappe.db.get_value(
+			"Customer",
+			doc.customer,
+			["default_price_list", "customer_group"],
+			as_dict=True,
 		)
+		or {}
+	)
+	group_default = (
+		frappe.db.get_value("Customer Group", customer.get("customer_group"), "default_price_list")
+		if customer.get("customer_group")
+		else None
+	)
+	customer_defaults = {customer.get("default_price_list"), group_default}
+	if not doc.selling_price_list or doc.selling_price_list in customer_defaults:
+		doc.selling_price_list = expected
+		return
+	frappe.throw(
+		_("This POS profile must use the {0} price list.").format(expected),
+		frappe.ValidationError,
+	)
 
 
 def _check_discount(doc, consume: bool = True) -> None:
@@ -277,6 +322,96 @@ def _check_discount(doc, consume: bool = True) -> None:
 	)
 
 
+def _item_cost_per_stock_unit(item_code: str) -> Decimal:
+	"""Best positive configured cost per stock UOM (DEC-173).
+
+	Candidates, highest wins: the buying price-list rate converted to the
+	item's stock UOM, ``custom_buying_price`` converted from per-Dozen
+	storage, and ``Item.valuation_rate`` (already per stock UOM). ``0`` when
+	nothing positive is configured, in which case the guard does not block.
+	"""
+	item = frappe.db.get_value(
+		"Item",
+		item_code,
+		["stock_uom", "valuation_rate", "custom_buying_price", "custom_price_uom"],
+		as_dict=True,
+	)
+	if not item:
+		return Decimal("0")
+	stock_uom = str(item.get("stock_uom") or "Dozen")
+	candidates: list[Decimal] = []
+	if _dec(item.get("valuation_rate")) > 0:
+		candidates.append(_dec(item.get("valuation_rate")))
+	per_dozen = _price_to_dozen(item, item.get("custom_buying_price"))
+	if per_dozen > 0:
+		candidates.append(per_dozen if stock_uom == "Dozen" else per_dozen / Decimal(PCS_PER_DOZEN))
+	buying_list = _price_list_name(PRICE_LIST_BUYING)
+	if frappe.db.exists("Price List", buying_list):
+		rows = frappe.get_all(
+			"Item Price",
+			filters={"item_code": item_code, "price_list": buying_list},
+			fields=["uom", "price_list_rate"],
+			limit=0,
+		)
+		for row in rows:
+			rate = _dec(row.price_list_rate)
+			if rate <= 0:
+				continue
+			if str(row.uom) == stock_uom:
+				candidates.append(rate)
+				continue
+			factor = _dec(
+				frappe.db.get_value(
+					"UOM Conversion Detail",
+					{"parent": item_code, "uom": row.uom},
+					"conversion_factor",
+				)
+			)
+			if factor > 0:
+				candidates.append(rate / factor)
+	return max(candidates) if candidates else Decimal("0")
+
+
+def _check_below_cost(doc) -> None:
+	"""Block selling below the configured buying cost (DEC-173).
+
+	Server-side on Sales Order and Sales Invoice validate/before_submit, so
+	Desk, POS Next consolidation, Data Import and REST API cannot bypass it.
+	Returns are skipped; manager-approved free items keep their existing path.
+	"""
+	if doc.get("is_return"):
+		return
+	for item in doc.get("items") or []:
+		if not item.get("item_code") or _dec(item.get("qty")) <= 0:
+			continue
+		if item.get("is_free_item"):
+			continue
+		conversion = _dec(item.get("conversion_factor")) or Decimal("1")
+		net_rate = (
+			_dec(item.get("net_rate")) if item.get("net_rate") not in (None, "") else _dec(item.get("rate"))
+		)
+		net_per_stock = net_rate / conversion if conversion > 0 else net_rate
+		cost_per_stock = _item_cost_per_stock_unit(str(item.item_code))
+		if is_below_cost(net_per_stock, cost_per_stock):
+			frappe.throw(
+				_("Selling below cost is not allowed: {0} line {1} rate {2} is below cost {3}.").format(
+					item.item_code,
+					item.idx,
+					quantize_money(net_rate),
+					quantize_money(cost_per_stock * conversion),
+				),
+				frappe.ValidationError,
+			)
+
+
+def validate_sales_order(doc, method: str | None = None) -> None:
+	if getattr(doc.flags, "ignore_diva_guard", False):
+		return
+	if not _setting("enabled", 1):
+		return
+	_check_below_cost(doc)
+
+
 def validate_sales_invoice(doc, method: str | None = None) -> None:
 	if getattr(doc.flags, "ignore_diva_guard", False):
 		return
@@ -302,29 +437,50 @@ def validate_sales_invoice(doc, method: str | None = None) -> None:
 		_check_moq(doc)
 	if _setting("enforce_price_list", 1):
 		_check_pos_price_list(doc)
-		_check_discount(doc, consume=method == "before_submit" or doc.docstatus == 1)
+		# DEC-172: the owner edits line rates freely on Desk (non-POS) Sales
+		# Invoices; price-list ceilings and cashier discount limits stay on
+		# POS Next counter sales only.
+		if doc.get("is_pos"):
+			_check_discount(doc, consume=method == "before_submit" or doc.docstatus == 1)
+	_check_below_cost(doc)
 	if _setting("enforce_reserved_stock", 1):
 		_check_stock(doc)
 
 
+def _price_to_dozen(doc, value: object) -> Decimal:
+	"""Convert an Item form price to the per-Dozen storage (DEC-172)."""
+	rate = _dec(value)
+	if str(doc.get("custom_price_uom") or "Dozen") == "Nos":
+		return rate * Decimal(PCS_PER_DOZEN)
+	return rate
+
+
 def _sync_standard_selling_price(doc) -> None:
-	"""Keep the Standard Selling prices in step with the quick-entry rate.
+	"""Keep the selling-list prices in step with the quick-entry rate.
 
 	The quick-entry field is per Dozen. ERPNext's Item.after_insert creates a
 	stock-UOM price from standard_rate; convert that one to a per-piece rate and
 	keep an explicit Dozen row. The Nos row comes from ``ensure_nos_price`` so
 	the Dozen -> Nos rule lives in one place (DEC-100).
 	"""
-	rate = _dec(doc.get("standard_rate"))
+	rate = _price_to_dozen(doc, doc.get("standard_rate"))
 	if rate <= 0:
 		return
+	stock_uom = str(doc.get("stock_uom") or "Dozen")
 	if not any(str(row.uom) == "Dozen" for row in doc.get("uoms") or []):
-		doc.append("uoms", {"uom": "Dozen", "conversion_factor": PCS_PER_DOZEN})
-	if not frappe.db.exists("Price List", "Standard Selling"):
+		doc.append(
+			"uoms",
+			{
+				"uom": "Dozen",
+				"conversion_factor": 1 if stock_uom == "Dozen" else PCS_PER_DOZEN,
+			},
+		)
+	price_list = _price_list_name(PRICE_LIST_SELLING)
+	if not frappe.db.exists("Price List", price_list):
 		return
 	rows = frappe.get_all(
 		"Item Price",
-		filters={"item_code": doc.name, "price_list": "Standard Selling"},
+		filters={"item_code": doc.name, "price_list": price_list},
 		fields=["name", "uom"],
 		limit=0,
 	)
@@ -336,14 +492,14 @@ def _sync_standard_selling_price(doc) -> None:
 			{
 				"doctype": "Item Price",
 				"item_code": doc.name,
-				"price_list": "Standard Selling",
+				"price_list": price_list,
 				"uom": "Dozen",
 				"price_list_rate": rate,
 				"selling": 1,
 			}
 		).insert(ignore_permissions=True)
 	# The piece price is always Dozen / 12, whatever the stock UOM is.
-	ensure_nos_price(doc.name, "Standard Selling", rate, selling=1)
+	ensure_nos_price(doc.name, price_list, rate, selling=1)
 
 
 def _has_opening_reconciliation(item_code: str) -> bool:
@@ -378,16 +534,10 @@ def post_opening_stock_on_update(doc, method: str | None = None) -> None:
 		return
 	if _has_opening_reconciliation(doc.name):
 		return
-	if not _dec(doc.get("valuation_rate")):
-		selling = _dec(doc.get("standard_rate"))
-		if selling > 0:
-			stock_uom = str(doc.get("stock_uom") or "Dozen")
-			doc.valuation_rate = quantize_money(
-				selling / Decimal(1 if stock_uom == "Dozen" else PCS_PER_DOZEN)
-			)
-			# on_update runs after the write: persist the derived rate so the
-			# Item record matches the reconciliation (no hook recursion).
-			frappe.db.set_value("Item", doc.name, "valuation_rate", doc.valuation_rate, update_modified=False)
+	# DEC-173: no direct DB write for stock. The validate hook
+	# (apply_quick_barcode) derives valuation_rate in memory before the save
+	# persists it; this hook only posts through ERPNext's standard
+	# set_opening_stock() -> submitted Stock Reconciliation (SLE + Bin).
 	if not _dec(doc.get("valuation_rate")):
 		frappe.throw(_("Set a valuation rate or a selling price before posting opening stock"))
 	doc.set_opening_stock()
@@ -452,7 +602,7 @@ def ensure_nos_price(
 def sync_nos_price(doc, method: str | None = None) -> None:
 	"""A Dozen Item Price always gains a Nos row equal to Dozen / 12 (DEC-100).
 
-	Applies to any price list, not only Standard Selling.
+	Applies to any price list, not only the selling list.
 	"""
 	if getattr(doc.flags, "ignore_diva_guard", False):
 		return
@@ -501,7 +651,7 @@ def apply_quick_barcode(doc, method: str | None = None) -> None:
 		return
 	is_stock = int(doc.get("is_stock_item") or 0)
 	if doc.is_new() and is_stock:
-		if not doc.get("stock_uom") or str(doc.get("stock_uom")) == "Nos":
+		if not doc.get("stock_uom"):
 			doc.stock_uom = "Dozen"
 		if not doc.get("purchase_uom"):
 			doc.purchase_uom = "Dozen"
@@ -517,10 +667,12 @@ def apply_quick_barcode(doc, method: str | None = None) -> None:
 			_ensure_uom(doc, "Dozen", PCS_PER_DOZEN)
 
 	if _dec(doc.get("opening_stock")) > 0 and not _dec(doc.get("valuation_rate")):
-		selling = _dec(doc.get("standard_rate"))
-		if selling > 0:
+		buying = _price_to_dozen(doc, doc.get("custom_buying_price"))
+		fallback = _price_to_dozen(doc, doc.get("standard_rate"))
+		rate = buying if buying > 0 else fallback
+		if rate > 0:
 			divisor = 1 if stock_uom == "Dozen" else PCS_PER_DOZEN
-			doc.valuation_rate = quantize_money(selling / divisor)
+			doc.valuation_rate = quantize_money(rate / divisor)
 
 	if not doc.meta.has_field("custom_barcode"):
 		return
@@ -528,6 +680,13 @@ def apply_quick_barcode(doc, method: str | None = None) -> None:
 	if not value and doc.is_new() and is_stock:
 		value = next_internal_ean13(_existing_barcodes(), prefix=20)
 	if not value:
+		if not doc.is_new():
+			previous = str(frappe.db.get_value("Item", doc.name, "custom_barcode") or "").strip()
+			if previous:
+				for row in list(doc.get("barcodes") or []):
+					if str(row.barcode or "").strip() == previous:
+						doc.remove(row)
+		doc.custom_barcode = ""
 		return
 	owner = frappe.db.get_value("Item Barcode", {"barcode": value}, "parent")
 	if owner and owner != doc.name:
@@ -535,7 +694,20 @@ def apply_quick_barcode(doc, method: str | None = None) -> None:
 			_("Barcode {0} is already used by item {1}.").format(value, owner),
 			frappe.ValidationError,
 		)
-	if not any(str(row.barcode or "").strip() == value for row in doc.get("barcodes") or []):
+	previous = ""
+	if not doc.is_new():
+		previous = str(frappe.db.get_value("Item", doc.name, "custom_barcode") or "").strip()
+	if previous and previous != value:
+		# DEC-172: the owner may change the barcode at any time; replace the
+		# old primary row instead of leaving a stale duplicate behind.
+		for row in list(doc.get("barcodes") or []):
+			if str(row.barcode or "").strip() == previous:
+				doc.remove(row)
+	existing_row = next(
+		(row for row in doc.get("barcodes") or [] if str(row.barcode or "").strip() == value),
+		None,
+	)
+	if existing_row is None:
 		doc.append(
 			"barcodes",
 			{
@@ -544,6 +716,8 @@ def apply_quick_barcode(doc, method: str | None = None) -> None:
 				"uom": "Dozen",
 			},
 		)
+	else:
+		existing_row.barcode_type = "EAN-13" if is_valid_ean13(value) else ""
 	# Keep the primary barcode on the Item (the list view shows this field).
 	doc.custom_barcode = value
 
@@ -552,7 +726,9 @@ def sync_quick_price(doc, method: str | None = None) -> None:
 	"""Sync the quick-entry selling rate after the Item exists (DEC-79)."""
 	if getattr(doc.flags, "ignore_diva_guard", False):
 		return
-	if method == "on_update" and not doc.has_value_changed("standard_rate"):
+	if method == "on_update" and not (
+		doc.has_value_changed("standard_rate") or doc.has_value_changed("custom_price_uom")
+	):
 		# Do not clobber a deliberate Item Price edit on an unrelated Item save.
 		return
 	_sync_standard_selling_price(doc)
@@ -599,37 +775,41 @@ def _upsert_dozen_price(item_code: str, price_list: str, rate: Decimal, selling:
 def sync_item_price_fields(doc, method: str | None = None) -> None:
 	"""The editable Buying/Wholesale prices on the Item form drive their Item Price rows (DEC-100).
 
-	``custom_wholesale_price`` feeds the **Wholesale** list as a Dozen row plus its
+	``custom_wholesale_price`` feeds the wholesale list as a Dozen row plus its
 	Dozen / 12 Nos row. ``custom_buying_price`` is kept on the Item (it is the
-	opening-stock valuation); a **Standard Buying** row is added only when that
-	list exists, so a site without a buying list is never broken. The fields are
-	the source of truth on the Item form; a deliberate Item Price edit on an
-	unrelated Item save is left alone.
+	opening-stock valuation); a buying-row is added only when that list exists,
+	so a site without a buying list is never broken. The fields are the source
+	of truth on the Item form; a deliberate Item Price edit on an unrelated Item
+	save is left alone.
 	"""
 	if getattr(doc.flags, "ignore_diva_guard", False):
 		return
 	if not doc.meta.has_field("custom_buying_price"):
 		return
-	buying = _dec(doc.get("custom_buying_price"))
-	wholesale = _dec(doc.get("custom_wholesale_price"))
+	buying = _price_to_dozen(doc, doc.get("custom_buying_price"))
+	wholesale = _price_to_dozen(doc, doc.get("custom_wholesale_price"))
 	if method == "on_update":
-		buying_changed = doc.has_value_changed("custom_buying_price")
-		wholesale_changed = doc.has_value_changed("custom_wholesale_price")
+		uom_changed = doc.has_value_changed("custom_price_uom")
+		buying_changed = doc.has_value_changed("custom_buying_price") or uom_changed
+		wholesale_changed = doc.has_value_changed("custom_wholesale_price") or uom_changed
 	else:
 		buying_changed = wholesale_changed = True
-	if buying > 0 and buying_changed and frappe.db.exists("Price List", "Standard Buying"):
-		_upsert_dozen_price(doc.name, "Standard Buying", buying, selling=0, buying=1)
-	if wholesale > 0 and wholesale_changed and frappe.db.exists("Price List", "Wholesale"):
-		_upsert_dozen_price(doc.name, "Wholesale", wholesale, selling=1, buying=0)
+	buying_list = _price_list_name(PRICE_LIST_BUYING)
+	if buying > 0 and buying_changed and frappe.db.exists("Price List", buying_list):
+		_upsert_dozen_price(doc.name, buying_list, buying, selling=0, buying=1)
+	wholesale_list = _price_list_name(PRICE_LIST_WHOLESALE)
+	if wholesale > 0 and wholesale_changed and frappe.db.exists("Price List", wholesale_list):
+		_upsert_dozen_price(doc.name, wholesale_list, wholesale, selling=1, buying=0)
 
 
 def _existing_wholesale_rate(item_code: str) -> Decimal:
 	"""The item's wholesale price per Dozen from the wholesale-tier lists.
 
-	Prefer the **Wholesale** list; fall back to **Wholesale Of The Wholesale**
-	(the seeded tier), so old items are not left at zero (DEC-100).
+	Prefer the wholesale list (Arabic, then legacy); fall back to
+	**Wholesale Of The Wholesale** (the seeded tier), so old items are not left
+	at zero (DEC-100).
 	"""
-	for price_list in ("Wholesale", "Wholesale Of The Wholesale"):
+	for price_list in dict.fromkeys((PRICE_LIST_WHOLESALE, "Wholesale", "Wholesale Of The Wholesale")):
 		rate = frappe.db.get_value(
 			"Item Price",
 			{"item_code": item_code, "price_list": price_list, "uom": "Dozen"},
@@ -646,10 +826,10 @@ def backfill_item_price_fields() -> dict[str, int]:
 
 	One-time migration for items created before ``custom_buying_price`` and
 	``custom_wholesale_price`` existed. The wholesale price comes from the
-	wholesale-tier Item Price row (``Wholesale``, then ``Wholesale Of The
-	Wholesale``) and is consolidated into the **Wholesale** list; the buying
-	price comes from ``last_purchase_rate`` when there is one. Nothing is
-	overwritten when the field already has a value.
+	wholesale-tier Item Price row (the wholesale list, then
+	``Wholesale Of The Wholesale``) and is consolidated into the wholesale list;
+	the buying price comes from ``last_purchase_rate`` when there is one. Nothing
+	is overwritten when the field already has a value.
 	"""
 	frappe.only_for("System Manager")
 	items = frappe.get_all(
@@ -680,14 +860,78 @@ def backfill_item_price_fields() -> dict[str, int]:
 		if not updates:
 			continue
 		frappe.db.set_value("Item", row.name, updates, update_modified=False)
-		if "custom_wholesale_price" in updates and frappe.db.exists("Price List", "Wholesale"):
-			# Consolidate the tier into the Wholesale list (Dozen + its Nos row).
+		wholesale_list = _price_list_name(PRICE_LIST_WHOLESALE)
+		if "custom_wholesale_price" in updates and frappe.db.exists("Price List", wholesale_list):
+			# Consolidate the tier into the wholesale list (Dozen + its Nos row).
 			_upsert_dozen_price(
 				str(row.name),
-				"Wholesale",
+				wholesale_list,
 				_dec(updates["custom_wholesale_price"]),
 				selling=1,
 				buying=0,
 			)
 	frappe.db.commit()
 	return stats
+
+
+def guard_stock_uom_change(doc, method: str | None = None) -> None:
+	"""Refuse changing an existing item's Default UOM after stock transactions (DEC-172).
+
+	Runs on ``before_validate`` because ERPNext's own ``validate_uom`` runs
+	inside the controller before doc_events ``validate`` hooks. The message is
+	explicit and tells the owner what to do instead.
+	"""
+	if getattr(doc.flags, "ignore_diva_guard", False) or doc.is_new():
+		return
+	old_uom = str(frappe.db.get_value("Item", doc.name, "stock_uom") or "")
+	new_uom = str(doc.get("stock_uom") or "")
+	if not old_uom or old_uom == new_uom:
+		return
+	has_sle = frappe.db.exists("Stock Ledger Entry", {"item_code": doc.name})
+	has_bin = bool(
+		frappe.db.exists(
+			"Bin",
+			{"item_code": doc.name, "actual_qty": ["!=", 0]},
+		)
+	)
+	if has_sle or has_bin:
+		frappe.throw(
+			_(
+				"Default UOM for {0} cannot be changed after stock transactions exist. Create a new item with the required UOM instead."
+			).format(doc.name),
+			frappe.ValidationError,
+		)
+
+
+def prepare_purchase_invoice(doc, method: str | None = None) -> None:
+	"""Purchase Invoice pre-validation guards (DEC-172).
+
+	1. A Purchase Invoice linked to a Purchase Receipt must not post stock a
+	   second time: force ``update_stock = 0``.
+	2. Under perpetual inventory ERPNext replaces a stock item's Expense Head
+	   with the warehouse inventory account (or Stock Received But Not Billed)
+	   and raises an "Expense Head Changed" msgprint when the row carried a
+	   different account. Populate the expected account silently first by
+	   calling core's own mapping with for_validate=False; the normal validate
+	   pass then sees the same account and emits no msgprint. Service items,
+	   fixed assets, opening entries and drop-ship rows keep their proper
+	   behaviour because the mapping is core's.
+	"""
+	if getattr(doc.flags, "ignore_diva_guard", False):
+		return
+	items = doc.get("items") or []
+	if any(item.get("purchase_receipt") for item in items):
+		doc.update_stock = 0
+	if not items:
+		return
+	try:
+		import erpnext
+	except Exception:  # pragma: no cover - defensive
+		return
+	if not erpnext.is_perpetual_inventory_enabled(doc.company):
+		return
+	if not doc.get("is_opening"):
+		doc.is_opening = "No"
+	if str(doc.get("is_opening")) != "No":
+		return
+	doc.set_expense_account(for_validate=False)

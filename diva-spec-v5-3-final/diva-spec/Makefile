@@ -7,10 +7,10 @@ GITLEAKS_IMAGE := zricethezav/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9
 # Requirements snapshot for pip-audit (generated from uv.lock; removed after the scan).
 AUDIT_REQ := /tmp/diva-audit-requirements.txt
 
-.PHONY: help setup test lint audit e2e contract dev-cloud dev-store secret-scan config-dry-run config-apply
+.PHONY: help setup test lint audit e2e contract dev-cloud dev-store secret-scan config-dry-run config-apply install-config
 
 help:
-	@echo "Targets: setup test lint audit e2e contract dev-cloud dev-store secret-scan config-dry-run config-apply"
+	@echo "Targets: setup test lint audit e2e contract dev-cloud dev-store secret-scan config-dry-run config-apply install-config"
 
 setup:
 	uv sync
@@ -49,6 +49,9 @@ config-dry-run:
 config-apply:
 	uv run python infra/erpnext-config/apply.py --config infra/erpnext-config/config.yaml --apply
 	uv run python infra/erpnext-config/apply_desk.py --config infra/erpnext-config/desk.yaml --apply
+
+install-config:
+	CONTAINER=$${CONTAINER:-dukkan-backend-1} SITE=$${SITE:-diva.local} bash scripts/install_diva_config.sh
 
 
 secret-scan:

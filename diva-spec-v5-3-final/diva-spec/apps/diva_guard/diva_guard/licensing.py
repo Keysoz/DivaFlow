@@ -1,4 +1,4 @@
-"""Offline licensing for Diva Store (TASK-LIC-01).
+"""Offline licensing for Dukkan (TASK-LIC-01).
 
 The site never calls the internet. A license key is a signed JSON payload bound
 to this installation's ID; the vendor issues it from the private key, the site
@@ -30,7 +30,7 @@ from rules_engine import licensing as rules
 # The vendor public key is safe to ship; the matching private key is never in
 # the repository (see docs/30-licensing.md). Rotating the pair means issuing new
 # keys and rebuilding the image.
-PUBLIC_KEY_HEX = "a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787"
+PUBLIC_KEY_HEX = "e3e04cbcf97b40290d5940d3726b6f39977e96550f00e699564e71f810b650b9"
 
 INSTALLATION_ID_KEY = "diva_installation_id"
 STATUS_CACHE_KEY = "diva_guard:license_status"
@@ -164,11 +164,11 @@ def _status_message(state: dict) -> str:
 	if reason == rules.REASON_TRIAL_EXPIRED:
 		return _("The trial has ended. Activate a license key to continue.")
 	if reason == rules.REASON_SUBSCRIPTION_EXPIRED:
-		return _("The subscription has ended. Diva features are read-only until you activate a new key.")
+		return _("The subscription has ended. Dukkan features are read-only until you activate a new key.")
 	if reason == rules.REASON_INVALID_KEY:
 		return _("The license key is not valid for this installation.")
 	if reason == rules.REASON_CLOCK_TAMPER:
-		return _("The system clock moved backwards; Diva features are read-only until you activate a key.")
+		return _("The system clock moved backwards; Dukkan features are read-only until you activate a key.")
 	return ""
 
 
@@ -352,7 +352,7 @@ def activate(key_text: str) -> dict:
 	single.activated_on = now_datetime()
 	single.last_seen = now_datetime()
 	single.save(ignore_permissions=True)
-	_audit(_("Diva license activated: {0}").format(payload["license_id"]))
+	_audit(_("Dukkan license activated: {0}").format(payload["license_id"]))
 	frappe.db.commit()
 	frappe.cache.delete_value(STATUS_CACHE_KEY)
 	status = get_status(use_cache=False)
@@ -368,7 +368,7 @@ def require_active() -> None:
 	"""Raise when the license is past its grace window (used by Diva writes)."""
 	if is_read_only():
 		frappe.throw(
-			_("Your Diva subscription has ended. Open /diva-license to activate a new key."),
+			_("Your Dukkan subscription has ended. Open /diva-license to activate a new key."),
 			frappe.PermissionError,
 		)
 
@@ -401,11 +401,11 @@ def enforce_before_request() -> None:
 		if not is_read_only():
 			return
 	except Exception:
-		frappe.log_error(title="Diva license check", message=frappe.get_traceback())
+		frappe.log_error(title="Dukkan license check", message=frappe.get_traceback())
 		return
 	if path.startswith(_BLOCKED_PREFIXES):
 		frappe.throw(
-			_("Your Diva subscription has ended. Open /diva-license to activate a new key."),
+			_("Your Dukkan subscription has ended. Open /diva-license to activate a new key."),
 			frappe.PermissionError,
 		)
 

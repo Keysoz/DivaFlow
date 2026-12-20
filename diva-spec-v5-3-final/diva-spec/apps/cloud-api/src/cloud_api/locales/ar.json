@@ -1,6 +1,6 @@
 {
-  "bot.start": "أهلاً {name}. هذا بوت ديفا للإدارة.\nاكتب /help لعرض الأوامر المتاحة.",
-  "bot.help": "الأوامر المتاحة:\n{commands}\n\nتُنفَّذ الأوامر حسب دورك في حساب ديفا.",
+  "bot.start": "أهلاً {name}. هذا بوت دكان للإدارة.\nاكتب /help لعرض الأوامر المتاحة.",
+  "bot.help": "الأوامر المتاحة:\n{commands}\n\nتُنفَّذ الأوامر حسب دورك في حساب دكان.",
   "bot.whoami": "الحساب: {email}\nالدور: {role}",
   "role.owner": "المالك",
   "role.admin": "مدير",
@@ -25,7 +25,7 @@
   "unit.nos": "قطعة",
   "bot.stock.header": "المخزون المنخفض: {count} صنفًا",
   "bot.stock.empty": "كل المخازن فوق الحد الأدنى. لا يوجد نقص حاليًا.",
-  "alert.test": "🔔 هذه رسالة تجربة من بوت ديفا. التنبيهات تعمل.",
+  "alert.test": "🔔 هذه رسالة تجربة من بوت دكان. التنبيهات تعمل.",
   "alert.large_document": "⚠️ مستند كبير ({count})",
   "alert.large_document_line": "• {doctype} {name} — {party}: {total} {currency} ({date})",
   "alert.large_document_more": "و{count} مستندًا آخر في صفحة المستندات.",

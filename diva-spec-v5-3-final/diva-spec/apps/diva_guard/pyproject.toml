@@ -1,7 +1,7 @@
 [project]
 name = "diva_guard"
 authors = [
-    { name = "Diva", email = "ops@diva.local"}
+    { name = "Dukkan", email = "ops@diva.local"}
 ]
 description = "Server-side Diva business rules"
 requires-python = ">=3.12"
@@ -9,6 +9,7 @@ readme = "README.md"
 dynamic = ["version"]
 dependencies = [
     # "frappe~=16.0.0" # Installed and managed by bench.
+    "openpyxl>=3.1",  # Excel item import workbook parsing (DEC-147).
 ]
 
 [build-system]

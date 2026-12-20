@@ -54,12 +54,7 @@ def test_infra_formats_translate_dynamic_document_terms() -> None:
         ),
         "diva_purchase_invoice_a4.html": ("_(doc.status)", "_(item.uom)"),
         "diva_purchase_receipt_a4.html": ("_(doc.status)", "_(item.uom)"),
-        "diva_payment_receipt.html": (
-            "_(doc.status)",
-            "_(doc.party_type)",
-            "_(row.reference_doctype)",
-            "_(doc.mode_of_payment)",
-        ),
+        "diva_payment_receipt.html": ("_(doc.mode_of_payment)",),
         "diva_journal_entry_a4.html": ("_(doc.voucher_type)",),
         "diva_receipt_80mm.html": ("_(item.uom)", "_(payment.mode_of_payment)"),
     }

@@ -25,7 +25,7 @@ PAGES = {
     "diva_guard_config": ("diva-guard-config", "diva-guard"),
     "diva_license_settings": ("diva-license-settings", "diva-license"),
     "diva_telegram_settings": ("diva-telegram-settings", "diva-telegram"),
-    "diva_store_settings": ("diva-store-settings", "diva-store"),
+    "dukkan_settings": ("dukkan-settings", "dukkan"),
     "diva_reports_settings": ("diva-reports-settings", "diva-reports"),
     "diva_product_info_settings": ("diva-product-info-settings", "diva-product-info"),
 }
@@ -95,7 +95,7 @@ def test_the_update_endpoint_ignores_fields_outside_the_allowlist() -> None:
     update = source.split("def update_app_settings_page(", 1)[1].split("def ", 1)[0]
     assert "for fieldname in GUARD_SETTINGS_FIELDS:" in update
     assert "doc.set(fieldname, clean)" in update
-    # Only Diva Guard has editable settings; the rest stay read-only.
+    # Only Dukkan Guard has editable settings; the rest stay read-only.
     assert '"diva-guard"' in update
     assert "This app has no editable settings." in update
 

@@ -64,7 +64,7 @@
 {% set tax_id = frappe.db.get_value("Company", company, "tax_id") %}
 {% set phone = frappe.db.get_value("Company", company, "phone_no") %}
 {% set email = frappe.db.get_value("Company", company, "email") %}
-{% set qr_text = "Diva|Sales Invoice|" ~ doc.name ~ "|" ~ doc.get_formatted("grand_total") ~ "|" ~ doc.get_formatted("posting_date") %}
+{% set qr_text = company ~ "|Sales Invoice|" ~ doc.name ~ "|" ~ doc.get_formatted("grand_total") ~ "|" ~ doc.get_formatted("posting_date") %}
 {% set wa_link = whatsapp_link() %}
 <div class="invoice">
   <div class="header">
@@ -97,12 +97,6 @@
       <div class="line"><strong>{{ doc.customer_name or doc.customer }}</strong></div>
       {% if doc.contact_mobile or doc.contact_phone %}<div class="line muted" dir="ltr">{{ doc.contact_mobile or doc.contact_phone }}</div>{% endif %}
       {% if doc.address_display %}<div class="line muted">{{ doc.address_display }}</div>{% endif %}
-    </div>
-    <div class="box">
-      <h3>الفاتورة<span class="en">Invoice</span></h3>
-      <div class="line">الرقم / No. <span dir="ltr"><strong>{{ doc.name }}</strong></span></div>
-      <div class="line">التاريخ / Date <span dir="ltr">{{ doc.get_formatted("posting_date") }}</span></div>
-      <div class="line">العملة / Currency <span dir="ltr">{{ doc.currency }}</span></div>
     </div>
   </div>
 
@@ -171,6 +165,6 @@
   </div>
 
   <div class="note">الأسعار والكميات حسب وحدة الصنف في كل سطر (الدستة = 12 قطعة).<span class="en">Rates and quantities follow the item UOM on each line (1 Dozen = 12 pieces).</span></div>
-  <div class="footer"><div class="thanks">شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة Diva<span class="en">Issued by Diva</span></div></div>
+  <div class="footer"><div class="thanks">شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة {{ company }}<span class="en">Issued by {{ company }}</span></div></div>
 </div>
 </div>

@@ -1,4 +1,4 @@
-# Debian WSL2 rootfs for Diva Store (DEC-109, PROD-05).
+# Debian WSL2 rootfs for Dukkan (DEC-109, PROD-05).
 #
 # This image is never run as a container in production. It is exported with
 # `docker export` and imported on Windows with `wsl --import`, so the store runs
@@ -79,11 +79,12 @@ RUN mkdir -p /etc/systemd/system/multi-user.target.wants \
 COPY --chown=root:root infra/compose/store.prod.yml /opt/diva/store.prod.yml
 COPY --chown=root:root infra/compose/.env.prod.example /opt/diva/.env.example
 COPY --chown=root:root scripts/wsl/boot.sh /opt/diva/boot.sh
+COPY --chown=root:root scripts/wsl/start.sh /opt/diva/start.sh
 COPY --chown=root:root scripts/wsl/restore.sh /opt/diva/restore.sh
-COPY --chown=root:root scripts/wsl/diva-store.service /etc/systemd/system/diva-store.service
+COPY --chown=root:root scripts/wsl/dukkan.service /etc/systemd/system/dukkan.service
 
-RUN chmod +x /opt/diva/boot.sh /opt/diva/restore.sh \
-    && ln -sf /etc/systemd/system/diva-store.service /etc/systemd/system/multi-user.target.wants/diva-store.service
+RUN chmod +x /opt/diva/boot.sh /opt/diva/start.sh /opt/diva/restore.sh \
+    && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service
 
 # Keep the image lean and reproducible.
 RUN rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

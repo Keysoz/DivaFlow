@@ -24,6 +24,9 @@ HIDDEN = {
     "deferred_accounting_section",
     "foreign_trade_details",
     "supplier_details",
+    # DEC-173 (owner) supersedes the DEC-99 keep for the Description section.
+    "section_break_11",
+    "description",
     # assets
     "auto_create_assets",
     "is_grouped_asset",
@@ -71,7 +74,6 @@ KEPT = {
     "item_name",
     "item_group",
     "brand",
-    "description",
     "disabled",
     # opening stock and price (DEC-79/80/88)
     "opening_stock",

@@ -1,8 +1,8 @@
-"""Visibility for the Diva Guard and POS Next app tiles (DEC-105).
+"""Visibility for the Dukkan Guard and POS Next app tiles (DEC-105).
 
 On the Desk apps screen the Administrator / System Manager sees every app;
-every other user sees ERPNext and Diva Store only. The shop staff reach the
-till and the guard from the Diva Store dashboard tiles, not from the switcher.
+every other user sees ERPNext and Dukkan only. The shop staff reach the
+till and the guard from the Dukkan dashboard tiles, not from the switcher.
 """
 
 from __future__ import annotations

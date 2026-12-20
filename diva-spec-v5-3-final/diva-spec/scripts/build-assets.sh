@@ -30,4 +30,4 @@ bench build --production --force
 test -s sites/assets/assets.json
 test -s sites/assets/assets-rtl.json
 
-echo "Diva Store: frontend assets built."
+echo "Dukkan: frontend assets built."

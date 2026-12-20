@@ -147,7 +147,7 @@ def audit(client: httpx.Client, company: str) -> dict[str, Any]:
 def main() -> int:
     if not (BASE and USER and PASSWORD):
         sys.exit("Set ERPNEXT_URL, ERPNEXT_USER and ERPNEXT_PASSWORD")
-    company = os.environ.get("DIVA_COMPANY", "Diva Store Cairo")
+    company = os.environ.get("DIVA_COMPANY", "Dukkan Cairo")
     with httpx.Client(base_url=BASE, timeout=120) as client:
         client.post("/api/method/login", data={"usr": USER, "pwd": PASSWORD}).raise_for_status()
         report = audit(client, company)

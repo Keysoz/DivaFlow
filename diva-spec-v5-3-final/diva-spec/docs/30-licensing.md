@@ -1,6 +1,6 @@
 # 30 Offline Licensing
 
-Commercial licensing for the on-premises Diva Store install (TASK-LIC-01). The
+Commercial licensing for the on-premises Dukkan install (TASK-LIC-01). The
 store is sold with a **30-day trial**, then a paid **annual subscription** or a
 **perpetual (lifetime) license**, activated with an **offline license key**.
 The customer site never needs the internet: the key is a JSON payload signed
@@ -84,7 +84,7 @@ need a code release.
 
 ## 4. Key management
 
-* **Private key:** `C:\DivaStore\license-private-key.pem` on the vendor
+* **Private key:** `C:\Dukkan\license-private-key.pem` on the vendor
   machine. It is **never** in the repository; `.gitignore` covers
   `license-private-key.pem`, `*.license-key` and `licenses/`, and the CLI
   refuses to write a key inside the repo. Keep a backup offline (Bitwarden
@@ -100,7 +100,7 @@ Generate a pair (once):
 
 ```bash
 python scripts/diva-license.py generate-keypair \
-  --private-key C:\DivaStore\license-private-key.pem
+  --private-key C:\Dukkan\license-private-key.pem
 ```
 
 The command prints the public key hex; paste it into `PUBLIC_KEY_HEX`.
@@ -111,7 +111,7 @@ Issue an annual Pro key:
 
 ```bash
 python scripts/diva-license.py issue \
-  --private-key C:\DivaStore\license-private-key.pem \
+  --private-key C:\Dukkan\license-private-key.pem \
   --customer "شركة النور للتجارة" \
   --installation-id 2fcc169a2641ce11dadd13d1ac674a7f \
   --edition pro --until 2027-12-04 \
@@ -124,7 +124,7 @@ Verify before sending (fails with exit code 1 on a tampered key):
 ```bash
 python scripts/diva-license.py verify \
   --key-file DIVA-EG-2027-0001.key \
-  --public-key a78557092d438f094a1dde6885dc36780eef78300b4a4ac4b7a38ae13bbfd787
+  --public-key e3e04cbcf97b40290d5940d3726b6f39977e96550f00e699564e71f810b650b9
 ```
 
 Renewals issue a new key for the same `installation_id`; the customer pastes
@@ -134,7 +134,7 @@ Issue a perpetual (lifetime) key — omit `--until` and pass `--lifetime`:
 
 ```bash
 python scripts/diva-license.py issue \
-  --private-key C:\DivaStore\license-private-key.pem \
+  --private-key C:\Dukkan\license-private-key.pem \
   --customer "شركة النور للتجارة" \
   --installation-id 2fcc169a2641ce11dadd13d1ac674a7f \
   --edition enterprise --lifetime \

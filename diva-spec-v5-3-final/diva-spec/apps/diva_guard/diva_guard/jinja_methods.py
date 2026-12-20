@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 import frappe  # type: ignore[import-not-found]
 import pyqrcode
+from rules_engine import payment_balance, quantize_money, to_decimal
 
 from diva_guard.share import _normalize_phone
 
@@ -52,3 +53,58 @@ def qr_svg(text: str) -> str:
 			1,
 		)
 	return svg
+
+
+def payment_balance_summary(doc) -> dict:
+	"""Before / paid / after balances for the simplified Payment Receipt (DEC-172).
+
+	The party's outstanding balance is read from the ledger as of the payment
+	posting date, excluding this Payment Entry itself. Customer balances are
+	receivables and Supplier balances are payables. All arithmetic is Decimal;
+	the ledger query is the only database access.
+	"""
+	paid = quantize_money(to_decimal(str(doc.get("paid_amount") or "0")))
+	party_type = str(doc.get("party_type") or "")
+	party = str(doc.get("party") or "")
+	company = str(doc.get("company") or "")
+	currency = ""
+	if company:
+		currency = str(frappe.get_cached_value("Company", company, "default_currency") or "")
+	currency = currency or str(doc.get("paid_from_account_currency") or "EGP")
+	if party_type not in ("Customer", "Supplier") or not party:
+		zero = quantize_money(to_decimal("0"))
+		return {
+			"applicable": False,
+			"before": zero,
+			"paid": paid,
+			"after": zero,
+			"currency": currency,
+		}
+	rows = frappe.db.sql(
+		"""
+		SELECT COALESCE(SUM(gl.debit - gl.credit), 0)
+		FROM `tabGL Entry` gl
+		WHERE gl.party_type = %s
+		  AND gl.party = %s
+		  AND gl.is_cancelled = 0
+		  AND gl.posting_date <= %s
+		  AND NOT (gl.voucher_type = 'Payment Entry' AND gl.voucher_no = %s)
+		""",
+		(party_type, party, doc.get("posting_date"), doc.get("name")),
+	)
+	net = to_decimal(str(rows[0][0] if rows else 0))
+	# Customers: debit balance is receivable. Suppliers: credit balance is payable.
+	outstanding_before = net if party_type == "Customer" else -net
+	before, after = payment_balance(
+		outstanding_before,
+		paid,
+		party_type,
+		str(doc.get("payment_type") or ""),
+	)
+	return {
+		"applicable": True,
+		"before": before,
+		"paid": paid,
+		"after": after,
+		"currency": currency,
+	}

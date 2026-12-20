@@ -120,7 +120,7 @@ def test_wsl_rootfs_runs_docker_engine_with_systemd() -> None:
     assert "docker-ce" in text
     assert "docker-compose-plugin" in text
     assert "systemd=true" in text
-    assert "diva-store.service" in text
+    assert "dukkan.service" in text
 
 
 def test_prod_env_example_is_tracked_and_referenced() -> None:
@@ -163,17 +163,17 @@ def test_build_version_never_contains_a_path_separator() -> None:
 
 def test_sfx_payload_contains_every_compose_image() -> None:
     text = BUILD.read_text(encoding="utf-8")
-    assert "diva-store:latest" in text
+    assert "dukkan:latest" in text
     assert "mariadb:11.8" in text
     assert "redis:6.2-alpine" in text
     assert 'cat "$SFX"' in text
-    assert "DivaStore-Setup-$VERSION.exe" in text
+    assert "Dukkan-Setup-$VERSION.exe" in text
     assert SFX.is_file()
 
 
 def test_windows_installer_is_resumable_and_offline() -> None:
     text = INSTALL_PS1.read_text(encoding="utf-8")
-    assert "wsl.exe --import" in text
+    assert '"--import"' in text and "wsl.exe" in text
     assert "docker load -i" in text
     assert "docker compose --env-file .env -f store.prod.yml up -d" in text
     assert "if (Test-Path $script:EnvFile)" in text
@@ -196,9 +196,9 @@ def test_windows_startup_is_a_restarting_scheduled_task() -> None:
     assert "-RestartCount 999" in text
     assert "-RestartInterval (New-TimeSpan -Minutes 1)" in text
     assert "Register-ScheduledTask -TaskName $taskName" in text
-    assert 'Unregister-ScheduledTask -TaskName "Diva Store"' in text
+    assert 'Unregister-ScheduledTask -TaskName "Dukkan"' in text
     # Re-assert the in-distro unit after an import.
-    assert "systemctl enable diva-store.service" in text
+    assert "systemctl enable dukkan.service" in text
     # The old Startup shortcut must not come back.
     assert "New-Object -ComObject WScript.Shell" not in text
 
@@ -271,3 +271,128 @@ def test_installer_readme_explains_trial_and_activation() -> None:
     assert "/diva-license" in text
     assert "installation ID" in text
     assert "No internet" in text or "needs no internet" in text
+
+
+START_SH = ROOT / "scripts" / "wsl" / "start.sh"
+README = ROOT / "scripts" / "README-installer.txt"
+
+
+def test_host_preflight_supports_windows_10_22h2_and_11() -> None:
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "function Assert-HostRequirements" in text
+    assert "Is64BitOperatingSystem" in text
+    assert "19041" in text and "19045" in text and "22000" in text
+    assert "VirtualizationFirmwareEnabled" in text
+    assert "BIOS/UEFI" in text
+    assert "requires Windows 11" not in text
+    install_body = text[text.index("function Install-Diva {") : text.index("function Start-Diva {")]
+    assert install_body.index("Assert-HostRequirements") < install_body.index("Import-Distro")
+
+
+def test_installer_checks_wsl2_and_explains_windows_10_one_time_setup() -> None:
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "function Test-Wsl2Ready" in text
+    assert '@("--version")' in text
+    assert '@("--status")' in text
+    assert "System32\\lxss\\tools\\kernel" in text
+    assert "wsl --update" in text
+    assert "Microsoft Store" in text
+    assert "Only this one-time step needs internet" in text
+    ensure = text[text.index("function Ensure-Wsl {") : text.index("function Import-Distro {")]
+    assert "Build -ge 22000" in ensure
+    assert "wsl --install --no-distribution" in ensure
+    assert "--set-default-version" in ensure
+    imp = text[text.index("function Import-Distro {") : text.index("function Start-Distro {")]
+    assert '"--import", $script:Distro, $target, $rootfs, "--version", "2"' in imp
+    assert '"--import", $script:Distro, $target, $rootfs)' in imp
+    assert "kernel is not installed" in imp
+    assert "hardware virtualization is unavailable" in imp
+
+
+def test_rootfs_and_payload_include_systemd_free_start_script() -> None:
+    dockerfile = WSL_DOCKERFILE.read_text(encoding="utf-8")
+    assert "scripts/wsl/start.sh /opt/diva/start.sh" in dockerfile
+    start = START_SH.read_text(encoding="utf-8")
+    assert start.startswith("#!/bin/bash")
+    assert "--daemon-only" in start
+    assert "/run/systemd/system" in start
+    assert "systemctl start docker.service" in start
+    assert "nohup dockerd" in start
+    assert "nohup containerd" in start
+    assert "compose --env-file .env -f store.prod.yml up -d" in start
+    assert "if [ ! -f .env ]" in start
+    assert "flock" in start
+    assert "9>&-" in start
+    assert "\r" not in start
+
+    build = BUILD.read_text(encoding="utf-8")
+    assert 'cp "$ROOT/scripts/wsl/start.sh" "$PAYLOAD/start.sh"' in build
+    assert "start.sh" in build[build.index("sha256sum install.ps1") : build.index("> SHA256SUMS")]
+
+
+def test_scheduled_task_starts_without_systemd_and_actions_ensure_docker() -> None:
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert '-Argument "-d $script:Distro -u root -- /opt/diva/start.sh"' in text
+    assert 'Invoke-Wsl "test -d /run/systemd/system" -Quiet' in text
+    assert "cp '$wslStart' /opt/diva/start.sh" in text
+    assert "function Ensure-DistroDocker" in text
+    start = text[text.index("function Start-Diva {") : text.index("function Uninstall-Diva {")]
+    for fn in (
+        "function Start-Diva {",
+        "function Stop-Diva {",
+        "function Backup-Diva {",
+        "function Restore-Diva {",
+    ):
+        seg_start = start.index(fn)
+        nxt = start.find("\nfunction ", seg_start + 1)
+        seg = start[seg_start : nxt if nxt != -1 else None]
+        assert "start.sh" in seg or "Ensure-DistroDocker" in seg, fn
+    status = text[text.index("function Show-Status {") :]
+    assert "/opt/diva/start.sh --daemon-only" in status
+    stack = text[text.index("function Start-Stack {") : text.index("function Wait-ForSite {")]
+    assert 'Invoke-WslChecked "/opt/diva/start.sh"' in stack
+
+
+def test_build_self_check_catches_missing_payload_files() -> None:
+    build = BUILD.read_text(encoding="utf-8")
+    assert "EXPECTED_PAYLOAD=(" in build
+    assert '[[ ! -s "$PAYLOAD/$name" ]]' in build
+    assert 'tar -tf "$PAYLOAD/rootfs.tar" opt/diva/start.sh' in build
+    assert "sha256sum -c SHA256SUMS >/dev/null" in build
+    block = build[build.index("EXPECTED_PAYLOAD=(") : build.index('echo "==> Checking the payload')]
+    for name in ("rootfs.tar", "images.tar", "install.ps1", "start.sh", "store.prod.yml"):
+        assert name in block, name
+
+
+def test_installer_opens_bootstrap_login_and_creates_desktop_shortcuts() -> None:
+    """First-run friction: the wizard opens signed-in via a one-time token
+    minted in the backend container, and the counter is one Desktop click."""
+    text = INSTALL_PS1.read_text(encoding="utf-8")
+    assert "diva_guard.api.create_bootstrap_login_token" in text
+    assert "/diva-bootstrap?token=" in text
+    assert "login?redirect-to=/diva-setup" in text  # fallback kept
+    shortcuts = text[text.index("function Create-DesktopShortcuts {") :]
+    shortcuts = shortcuts[: shortcuts.index("function Open-Browser {")]
+    assert "Dukkan POS.url" in shortcuts and "/pos/" in shortcuts
+    assert "Dukkan.url" in shortcuts
+    assert "[InternetShortcut]" in shortcuts
+    # DEC-164: synchronous, HTTP-timeout-free repair the owner can run alone.
+    assert "Dukkan Repair.cmd" in shortcuts
+    assert "diva_guard.setup.repair" in shortcuts
+    install = text[text.index("function Install-Diva {") :]
+    install = install[: install.index("function Start-Diva {")]
+    assert install.index("Create-DesktopShortcuts") < install.index("Open-Browser")
+    readme = README.read_text(encoding="utf-8")
+    assert "Dukkan POS" in readme and "Download template" in readme
+
+
+def test_installer_readme_covers_windows_10_eol_and_preprovisioning() -> None:
+    readme = README.read_text(encoding="utf-8")
+    assert "Windows 10 22H2" in readme
+    assert "build 19045" in readme
+    assert "end of support" in readme
+    assert "wsl --update" in readme
+    assert "Microsoft Store" in readme
+    assert "/opt/diva/start.sh" in readme
+    assert "/var/log/diva-dockerd.log" in readme
+    assert "systemd" in readme

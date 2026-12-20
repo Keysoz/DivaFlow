@@ -1,10 +1,13 @@
 #!/bin/bash
-# Create the Diva Store site on first start (PROD-05).
+# Create the Dukkan site on first start (PROD-05).
 #
 # Every step is guarded so a resumed install continues instead of failing on an
-# existing site or app. The site is left with setup_complete=0; the owner
-# finishes it through /diva-setup, which creates the Company with the real
-# abbreviation and then queues the full configuration.
+# existing site or app. The site is left with setup_complete=0 on a fresh
+# install; the owner finishes it through /diva-setup, which creates the
+# Company with the real abbreviation and then queues the full configuration.
+# `prepare_first_run` is idempotent: on an already configured site it keeps
+# setup_complete=1 and the stored status (DEC-164 — resetting them reopened
+# the wizard after every reboot).
 
 set -euo pipefail
 
@@ -53,4 +56,4 @@ bench --site "$SITE" migrate
 bench --site "$SITE" execute diva_guard.setup.ensure_api_credentials
 bench --site "$SITE" execute diva_guard.setup.prepare_first_run
 
-echo "Diva Store: site $SITE is ready for the setup wizard."
+echo "Dukkan: site $SITE is ready for the setup wizard."

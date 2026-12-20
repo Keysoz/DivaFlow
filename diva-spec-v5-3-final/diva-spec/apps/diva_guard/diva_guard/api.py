@@ -78,14 +78,14 @@ def _verify_pin(pin: str) -> None:
 	settings = frappe.get_single("Diva Guard Settings")
 	if not settings.manager_pin_hash or not settings.manager_pin_salt:
 		frappe.throw(
-			_("Manager PIN is not configured. Set it with the Diva Guard seed script."),
+			_("Manager PIN is not configured. Set it with the Dukkan Guard seed script."),
 			frappe.PermissionError,
 		)
 	try:
 		bytes.fromhex(settings.manager_pin_salt)
 	except ValueError:
 		frappe.throw(
-			_("Manager PIN salt is malformed; re-run the Diva Guard seed script."),
+			_("Manager PIN salt is malformed; re-run the Dukkan Guard seed script."),
 			frappe.PermissionError,
 		)
 	if _too_many_attempts():
@@ -152,6 +152,28 @@ def qr_svg(text: str) -> str:
 def verify_manager_pin(pin: str) -> dict[str, str]:
 	"""Check the manager PIN without issuing a discount approval."""
 	_verify_pin(pin)
+	return {"status": "ok"}
+
+
+@frappe.whitelist()
+def set_manager_pin(pin: str) -> dict[str, str]:
+	"""Set or replace the manager PIN (System Manager only).
+
+	Salt and PBKDF2 hash only are stored; the PIN itself is never persisted
+	or returned. This lets the owner set the PIN from the first-run
+	checklist instead of a seed script.
+	"""
+	_require_system_manager()
+	if len(str(pin)) < 6:
+		frappe.throw(_("The manager PIN must be at least 6 characters."), frappe.ValidationError)
+	salt_hex = secrets.token_hex(16)
+	settings = frappe.get_single("Diva Guard Settings")
+	settings.manager_pin_salt = salt_hex
+	settings.manager_pin_iterations = PIN_ITERATIONS
+	settings.manager_pin_hash = hash_pin(str(pin), salt_hex, PIN_ITERATIONS)
+	settings.save(ignore_permissions=True)
+	_audit(_("Manager PIN was set by {0}").format(frappe.session.user))
+	frappe.db.commit()
 	return {"status": "ok"}
 
 
@@ -354,6 +376,8 @@ def _company_to_edit(payload: dict) -> frappe.Document:
 	country = str(payload.get("country") or (address or {}).get("country") or "Egypt")
 	# A bare site lacks ERPNext's setup fixtures and language defaults; the
 	# standard setup wizard normally installs them before creating the Company.
+	from frappe.translate import print_language
+
 	from diva_guard.setup import ensure_erpnext_fixtures, ensure_site_defaults
 
 	ensure_site_defaults()
@@ -368,7 +392,13 @@ def _company_to_edit(payload: dict) -> frappe.Document:
 			"create_chart_of_accounts_based_on": "Standard Template",
 			"chart_of_accounts": "Standard",
 		}
-	).insert()
+	)
+	# ERPNext translates the Standard chart of accounts and the default
+	# warehouse names through _() while the Company is inserted. The declarative
+	# config in infra/erpnext-config expects the English base chart and adds the
+	# Arabic accounts on top; the site UI stays Arabic.
+	with print_language("en"):
+		company.insert()
 	frappe.db.set_single_value("Global Defaults", "default_company", company.name)
 	return company
 
@@ -443,6 +473,14 @@ def _apply_company_profile(payload: dict) -> dict[str, str]:
 
 
 def _setup_complete() -> bool:
+	"""Frappe v16 reads Installed Application first (DEC-168).
+
+	Fall back to the single only on a build that has no ``is_setup_complete``
+	helper; ``mark_setup_complete()`` always writes both.
+	"""
+	is_setup_complete = getattr(frappe, "is_setup_complete", None)
+	if callable(is_setup_complete):
+		return bool(is_setup_complete())
 	return bool(frappe.db.get_single_value("System Settings", "setup_complete"))
 
 
@@ -514,51 +552,214 @@ def complete_setup(token: str, profile_data: str | dict | None = None) -> dict:
 	else:
 		result = _apply_company_profile(_as_dict(profile_data, _("Company profile")))
 	frappe.db.set_single_value("System Settings", "setup_complete", 1)
-	_audit(_("Diva setup completed by {0}").format(frappe.session.user))
+	from diva_guard.setup import mark_setup_complete
+
+	# DEC-168: Frappe v16 reads Installed Application.is_setup_complete, so
+	# setting the single alone sent /app to ERPNext's own setup wizard.
+	mark_setup_complete()
+	_audit(_("Dukkan setup completed by {0}").format(frappe.session.user))
 	frappe.db.commit()
 	# Cache writes are not transactional: only burn the token once the row is committed.
 	frappe.cache.delete_value(SETUP_TOKEN_CACHE_KEY)
-	from diva_guard.setup import _set_status
+	from diva_guard.setup import SETUP_JOB_ID, _set_status
 
-	_set_status("queued")
+	_set_status("queued", step="config")
 	try:
-		frappe.enqueue(
+		job = frappe.enqueue(
 			"diva_guard.setup.apply_configuration",
 			queue="long",
 			company=result["name"],
 			abbr=result["abbr"],
 			timeout=1800,
+			# A stable id lets the wizard's poll re-queue a dropped job without
+			# stacking duplicates (DEC-164).
+			job_id=SETUP_JOB_ID,
+			deduplicate=True,
 		)
+		_set_status("queued", step="config", job_id=str(getattr(job, "id", "") or ""))
 		config_status = "queued"
 	except Exception as exc:  # Redis down: the owner can retry from the page.
-		_set_status("failed", str(exc))
-		frappe.log_error(title="Diva setup enqueue", message=str(exc))
+		_set_status("failed", str(exc), step="enqueue")
+		frappe.log_error(title="Dukkan setup enqueue", message=str(exc))
 		config_status = "failed"
 	return {"status": "ok", "config": config_status}
 
 
 @frappe.whitelist()
 def get_setup_status() -> dict:
-	"""Progress of the post-wizard configuration, polled by the wizard page."""
-	_require_system_manager()
-	from diva_guard.setup import get_config_status
+	"""Progress of the post-wizard configuration, polled by the wizard page.
 
-	return {"setup_complete": _setup_complete(), "config": get_config_status()}
+	A job that never reached a worker is re-queued here, so the page recovers
+	on its own instead of waiting on a status that will never change.
+	"""
+	_require_system_manager()
+	from diva_guard.setup import get_config_status, recover_stuck_configuration
+
+	state = get_config_status()
+	if _setup_complete():
+		state = recover_stuck_configuration(state)
+	return {"setup_complete": _setup_complete(), "config": state}
 
 
 @frappe.whitelist()
 def retry_setup_configuration() -> dict:
 	"""Queue the configuration again after a failure."""
 	_require_system_manager()
+	from diva_guard.setup import SETUP_JOB_ID, _set_status
+
 	company = frappe.get_doc("Company", _default_company())
+	_set_status("queued", step="config")
 	frappe.enqueue(
 		"diva_guard.setup.apply_configuration",
 		queue="long",
 		company=company.name,
 		abbr=company.abbr,
 		timeout=1800,
+		job_id=SETUP_JOB_ID,
+		deduplicate=True,
 	)
 	return {"status": "queued"}
+
+
+@frappe.whitelist()
+def repair_layout() -> dict:
+	"""Apply the desk layout only; the wizard's fast repair button.
+
+	Runs in the web request: ``apply_desk.py`` writes a few dozen records, so
+	it finishes well inside the proxy timeout, unlike the full configuration.
+	"""
+	_require_system_manager()
+	from diva_guard.setup import repair_desk_layout_if_configured
+
+	result = repair_desk_layout_if_configured()
+	_audit(_("Dukkan desk layout repaired by {0}").format(frappe.session.user))
+	return result
+
+
+# --- First-run steps after setup (owner onboarding) ----------------------------
+
+BOOTSTRAP_TOKEN_CACHE_KEY = "diva_guard:bootstrap_login_hash"
+BOOTSTRAP_TOKEN_TTL_SECONDS = 600
+
+CASHIER_ROLES = ("POSNext Cashier", "Nexus POS Manager", "Sales User")
+COUNTER_POS_PROFILE = "Dukkan Counter"
+
+
+def create_bootstrap_login_token() -> str:
+	"""Mint a one-time bootstrap login token for the Windows installer.
+
+	Not whitelisted: the installer calls it with ``bench execute`` inside the
+	backend container, which already proves local administrator access. The
+	token is stored hashed, expires in minutes, and is burned on first use
+	by the /diva-bootstrap page, which logs in as Administrator and sends
+	the owner straight to the setup wizard.
+	"""
+	token = secrets.token_urlsafe(32)
+	frappe.cache.set_value(
+		BOOTSTRAP_TOKEN_CACHE_KEY,
+		_token_digest(token),
+		expires_in_sec=BOOTSTRAP_TOKEN_TTL_SECONDS,
+	)
+	return token
+
+
+def _consume_bootstrap_token(token: str) -> bool:
+	"""Validate and burn a bootstrap login token; True only on first use."""
+	stored = frappe.cache.get_value(BOOTSTRAP_TOKEN_CACHE_KEY)
+	if not stored or not token or not hmac.compare_digest(str(stored), _token_digest(token)):
+		return False
+	frappe.cache.delete_value(BOOTSTRAP_TOKEN_CACHE_KEY)
+	return True
+
+
+@frappe.whitelist()
+def get_onboarding_status() -> dict:
+	"""State of the first-run checklist shown after the wizard configures."""
+	_require_system_manager()
+	from diva_guard.setup import get_config_status
+
+	settings = frappe.get_single("Diva Guard Settings")
+	cashier_parents = frappe.get_all(
+		"Has Role",
+		filters={"role": "POSNext Cashier", "parenttype": "User"},
+		pluck="parent",
+	)
+	cashier_count = 0
+	if cashier_parents:
+		cashier_count = frappe.db.count(
+			"User",
+			{"enabled": 1, "name": ["in", [name for name in cashier_parents if name != "Administrator"]]},
+		)
+	pos_ready = bool(
+		frappe.db.exists("POS Profile", COUNTER_POS_PROFILE)
+		and frappe.db.exists("DocType", "POS Settings")
+		and frappe.db.exists("POS Settings", {"pos_profile": COUNTER_POS_PROFILE, "enabled": 1})
+	)
+	license_active = False
+	try:
+		from diva_guard.licensing import get_status as get_license_status
+
+		license_active = bool(get_license_status().get("key_valid"))
+	except Exception:
+		license_active = False
+	return {
+		"setup_complete": _setup_complete(),
+		"config": get_config_status(),
+		"manager_pin_set": bool(settings.manager_pin_hash and settings.manager_pin_salt),
+		"cashier_count": cashier_count,
+		"has_items": bool(frappe.db.exists("Item", {"disabled": 0})),
+		"pos_ready": pos_ready,
+		"license_active": license_active,
+	}
+
+
+@frappe.whitelist()
+def add_cashier(full_name: str, email: str, password: str) -> dict:
+	"""Create a cashier user and attach it to the Dukkan Counter POS Profile.
+
+	System Manager only. Roles are the same package the config pipeline
+	resolves for the counter, and the POS Profile User row is appended now
+	— config re-runs only resolve roles at apply time, so a cashier added
+	later would otherwise never see the profile.
+	"""
+	_require_system_manager()
+	name = str(full_name or "").strip()
+	mail = str(email or "").strip().lower()
+	if not name:
+		frappe.throw(_("Full name is required."), frappe.ValidationError)
+	validate_email_address(mail, throw=True)
+	if len(str(password or "")) < 8:
+		frappe.throw(_("Password must be at least 8 characters."), frappe.ValidationError)
+	if frappe.db.exists("User", mail):
+		frappe.throw(_("A user with this email already exists."), frappe.ValidationError)
+	if not frappe.db.exists("POS Profile", COUNTER_POS_PROFILE):
+		frappe.throw(_("POS Profile is not configured yet."), frappe.ValidationError)
+
+	parts = name.split(None, 1)
+	user = frappe.new_doc("User")
+	user.email = mail
+	user.first_name = parts[0]
+	if len(parts) > 1:
+		user.last_name = parts[1]
+	user.enabled = 1
+	user.user_type = "System User"
+	user.language = "ar"
+	user.new_password = str(password)
+	user.insert(ignore_permissions=True)
+	user.add_roles(*CASHIER_ROLES)
+
+	profile = frappe.get_doc("POS Profile", COUNTER_POS_PROFILE)
+	rows = profile.get("applicable_for_users") or []
+	if mail not in {row.get("user") for row in rows}:
+		profile.append(
+			"applicable_for_users",
+			{"user": mail, "default": 0 if any(row.get("default") for row in rows) else 1},
+		)
+		profile.save(ignore_permissions=True)
+
+	_audit(_("Cashier {0} was added by {1}").format(mail, frappe.session.user))
+	frappe.db.commit()
+	return {"status": "ok", "user": mail}
 
 
 # --- Offline licensing (TASK-LIC-01) ------------------------------------------

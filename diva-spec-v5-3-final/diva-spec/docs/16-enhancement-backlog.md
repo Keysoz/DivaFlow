@@ -46,6 +46,7 @@ Accepted: **53 items, about 556 h** (estimate; plan range 80%–125%). Deferred:
 | ENH-A-08 | Credit policy for back-office invoices: limits, approval, due dates, reminders | Controls debt risk | E | M | P1 | Deferred |
 | ENH-A-09 | Cost-change alert: warn when a buying price rises and margin drops below target | Protects margin | E | M | P1 | Deferred |
 | ENH-A-10 | Bulk price update with preview, effective date, audit, and cost-plus markup helper per category | Safe repricing | E | M | P1 | **Accepted** |
+| ENH-ITEM-IMPORT | Bulk Excel item import with preview and all-or-nothing commit (DEC-147, implemented) | Safe catalogue loading without bypassing Diva item rules | E | M | P1 | **Accepted** |
 | ENH-A-11 | Quotations for large reseller orders (Quotation to Sales Order) | Common in wholesale | O | M | P2 | Deferred |
 | ENH-A-12 | Supplier performance: price history and delivery issues | Better buying | G | M | P2 | Deferred |
 

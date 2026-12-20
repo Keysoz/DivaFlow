@@ -1,4 +1,4 @@
-/* Diva Store license banner (TASK-LIC-01).
+/* Dukkan license banner (TASK-LIC-01).
  *
  * Loaded on every Desk page through `app_include_js`. It asks the server for the
  * license status and shows a bottom bar for the trial's last days and for a

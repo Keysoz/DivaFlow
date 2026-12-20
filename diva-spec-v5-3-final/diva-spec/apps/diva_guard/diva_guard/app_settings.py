@@ -1,8 +1,8 @@
 """Per-app Desk settings pages (DEC-127).
 
-Each Diva app gets one short-routed Desk page. Diva Guard exposes its existing
-non-secret settings; Diva License and Telegram show status only; Diva Store,
-Diva Reports and Product Info show read-only facts and links. Bot tokens, API
+Each Diva app gets one short-routed Desk page. Dukkan Guard exposes its existing
+non-secret settings; Diva License and Telegram show status only; Dukkan,
+Dukkan Reports and Product Info show read-only facts and links. Bot tokens, API
 keys, the licence key and the manager PIN hash are never returned.
 
 The page data is built here rather than in ``api.py`` so this feature has one
@@ -17,7 +17,7 @@ from frappe.utils import flt, get_fullname
 
 SETUP_ROLES = frozenset({"System Manager"})
 
-# Only these fields may be written by the Diva Guard page. The manager PIN hash,
+# Only these fields may be written by the Dukkan Guard page. The manager PIN hash,
 # salt and iteration count are deliberately absent: they are never displayed or
 # editable from a Desk page.
 GUARD_SETTINGS_FIELDS = (
@@ -58,7 +58,7 @@ def _require_settings_editor() -> None:
 	if frappe.session.user in (None, "Guest"):
 		frappe.throw(_("Please sign in first."), frappe.PermissionError)
 	if not SETUP_ROLES.intersection(frappe.get_roles()):
-		frappe.throw(_("Only a System Manager can change Diva settings."), frappe.PermissionError)
+		frappe.throw(_("Only a System Manager can change Dukkan settings."), frappe.PermissionError)
 
 
 def _fact(label: str, value: object) -> dict[str, str]:
@@ -95,11 +95,11 @@ def _guard_settings_page() -> dict:
 		)
 	return {
 		"app": "diva-guard",
-		"title": _("Diva Guard settings"),
+		"title": _("Dukkan Guard settings"),
 		"editable": True,
 		"fields": fields,
 		"facts": [],
-		"links": [_link("Open workspace", "/desk/diva-guard")],
+		"links": [_link("Open workspace", "/desk/dukkan-guard")],
 		"note": _("The manager PIN and its approval hashes are never shown here."),
 	}
 
@@ -121,13 +121,13 @@ def _license_settings_page() -> dict:
 		facts.append(_fact("Lifetime", _("Perpetual")))
 	return {
 		"app": "diva-license",
-		"title": _("Diva License settings"),
+		"title": _("Dukkan License settings"),
 		"editable": False,
 		"fields": [],
 		"facts": facts,
 		"links": [
 			_link("Open activation page", "/diva-license"),
-			_link("Open workspace", "/desk/diva-guard"),
+			_link("Open workspace", "/desk/dukkan-guard"),
 		],
 		"note": _("The licence key is verified on this store and never leaves it."),
 	}
@@ -159,13 +159,13 @@ def _store_settings_page() -> dict:
 		_fact("POS Profiles", frappe.db.count("POS Profile", {"disabled": 0})),
 	]
 	return {
-		"app": "diva-store",
-		"title": _("Diva Store settings"),
+		"app": "dukkan",
+		"title": _("Dukkan settings"),
 		"editable": False,
 		"fields": [],
 		"facts": facts,
 		"links": [
-			_link("Open workspace", "/desk/diva-store"),
+			_link("Open workspace", "/desk/dukkan"),
 			_link("Open POS", "/pos"),
 		],
 		"note": _("Store operations are configured through ERPNext; this page shows what is active."),
@@ -174,17 +174,22 @@ def _store_settings_page() -> dict:
 
 def _reports_settings_page() -> dict:
 	reports = frappe.get_all("Report", filters={"module": "Custom Reports"}, pluck="name")
-	print_formats = frappe.get_all("Print Format", filters={"name": ("like", "Diva%")}, pluck="name")
+	# Config-owned formats carry both the old Diva prefix and the Dukkan one
+	# (Dukkan Receipt 80mm, DEC-169); count each format once.
+	print_formats = sorted(
+		set(frappe.get_all("Print Format", filters={"name": ("like", "Diva%")}, pluck="name"))
+		| set(frappe.get_all("Print Format", filters={"name": ("like", "Dukkan%")}, pluck="name"))
+	)
 	return {
 		"app": "diva-reports",
-		"title": _("Diva Reports settings"),
+		"title": _("Dukkan Reports settings"),
 		"editable": False,
 		"fields": [],
 		"facts": [
-			_fact("Diva reports", len(reports)),
+			_fact("Dukkan reports", len(reports)),
 			_fact("Print formats", len(print_formats)),
 		],
-		"links": [_link("Open workspace", "/desk/diva-reports")],
+		"links": [_link("Open workspace", "/desk/dukkan-reports")],
 		"note": _("Reports and print formats are data; edit them in the report builder."),
 	}
 
@@ -207,7 +212,7 @@ def _product_info_settings_page() -> dict:
 			_link("Open product rules", "/desk/diva-product-rule"),
 			_link("Open shop page", "/product_info"),
 		],
-		"note": _("Prices, minimum quantities and publish state live in Diva Product Rule."),
+		"note": _("Prices, minimum quantities and publish state live in Dukkan Product Rule."),
 	}
 
 
@@ -215,7 +220,7 @@ APP_PAGE_BUILDERS = {
 	"diva-guard": _guard_settings_page,
 	"diva-license": _license_settings_page,
 	"diva-telegram": _telegram_settings_page,
-	"diva-store": _store_settings_page,
+	"dukkan": _store_settings_page,
 	"diva-reports": _reports_settings_page,
 	"diva-product-info": _product_info_settings_page,
 }
@@ -238,7 +243,7 @@ def get_app_settings_page(app: str) -> dict:
 	_require_settings_editor()
 	builder = APP_PAGE_BUILDERS.get(str(app or "").strip())
 	if builder is None:
-		frappe.throw(_("Unknown Diva app."), frappe.DoesNotExistError)
+		frappe.throw(_("Unknown Dukkan app."), frappe.DoesNotExistError)
 	return _with_ui_labels(builder())
 
 
@@ -283,5 +288,5 @@ def update_app_settings_page(app: str, values: str | dict | None = None) -> dict
 
 	if changed:
 		doc.save()
-		_audit(_("Diva settings updated: {0}").format(", ".join(sorted(changed))))
+		_audit(_("Dukkan settings updated: {0}").format(", ".join(sorted(changed))))
 	return _with_ui_labels(_guard_settings_page())

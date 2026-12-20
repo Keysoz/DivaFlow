@@ -4,7 +4,7 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="robots" content="noindex, nofollow">
-	<title>{{ _("Diva Store Setup") }}</title>
+	<title>{{ _("Dukkan Setup") }}</title>
 	<style>
 		:root {
 			--brand: var(--primary-color, #171717);
@@ -117,12 +117,23 @@
 		.notice[hidden] { display: none; }
 		.muted { color: var(--muted); font-size: .9rem; }
 		.hidden { display: none !important; }
+		details.more { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-block-end: 16px; }
+		details.more summary { font-weight: 600; cursor: pointer; }
+		details.more .details-body { margin-block-start: 16px; }
+		.onboarding { margin-block-start: 24px; }
+		.onboarding h2 { font-size: 1.1rem; margin: 0 0 4px; }
+		.onboarding ul { list-style: none; margin: 16px 0; padding: 0; }
+		.onboarding li { padding: 10px 0; border-block-end: 1px solid var(--border); }
+		.onboarding .step-state { font-weight: 700; margin-inline-end: 8px; }
+		.onboarding .step-done { color: var(--green-600, #268c5c); }
+		.onboarding form { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+		.onboarding form input { flex: 1 1 160px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
 	</style>
 </head>
 <body>
 	<main class="card">
 		<header class="card__header">
-			<h1>{{ _("Welcome to Diva Store") }}</h1>
+			<h1>{{ _("Welcome to Dukkan") }}</h1>
 			<p>{{ _("Confirm your company details to finish setting up this store.") }}</p>
 		</header>
 
@@ -155,9 +166,19 @@
 
 					<div class="field">
 						<label for="abbr">{{ _("Company Abbreviation") }}</label>
-						<input type="text" id="abbr" name="abbr" maxlength="8" required>
+						<input type="text" id="abbr" name="abbr" maxlength="8" style="text-transform: uppercase" required>
+						<small id="abbr-suggest-hint">{{ _("Suggested from the company name.") }}</small>
 						<small id="abbr-hint" class="hidden">{{ _("The company abbreviation cannot change after the first transaction.") }}</small>
 					</div>
+
+					<div class="field">
+						<label for="phone">{{ _("Phone") }}</label>
+						<input type="tel" id="phone" name="phone" autocomplete="tel">
+					</div>
+
+					<details class="more" id="more-details">
+						<summary>{{ _("More details (optional)") }}</summary>
+						<div class="details-body">
 
 					<div class="field">
 						<label for="logo-file">{{ _("Logo") }}</label>
@@ -183,23 +204,17 @@
 					<div class="grid">
 						<div class="field">
 							<label for="city">{{ _("City") }}</label>
-							<input type="text" id="city" name="city" autocomplete="address-level2">
+							<input type="text" id="city" name="city" autocomplete="address-level2" value="Cairo">
 						</div>
 						<div class="field">
 							<label for="country">{{ _("Country") }}</label>
-							<input type="text" id="country" name="country" autocomplete="country-name">
+							<input type="text" id="country" name="country" autocomplete="country-name" value="Egypt">
 						</div>
 					</div>
 
-					<div class="grid">
-						<div class="field">
-							<label for="phone">{{ _("Phone") }}</label>
-							<input type="tel" id="phone" name="phone" autocomplete="tel">
-						</div>
-						<div class="field">
-							<label for="email">{{ _("Email") }}</label>
-							<input type="email" id="email" name="email" autocomplete="email">
-						</div>
+					<div class="field">
+						<label for="email">{{ _("Email") }}</label>
+						<input type="email" id="email" name="email" autocomplete="email">
 					</div>
 
 					<div class="grid">
@@ -218,6 +233,9 @@
 						<textarea id="description" name="description" rows="3"></textarea>
 					</div>
 
+						</div>
+					</details>
+
 					<div class="actions">
 						<a class="btn-ghost" href="/app">{{ _("Cancel") }}</a>
 						<button type="submit" class="btn-primary" id="submit-btn">{{ _("Save and finish") }}</button>
@@ -231,7 +249,47 @@
 					<div id="setup-progress-error" class="notice notice--error" hidden></div>
 					<div class="actions">
 						<button type="button" class="btn-ghost hidden" id="retry-btn">{{ _("Retry configuration") }}</button>
+						<button type="button" class="btn-ghost hidden" id="repair-btn">{{ _("Repair layout") }}</button>
 						<a class="btn-primary hidden" id="open-dashboard" href="/app">{{ _("Open dashboard") }}</a>
+					</div>
+
+					<div id="onboarding" class="onboarding hidden">
+						<h2>{{ _("First steps") }}</h2>
+						<p class="muted">{{ _("Finish these steps to start selling.") }}</p>
+						<ul>
+							<li>
+								<span class="step-state" id="step-license-state">—</span>
+								<a href="/diva-license">{{ _("Activate license") }}</a>
+							</li>
+							<li>
+								<span class="step-state" id="step-pin-state">—</span>
+								<span>{{ _("Manager PIN") }}</span>
+								<form id="pin-form">
+									<input type="password" id="manager-pin" autocomplete="new-password" aria-label="{{ _('Manager PIN') }}">
+									<input type="password" id="manager-pin-confirm" autocomplete="new-password" aria-label="{{ _('Confirm password') }}">
+									<button type="submit" class="btn-ghost">{{ _("Set manager PIN") }}</button>
+								</form>
+							</li>
+							<li>
+								<span class="step-state" id="step-cashier-state">—</span>
+								<span>{{ _("Add cashier") }}</span>
+								<form id="cashier-form">
+									<input type="text" id="cashier-name" autocomplete="name" placeholder="{{ _('Full name') }}" aria-label="{{ _('Full name') }}">
+									<input type="email" id="cashier-email" autocomplete="email" placeholder="{{ _('Email') }}" aria-label="{{ _('Email') }}">
+									<input type="password" id="cashier-password" autocomplete="new-password" placeholder="{{ _('Password') }}" aria-label="{{ _('Password') }}">
+									<button type="submit" class="btn-ghost">{{ _("Add cashier") }}</button>
+								</form>
+							</li>
+							<li>
+								<span class="step-state" id="step-items-state">—</span>
+								<a href="/app/diva-item-import">{{ _("Import items") }}</a>
+							</li>
+							<li>
+								<span class="step-state" id="step-pos-state">—</span>
+								<a href="/pos/">{{ _("Open POS") }}</a>
+							</li>
+						</ul>
+						<div id="onboarding-error" class="notice notice--error" hidden></div>
 					</div>
 				</div>
 			{% endif %}
@@ -252,7 +310,10 @@
 			var progressMessage = document.getElementById("setup-progress-message");
 			var progressError = document.getElementById("setup-progress-error");
 			var retryBtn = document.getElementById("retry-btn");
+			var repairBtn = document.getElementById("repair-btn");
 			var dashboardBtn = document.getElementById("open-dashboard");
+			var onboardingBox = document.getElementById("onboarding");
+			var onboardingError = document.getElementById("onboarding-error");
 			var logoData = null;
 			var profile = {};
 			var pollTimer = null;
@@ -357,13 +418,20 @@
 				}
 			}
 
-			function showRetry(message) {
+			function showRetry(message, offerRepair) {
 				stopPolling();
 				if (message) {
 					progressError.textContent = message;
 					progressError.hidden = false;
 				}
 				retryBtn.classList.remove("hidden");
+				if (offerRepair && repairBtn) { repairBtn.classList.remove("hidden"); }
+			}
+
+			function stepLabel(step) {
+				if (step === "config") { return "{{ _('Store configuration') }}"; }
+				if (step === "desk") { return "{{ _('Desk layout') }}"; }
+				return "{{ _('Setup') }}";
 			}
 
 			function pollStatus() {
@@ -374,11 +442,20 @@
 						progressError.hidden = true;
 						setProgressMessage("{{ _('Configuration is complete.') }}");
 						retryBtn.classList.add("hidden");
+						if (repairBtn) { repairBtn.classList.add("hidden"); }
 						dashboardBtn.classList.remove("hidden");
-					} else if (config.status === "failed") {
-						showRetry(config.error || "{{ _('The configuration failed. Retry or check the error log.') }}");
+						loadOnboarding();
+					} else if (config.status === "partial") {
+						// One step failed and the other applied: name the step so
+						// the owner can report it, and offer the fast repair.
+						showRetry(
+							stepLabel(config.step) + " — " + String(config.error || "").slice(0, 300),
+							true
+						);
+					} else if (config.status === "failed" || config.status === "stuck") {
+						showRetry(config.error || "{{ _('The configuration failed. Retry or check the error log.') }}", true);
 					} else if (Date.now() - startedAt > MAX_WAIT_MS) {
-						showRetry("{{ _('The configuration is taking longer than expected. You can retry.') }}");
+						showRetry("{{ _('The configuration is taking longer than expected. You can retry.') }}", true);
 					}
 				}).catch(function () {
 					// A transient network error: keep polling, the worker may still be running.
@@ -391,6 +468,128 @@
 				setProgressMessage("{{ _('Configuring your store…') }}");
 				pollStatus();
 				if (!pollTimer) { pollTimer = setInterval(pollStatus, 3000); }
+			}
+
+			// Arabic company names must still produce a usable abbreviation:
+			// ERPNext embeds it in account and warehouse names, so it has to be
+			// Latin letters or digits. A name with no Latin characters used to
+			// leave the field empty and the owner saw a bare validation error.
+			// Keyed by Unicode code point so the template keeps no Arabic
+			// literals outside a translation call (i18n lint).
+			var ARABIC_LATIN = {
+				"\u0627": "A", "\u0623": "A", "\u0625": "A", "\u0622": "A",
+				"\u0628": "B", "\u062a": "T", "\u062b": "TH", "\u062c": "G",
+				"\u062d": "H", "\u062e": "KH", "\u062f": "D", "\u0630": "Z",
+				"\u0631": "R", "\u0632": "Z", "\u0633": "S", "\u0634": "SH",
+				"\u0635": "S", "\u0636": "D", "\u0637": "T", "\u0638": "Z",
+				"\u0639": "A", "\u063a": "G", "\u0641": "F", "\u0642": "Q",
+				"\u0643": "K", "\u0644": "L", "\u0645": "M", "\u0646": "N",
+				"\u0647": "H", "\u0648": "W", "\u064a": "Y", "\u0649": "Y",
+				"\u0629": "H", "\u0621": "", "\u0626": "Y", "\u0624": "W"
+			};
+
+			function transliterate(name) {
+				var text = String(name || "");
+				var out = "";
+				for (var i = 0; i < text.length; i += 1) {
+					var ch = text.charAt(i);
+					if (Object.prototype.hasOwnProperty.call(ARABIC_LATIN, ch)) {
+						out += ARABIC_LATIN[ch];
+					} else if (/[A-Za-z0-9]/.test(ch)) {
+						out += ch;
+					} else {
+						out += " ";
+					}
+				}
+				return out;
+			}
+
+			function suggestAbbr(name) {
+				var words = transliterate(name).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+				if (!words.length) { return ""; }
+				if (words.length === 1) {
+					return words[0].length >= 3 ? words[0].slice(0, 3) : words[0];
+				}
+				var initials = words.map(function (word) { return word.charAt(0); }).join("");
+				if (initials.length < 3) {
+					initials = (initials + words[0]).slice(0, 3);
+				}
+				return initials.slice(0, 8);
+			}
+
+			var abbrTouched = false;
+			var abbrInput = document.getElementById("abbr");
+			var nameInput = document.getElementById("company_name");
+			if (abbrInput) {
+				abbrInput.addEventListener("input", function () { abbrTouched = true; });
+			}
+			if (nameInput && abbrInput) {
+				nameInput.addEventListener("input", function () {
+					if (!abbrTouched) { abbrInput.value = suggestAbbr(nameInput.value); }
+				});
+			}
+
+			function setStepState(id, done) {
+				var el = document.getElementById(id);
+				if (!el) { return; }
+				el.textContent = done ? "✓" : "—";
+				el.classList.toggle("step-done", !!done);
+			}
+
+			function showOnboardingError(message) {
+				if (!onboardingError) { return; }
+				onboardingError.textContent = message || "";
+				onboardingError.hidden = !message;
+			}
+
+			function loadOnboarding() {
+				if (!onboardingBox) { return; }
+				onboardingBox.classList.remove("hidden");
+				api("diva_guard.api.get_onboarding_status", {}).then(function (state) {
+					state = state || {};
+					setStepState("step-license-state", state.license_active);
+					setStepState("step-pin-state", state.manager_pin_set);
+					setStepState("step-cashier-state", (state.cashier_count || 0) > 0);
+					setStepState("step-items-state", state.has_items);
+					setStepState("step-pos-state", state.pos_ready);
+				}).catch(function (error) {
+					showOnboardingError(error.message);
+				});
+			}
+
+			var pinForm = document.getElementById("pin-form");
+			if (pinForm) {
+				pinForm.addEventListener("submit", function (event) {
+					event.preventDefault();
+					showOnboardingError(null);
+					var pin = document.getElementById("manager-pin").value;
+					var confirmPin = document.getElementById("manager-pin-confirm").value;
+					if (pin !== confirmPin) {
+						showOnboardingError("{{ _('Passwords do not match.') }}");
+						return;
+					}
+					api("diva_guard.api.set_manager_pin", { pin: pin }).then(function () {
+						document.getElementById("manager-pin").value = "";
+						document.getElementById("manager-pin-confirm").value = "";
+						loadOnboarding();
+					}).catch(function (error) { showOnboardingError(error.message); });
+				});
+			}
+
+			var cashierForm = document.getElementById("cashier-form");
+			if (cashierForm) {
+				cashierForm.addEventListener("submit", function (event) {
+					event.preventDefault();
+					showOnboardingError(null);
+					api("diva_guard.api.add_cashier", {
+						full_name: document.getElementById("cashier-name").value.trim(),
+						email: document.getElementById("cashier-email").value.trim(),
+						password: document.getElementById("cashier-password").value
+					}).then(function () {
+						document.getElementById("cashier-password").value = "";
+						loadOnboarding();
+					}).catch(function (error) { showOnboardingError(error.message); });
+				});
 			}
 
 			var logoInput = document.getElementById("logo-file");
@@ -428,6 +627,10 @@
 				}
 				if (!document.getElementById("abbr").value.trim()) {
 					showError("{{ _('Company Abbreviation') }}");
+					return;
+				}
+				if (!/^[A-Z0-9]{1,8}$/.test(document.getElementById("abbr").value.trim().toUpperCase())) {
+					showError("{{ _('The abbreviation must be 1 to 8 uppercase letters or digits.') }}");
 					return;
 				}
 
@@ -482,9 +685,30 @@
 					startPolling();
 				}).catch(function (error) {
 					retryBtn.disabled = false;
-					showRetry(error.message);
+					showRetry(error.message, true);
 				});
 			});
+
+			if (repairBtn) {
+				repairBtn.addEventListener("click", function () {
+					repairBtn.disabled = true;
+					progressError.hidden = true;
+					setProgressMessage("{{ _('Re-applying the desk layout…') }}");
+					api("diva_guard.api.repair_layout", {}).then(function (result) {
+						repairBtn.disabled = false;
+						repairBtn.classList.add("hidden");
+						if (result && (result.status === "ok" || result.status === "skipped")) {
+							setProgressMessage("{{ _('Desk layout repaired.') }}");
+							dashboardBtn.classList.remove("hidden");
+						} else {
+							showRetry((result && result.error) || "{{ _('The desk layout could not be applied.') }}", true);
+						}
+					}).catch(function (error) {
+						repairBtn.disabled = false;
+						showRetry(error.message, true);
+					});
+				});
+			}
 
 			if ({{ 'true' if setup_complete else 'false' }}) {
 				startPolling();

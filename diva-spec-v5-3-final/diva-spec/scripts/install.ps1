@@ -1,8 +1,12 @@
-# Diva Store installer for Windows 11 Pro (DEC-109, PROD-05).
+# Dukkan installer for Windows 10 22H2 and Windows 11 (DEC-109, DEC-161).
 #
 # Docker Engine CE runs inside a dedicated Debian WSL2 distro, not Docker
 # Desktop. This script imports that distro, loads the offline images, writes the
-# secrets, starts the compose stack and opens the setup wizard.
+# secrets, starts the compose stack and opens the setup wizard. It works with
+# systemd (Windows 11 / Store WSL) and without it (Windows 10 inbox WSL2).
+#
+# Windows 10 22H2 needs WSL2 pre-provisioned once (see README.txt); the
+# preflight checks for it and prints the one-time wsl --update / Store step.
 #
 # It is safe to run again after a reboot: every step checks what already exists.
 #
@@ -19,8 +23,8 @@ param(
     [ValidateSet("Install", "Start", "Stop", "Backup", "Restore", "Uninstall", "Status")]
     [string]$Action = "Install",
     [string]$PayloadDir = $PSScriptRoot,
-    [string]$InstallDir = "C:\DivaStore",
-    [string]$Distro = "diva-store",
+    [string]$InstallDir = "C:\Dukkan",
+    [string]$Distro = "dukkan",
     [string]$BackupFile = "",
     [switch]$Force,
     [switch]$NoBrowser
@@ -43,6 +47,11 @@ $script:SiteUrl = "http://localhost:8080"
 $script:Payload = Join-Path $InstallDir "payload"
 $script:EnvFile = Join-Path $InstallDir ".env"
 $script:AdminFile = Join-Path $InstallDir "ADMIN_PASSWORD.txt"
+# Pre-rebrand install paths (DEC-169). An upgrade exports this distro to a tar,
+# imports it as the Dukkan distro (keeping Docker volumes and data), copies
+# the Windows files across and removes the old one.
+$script:LegacyInstallDir = "C:\DivaStore"
+$script:LegacyDistro = "diva-store"
 
 function Write-Step {
     param([string]$Message)
@@ -86,7 +95,7 @@ function Get-WslDistros {
 }
 
 function Invoke-Wsl {
-    param([string]$Command, [switch]$Quiet)
+    param([string]$Command, [switch]$Quiet, [string]$Distro = $script:Distro)
     # Native stderr must not become a terminating error under
     # $ErrorActionPreference = "Stop": probes such as `docker image inspect`
     # legitimately exit non-zero and print "No such image". The caller decides
@@ -95,9 +104,9 @@ function Invoke-Wsl {
     $ErrorActionPreference = "Continue"
     try {
         if ($Quiet) {
-            & wsl.exe -d $script:Distro -u root -- bash -lc $Command *> $null
+            & wsl.exe -d $Distro -u root -- bash -lc $Command *> $null
         } else {
-            & wsl.exe -d $script:Distro -u root -- bash -lc $Command | Out-Host
+            & wsl.exe -d $Distro -u root -- bash -lc $Command | Out-Host
         }
         return $LASTEXITCODE
     } finally {
@@ -106,11 +115,90 @@ function Invoke-Wsl {
 }
 
 function Invoke-WslChecked {
-    param([string]$Command)
-    $code = Invoke-Wsl $Command
+    param([string]$Command, [string]$Distro = $script:Distro)
+    $code = Invoke-Wsl -Command $Command -Distro $Distro
     if ($code -ne 0) {
         Fail "WSL command failed (exit $code): $Command"
     }
+}
+
+function Invoke-NativeCapture {
+    # Runs a native executable and returns its exit code plus merged output.
+    # wsl.exe writes UTF-16LE, so NUL characters are stripped before matching.
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = (& $FilePath @Arguments 2>&1 | Out-String)
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    $text = ($output -replace "`0", "")
+    return [pscustomobject]@{ ExitCode = $code; Output = $text }
+}
+
+function Assert-HostRequirements {
+    # DEC-161: support Windows 10 22H2 (build 19045) 64-bit and Windows 11.
+    # Older Windows 10 builds (<19041) cannot run WSL2 reliably.
+    $os = [Environment]::OSVersion.Version
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        Fail "A 64-bit version of Windows 10 22H2 (build 19045) or Windows 11 is required. This is a 32-bit Windows."
+    }
+    if (($os.Major -lt 10) -or (($os.Major -eq 10) -and ($os.Build -lt 19041))) {
+        Fail "Windows 10 22H2 (build 19045) or Windows 11, 64-bit, is required. Found Windows $($os.Major).$($os.Minor) build $($os.Build). Update Windows and run the installer again."
+    }
+    if (($os.Major -eq 10) -and ($os.Build -lt 22000)) {
+        if ($os.Build -lt 19045) {
+            Write-Step "Warning: Windows 10 build $($os.Build) predates 22H2 (19045); install the 22H2 update for the supported configuration."
+        } else {
+            Write-Step "Windows 10 22H2 (build $($os.Build)) detected. Windows 10 is past end of support; the owner accepted this risk."
+        }
+    } else {
+        Write-Step "Windows 11 (build $($os.Build)) detected."
+    }
+
+    $hypervisorPresent = $false
+    try {
+        $hypervisorPresent = [bool](Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop).HypervisorPresent
+    } catch {
+        $hypervisorPresent = $false
+    }
+    $virtEnabled = $true
+    try {
+        $cpu = Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Select-Object -First 1
+        if ($cpu -and ($cpu.PSObject.Properties.Name -contains "VirtualizationFirmwareEnabled") -and ($null -ne $cpu.VirtualizationFirmwareEnabled)) {
+            $virtEnabled = [bool]$cpu.VirtualizationFirmwareEnabled
+        }
+    } catch {
+        $virtEnabled = $true
+    }
+    if ((-not $hypervisorPresent) -and (-not $virtEnabled)) {
+        Write-Step "Warning: hardware virtualization appears disabled in the BIOS/UEFI. If WSL2 fails to start with 0x80370102, enable Intel VT-x or AMD-V in firmware and restart Windows."
+    }
+}
+
+function Test-Wsl2Ready {
+    # Store WSL answers `wsl --version` and bundles its kernel. Windows 10
+    # inbox WSL has no `--version`; accept a kernel reported by `wsl --status`
+    # or the inbox WSL2 kernel file. If neither is present the owner must run
+    # the one-time `wsl --update` / Store provisioning step (DEC-161).
+    $version = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--version")
+    if (($version.ExitCode -eq 0) -and ($version.Output -match "WSL version")) {
+        return $true
+    }
+    $status = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--status")
+    if (($status.ExitCode -eq 0) -and ($status.Output -match "Kernel version")) {
+        return $true
+    }
+    $inboxKernel = Join-Path $env:SystemRoot "System32\lxss\tools\kernel"
+    if (Test-Path $inboxKernel) {
+        return $true
+    }
+    return $false
 }
 
 function ConvertTo-WslPath {
@@ -156,21 +244,28 @@ function Enable-WslFeatures {
 }
 
 function Ensure-Wsl {
-    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
-        Fail "wsl.exe is not available. This installer requires Windows 11 with WSL2."
-    }
     Enable-WslFeatures
-    $version = (& wsl.exe --status) 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0) {
-        Write-Step "WSL2 is not ready. Trying 'wsl --install --no-distribution'..."
-        & wsl.exe --install --no-distribution
-        if ($LASTEXITCODE -ne 0) {
-            Fail "WSL2 could not be installed automatically. Install WSL2 from Windows Update, restart, and run this installer again."
-        }
-        Write-Step "WSL2 installed. Restart Windows and run this installer again."
-        exit 3010
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+        Fail "wsl.exe is not available yet. Restart Windows so the WSL features finish enabling, then run this installer again."
     }
-    & wsl.exe --set-default-version 2 | Out-Null
+    if (Test-Wsl2Ready) {
+        Write-Step "WSL2 is ready."
+    } else {
+        $os = [Environment]::OSVersion.Version
+        if ($os.Build -ge 22000) {
+            Write-Step "WSL2 is not ready. Trying 'wsl --install --no-distribution'..."
+            $install = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--install", "--no-distribution")
+            if ($install.ExitCode -eq 0) {
+                Write-Step "WSL2 installed. Restart Windows and run this installer again."
+                exit 3010
+            }
+            Write-Step "wsl --install --no-distribution did not complete (exit $($install.ExitCode))."
+        }
+        Fail "WSL2 is not ready. On Windows 10 22H2 or Windows 11, install or update WSL2 once from an elevated PowerShell with 'wsl --update' (or install 'Windows Subsystem for Linux' from Microsoft Store), restart Windows, then run this installer again. Only this one-time step needs internet; Dukkan runs offline."
+    }
+    # Explicit --version 2 on import is authoritative; this keeps a fresh
+    # distro on WSL2 when the user previously defaulted to WSL1.
+    Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--set-default-version", "2") | Out-Null
 }
 
 function Import-Distro {
@@ -185,29 +280,172 @@ function Import-Distro {
     }
     $target = Join-Path $InstallDir "wsl"
     Write-Step "Importing the Debian WSL2 distro (this can take a few minutes)..."
-    & wsl.exe --import $script:Distro $target $rootfs --version 2
-    if ($LASTEXITCODE -ne 0) {
-        Fail "wsl --import failed with exit code $LASTEXITCODE."
+    $import = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--import", $script:Distro, $target, $rootfs, "--version", "2")
+    if (($import.ExitCode -ne 0) -and ($import.Output -match "Invalid command line option|unrecognized|--version")) {
+        # Some Windows 10 inbox WSL builds reject --version on --import.
+        # The default version was set to 2 above; retry without the flag.
+        Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--set-default-version", "2") | Out-Null
+        $import = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--import", $script:Distro, $target, $rootfs)
+    }
+    if ($import.ExitCode -ne 0) {
+        $detail = $import.Output.Trim()
+        if ($detail -match "kernel|0x80040306|0x8007019e|WSL_E_WSL2_KERNEL|update to its kernel") {
+            Fail "WSL2 could not start the distro because its kernel is not installed (wsl --import exit $($import.ExitCode)). Run 'wsl --update' from an elevated PowerShell (or install 'Windows Subsystem for Linux' from Microsoft Store), restart Windows, then run this installer again. Details: $detail"
+        }
+        if ($detail -match "0x80370102|0x800701bc|virtualization|HCS_E_HYPERV_NOT_INSTALLED") {
+            Fail "WSL2 could not start because hardware virtualization is unavailable (wsl --import exit $($import.ExitCode)). Enable Intel VT-x or AMD-V in BIOS/UEFI, make sure Virtual Machine Platform is enabled, restart Windows, then run the installer again. Details: $detail"
+        }
+        Fail "wsl --import failed with exit code $($import.ExitCode): $detail"
     }
     Write-Ok "Distro imported."
 }
 
-function Start-Distro {
-    Write-Step "Booting the WSL2 distro..."
-    $code = Invoke-Wsl "true"
-    if ($code -ne 0) {
-        Fail "The WSL2 distro did not start."
-    }
-    Write-Step "Waiting for Docker Engine..."
-    $deadline = (Get-Date).AddMinutes(3)
-    while ((Get-Date) -lt $deadline) {
-        if ((Invoke-Wsl "docker info" -Quiet) -eq 0) {
-            Write-Ok "Docker Engine is running."
-            return
+function Remove-LegacyArtifacts {
+    Unregister-ScheduledTask -TaskName "Diva Store" -Confirm:$false -ErrorAction SilentlyContinue
+    $startup = [Environment]::GetFolderPath("Startup")
+    if ($startup) {
+        foreach ($name in @("Diva Store.lnk", "Diva POS.lnk")) {
+            Remove-Item -Path (Join-Path $startup $name) -Force -ErrorAction SilentlyContinue
         }
-        Start-Sleep -Seconds 3
     }
-    Fail "Docker Engine did not start inside the WSL2 distro. Check 'wsl -d $script:Distro -u root -- journalctl -u docker'."
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    if ($desktop) {
+        foreach ($name in @("Diva POS.url", "Diva Store.url", "Diva Repair.cmd")) {
+            Remove-Item -Path (Join-Path $desktop $name) -Force -ErrorAction SilentlyContinue
+        }
+    }
+}
+
+function Migrate-LegacyInstall {
+    # DEC-169: Diva Store -> Dukkan. Export the existing WSL2 distro and import
+    # it under the new name so Docker volumes (diva-store_*), the site database
+    # and files stay intact; then move the Windows secrets/backups and pin
+    # VOLUME_PREFIX=diva-store so the renamed Compose project reuses them.
+    $legacyFolder = Test-Path $script:LegacyInstallDir
+    $legacyRegistered = (Get-WslDistros) -contains $script:LegacyDistro
+    if (-not $legacyFolder -and -not $legacyRegistered) {
+        Remove-LegacyArtifacts
+        return
+    }
+    if ((Get-WslDistros) -contains $script:Distro) {
+        Write-Step "The Dukkan distro already exists; removing legacy Diva Store leftovers."
+        Remove-LegacyArtifacts
+        if ($legacyFolder) {
+            if (-not (Test-Path $script:EnvFile) -and (Test-Path (Join-Path $script:LegacyInstallDir ".env"))) {
+                Copy-Item -Path (Join-Path $script:LegacyInstallDir ".env") -Destination $script:EnvFile -Force
+                Set-EnvValue -Path $script:EnvFile -Key "VOLUME_PREFIX" -Value $script:LegacyDistro
+            }
+            if (-not (Test-Path $script:AdminFile) -and (Test-Path (Join-Path $script:LegacyInstallDir "ADMIN_PASSWORD.txt"))) {
+                Copy-Item -Path (Join-Path $script:LegacyInstallDir "ADMIN_PASSWORD.txt") -Destination $script:AdminFile -Force
+            }
+            $legacyBackups = Join-Path $script:LegacyInstallDir "backups"
+            if (Test-Path $legacyBackups) {
+                Copy-Item -Path (Join-Path $legacyBackups "*") -Destination (Join-Path $InstallDir "backups") -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item -Recurse -Force $script:LegacyInstallDir -ErrorAction SilentlyContinue
+            }
+        }
+        if ($legacyRegistered) {
+            & wsl.exe --terminate $script:LegacyDistro | Out-Null
+            & wsl.exe --unregister $script:LegacyDistro | Out-Null
+        }
+        return
+    }
+    if (-not $legacyRegistered) {
+        Fail "Found $($script:LegacyInstallDir) but the WSL2 distro '$($script:LegacyDistro)' is not registered. Re-register it or restore a backup before installing Dukkan."
+    }
+    Write-Step "Upgrading the existing Diva Store installation in place..."
+    $code = Invoke-Wsl -Distro $script:LegacyDistro "/opt/diva/start.sh --daemon-only"
+    if ($code -ne 0) {
+        Fail "The existing Diva Store Docker Engine did not start; the pre-upgrade backup could not run."
+    }
+    $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
+    $legacyBackupRoot = if ($legacyFolder) { Join-Path $script:LegacyInstallDir "backups" } else { Join-Path $InstallDir "backups" }
+    $backupTarget = Join-Path $legacyBackupRoot $stamp
+    New-Item -ItemType Directory -Force -Path $backupTarget | Out-Null
+    Write-Step "Taking an automatic pre-upgrade backup..."
+    $code = Invoke-Wsl -Distro $script:LegacyDistro "cd /opt/diva && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site diva.local backup --with-files"
+    if ($code -ne 0) {
+        Fail "Pre-upgrade backup failed (exit $code). Nothing was changed; fix the existing store and run the installer again."
+    }
+    $wslBackup = ConvertTo-WslPath $backupTarget
+    $code = Invoke-Wsl -Distro $script:LegacyDistro "cd /opt/diva && docker compose --env-file .env -f store.prod.yml cp backend:/home/frappe/frappe-bench/sites/diva.local/private/backups/. '$wslBackup/'"
+    if ($code -ne 0) {
+        Fail "Could not copy the pre-upgrade backup to $backupTarget."
+    }
+    Write-Ok "Pre-upgrade backup saved to $backupTarget"
+    # Stop/remove the old project's containers, keeping named volumes.
+    Invoke-Wsl -Distro $script:LegacyDistro "cd /opt/diva && docker compose --env-file .env -f store.prod.yml down" | Out-Null
+    & wsl.exe --terminate $script:LegacyDistro | Out-Null
+    $exportTar = Join-Path $env:TEMP "dukkan-upgrade-$stamp.tar"
+    Write-Step "Exporting the existing distro (this can take a few minutes)..."
+    $export = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--export", $script:LegacyDistro, $exportTar)
+    if (($export.ExitCode -ne 0) -or (-not (Test-Path $exportTar))) {
+        Fail "wsl --export of '$($script:LegacyDistro)' failed: $($export.Output.Trim())"
+    }
+    $target = Join-Path $InstallDir "wsl"
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
+    Write-Step "Importing the distro as '$($script:Distro)'..."
+    $import = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--import", $script:Distro, $target, $exportTar, "--version", "2")
+    if (($import.ExitCode -ne 0) -and ($import.Output -match "Invalid command line option|unrecognized|--version")) {
+        $import = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("--import", $script:Distro, $target, $exportTar)
+    }
+    if ($import.ExitCode -ne 0) {
+        Fail "Could not import the upgraded distro: $($import.Output.Trim())"
+    }
+    Remove-Item -Path $exportTar -Force -ErrorAction SilentlyContinue
+    # Carry the Windows-side files across before deleting the old folder.
+    if ($legacyFolder) {
+        foreach ($name in @(".env", "ADMIN_PASSWORD.txt")) {
+            $source = Join-Path $script:LegacyInstallDir $name
+            $destination = Join-Path $InstallDir $name
+            if ((Test-Path $source) -and (-not (Test-Path $destination))) {
+                Copy-Item -Path $source -Destination $destination -Force
+            }
+        }
+        $oldBackups = Join-Path $script:LegacyInstallDir "backups"
+        if (Test-Path $oldBackups) {
+            $newBackups = Join-Path $InstallDir "backups"
+            New-Item -ItemType Directory -Force -Path $newBackups | Out-Null
+            Copy-Item -Path (Join-Path $oldBackups "*") -Destination $newBackups -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+    if (-not (Test-Path $script:EnvFile)) {
+        $envOutput = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("-d", $script:Distro, "-u", "root", "--", "cat", "/opt/diva/.env")
+        if (($envOutput.ExitCode -eq 0) -and $envOutput.Output.Trim()) {
+            [System.IO.File]::WriteAllText($script:EnvFile, (($envOutput.Output -replace "`r", "").Trim() + "`n"), [System.Text.Encoding]::ASCII)
+        }
+    }
+    if (Test-Path $script:EnvFile) {
+        Set-EnvValue -Path $script:EnvFile -Key "VOLUME_PREFIX" -Value $script:LegacyDistro
+    }
+    & wsl.exe --unregister $script:LegacyDistro | Out-Null
+    if ($legacyFolder) {
+        Remove-Item -Recurse -Force $script:LegacyInstallDir -ErrorAction SilentlyContinue
+    }
+    Remove-LegacyArtifacts
+    Write-Ok "Upgraded Diva Store to Dukkan; database, volumes and backups preserved."
+}
+
+function Start-Distro {
+    Write-Step "Booting the WSL2 distro and Docker Engine..."
+    # start.sh uses systemd when it is PID 1 (Windows 11 / Store WSL) and
+    # launches containerd + dockerd in the background on Windows 10 inbox WSL2
+    # where systemd is unavailable (DEC-161).
+    $code = Invoke-Wsl "/opt/diva/start.sh --daemon-only"
+    if ($code -ne 0) {
+        Fail "Docker Engine did not start inside the WSL2 distro. Check 'wsl -d $script:Distro -u root -- tail -n 100 /var/log/diva-dockerd.log' or 'journalctl -u docker'."
+    }
+    Write-Ok "Docker Engine is running."
+}
+
+function Ensure-DistroDocker {
+    if (-not ((Get-WslDistros) -contains $script:Distro)) {
+        Fail "The WSL2 distro '$script:Distro' is not installed. Run the installer again to install or repair it."
+    }
+    $code = Invoke-Wsl "/opt/diva/start.sh --daemon-only"
+    if ($code -ne 0) {
+        Fail "Docker Engine did not start inside the WSL2 distro. Check 'wsl -d $script:Distro -u root -- tail -n 100 /var/log/diva-dockerd.log' or 'journalctl -u docker'."
+    }
 }
 
 function Copy-Payload {
@@ -215,7 +453,7 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
@@ -254,19 +492,37 @@ function Verify-Payload {
     Write-Ok "Checksums verified."
 }
 
+function Set-EnvValue {
+    param([string]$Path, [string]$Key, [string]$Value)
+    $lines = @()
+    if (Test-Path $Path) {
+        $lines = @(Get-Content -Path $Path | Where-Object { $_ -notmatch "^\s*$([regex]::Escape($Key))\s*=" })
+    }
+    $lines += "$Key=$Value"
+    [System.IO.File]::WriteAllText($Path, (($lines -join "`n") + "`n"), [System.Text.Encoding]::ASCII)
+}
+
 function New-EnvFile {
     if (Test-Path $script:EnvFile) {
         Write-Step "Keeping existing secrets from $script:EnvFile."
+        $envText = Get-Content -Path $script:EnvFile -Raw
+        if ($envText -notmatch "(?m)^\s*VOLUME_PREFIX\s*=") {
+            # An upgraded store already has diva-store volumes; the migration
+            # writes that prefix before this runs. Anything else keeps the
+            # Dukkan default.
+            Set-EnvValue -Path $script:EnvFile -Key "VOLUME_PREFIX" -Value "dukkan"
+        }
         return
     }
     Write-Step "Generating store secrets..."
     $lines = @(
-        "# Generated by the Diva Store installer. Keep this file private.",
+        "# Generated by the Dukkan installer. Keep this file private.",
         "DB_ROOT_PASSWORD=$(New-RandomSecret 28)",
         "REDIS_CACHE_PASSWORD=$(New-RandomSecret 28)",
         "REDIS_QUEUE_PASSWORD=$(New-RandomSecret 28)",
         "ADMIN_PASSWORD=$(New-RandomSecret 16)",
-        "HTTP_PORT=8080"
+        "HTTP_PORT=8080",
+        "VOLUME_PREFIX=dukkan"
     )
     # Compose reads this file inside Linux; write LF endings so no value ends
     # up with a stray carriage return.
@@ -367,13 +623,14 @@ function Enable-PersistentStartup {
 
     # Register a logon task rather than a Startup shortcut: the task restarts
     # if it fails, can start after a missed schedule, and is visible in Task
-    # Scheduler. The distro's own diva-store.service then starts compose.
+    # Scheduler. start.sh starts Docker with systemd when available and
+    # launches dockerd itself on Windows 10 inbox WSL2 without systemd.
     try {
-        $taskName = "Diva Store"
+        $taskName = "Dukkan"
         $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
         $action = New-ScheduledTaskAction `
             -Execute (Join-Path $env:SystemRoot "System32\wsl.exe") `
-            -Argument "-d $script:Distro -u root -- true"
+            -Argument "-d $script:Distro -u root -- /opt/diva/start.sh"
         $trigger = New-ScheduledTaskTrigger -AtLogOn -User $identity
         $settings = New-ScheduledTaskSettingsSet `
             -AllowStartIfOnBatteries `
@@ -383,7 +640,7 @@ function Enable-PersistentStartup {
             -RestartInterval (New-TimeSpan -Minutes 1) `
             -StartWhenAvailable
         $task = New-ScheduledTask -Action $action -Trigger $trigger -Settings $settings `
-            -Description "Start the Diva Store WSL distro and containers"
+            -Description "Start the Dukkan WSL distro and containers"
         Register-ScheduledTask -TaskName $taskName -InputObject $task -Force | Out-Null
         Write-Ok "Startup task '$taskName' created."
     } catch {
@@ -391,18 +648,24 @@ function Enable-PersistentStartup {
     }
 
     # The rootfs enables this unit at build time; re-assert it after an import
-    # so an older image cannot leave the store down after a reboot.
-    Invoke-Wsl "systemctl enable diva-store.service" | Out-Null
+    # when systemd is available so an older image cannot leave the store down
+    # after a reboot. On Windows 10 inbox WSL2 systemd is unavailable and the
+    # scheduled task's start.sh handles startup instead.
+    if ((Invoke-Wsl "test -d /run/systemd/system" -Quiet) -eq 0) {
+        Invoke-Wsl "systemctl enable dukkan.service" | Out-Null
+    }
 
-    # Remove the shortcut used by earlier installers.
-    $legacyShortcut = Join-Path ([Environment]::GetFolderPath("Startup")) "Diva Store.lnk"
+    # Remove the shortcuts used by earlier installers.
+    $legacyShortcut = Join-Path ([Environment]::GetFolderPath("Startup")) "Dukkan.lnk"
     Remove-Item -Path $legacyShortcut -Force -ErrorAction SilentlyContinue
+    Remove-LegacyArtifacts
 }
 
 function Remove-PersistentStartup {
-    Unregister-ScheduledTask -TaskName "Diva Store" -Confirm:$false -ErrorAction SilentlyContinue
-    $shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Diva Store.lnk"
+    Unregister-ScheduledTask -TaskName "Dukkan" -Confirm:$false -ErrorAction SilentlyContinue
+    $shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Dukkan.lnk"
     Remove-Item -Path $shortcutPath -Force -ErrorAction SilentlyContinue
+    Remove-LegacyArtifacts
     # Leave .wslconfig in place: it may hold unrelated WSL settings the user set.
 }
 
@@ -410,8 +673,11 @@ function Copy-ComposeIntoDistro {
     $wslCompose = ConvertTo-WslPath (Join-Path $script:Payload "store.prod.yml")
     $wslEnv = ConvertTo-WslPath $script:EnvFile
     $wslReadme = ConvertTo-WslPath (Join-Path $script:Payload "README.txt")
-    Write-Step "Installing compose file and secrets into the distro..."
-    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && chmod 600 /opt/diva/.env"
+    $wslStart = ConvertTo-WslPath (Join-Path $script:Payload "start.sh")
+    Write-Step "Installing compose file, start script and secrets into the distro..."
+    # start.sh is copied on upgrade too because an existing distro keeps its
+    # old rootfs; strip CR defensively and keep LF for bash.
+    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && cp '$wslStart' /opt/diva/start.sh && sed -i 's/\r$//' /opt/diva/start.sh && chmod 600 /opt/diva/.env && chmod 755 /opt/diva/start.sh && if [ -f /etc/systemd/system/diva-store.service ]; then sed 's/Description=Diva Store/Description=Dukkan/' /etc/systemd/system/diva-store.service > /etc/systemd/system/dukkan.service && rm -f /etc/systemd/system/diva-store.service /etc/systemd/system/multi-user.target.wants/diva-store.service && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service; fi"
     Write-Ok "Configuration copied."
 }
 
@@ -420,7 +686,7 @@ function Load-Images {
     if (-not (Test-Path $images)) {
         Fail "images.tar is missing from $script:Payload."
     }
-    if ((Invoke-Wsl "docker image inspect diva-store:latest mariadb:11.8 redis:6.2-alpine" -Quiet) -eq 0) {
+    if ((Invoke-Wsl "docker image inspect dukkan:latest mariadb:11.8 redis:6.2-alpine" -Quiet) -eq 0) {
         Write-Step "Container images are already loaded."
         return
     }
@@ -440,8 +706,8 @@ function Build-Assets {
     # The setup wizard template is patched in the same step: it must request a
     # fresh setup token on submit, otherwise a page left open past the one-hour
     # token TTL fails with "invalid or expired setup token".
-    $assetsBuilt = Invoke-Wsl "docker run --rm --entrypoint sh diva-store:latest -c 'test -s /home/frappe/frappe-bench/assets/assets-rtl.json'" -Quiet
-    $templatePatched = Invoke-Wsl "docker run --rm --entrypoint sh diva-store:latest -c 'grep -q get_setup_token /home/frappe/frappe-bench/apps/diva_guard/diva_guard/www/diva-setup.html'" -Quiet
+    $assetsBuilt = Invoke-Wsl "docker run --rm --entrypoint sh dukkan:latest -c 'test -s /home/frappe/frappe-bench/assets/assets-rtl.json'" -Quiet
+    $templatePatched = Invoke-Wsl "docker run --rm --entrypoint sh dukkan:latest -c 'grep -q get_setup_token /home/frappe/frappe-bench/apps/diva_guard/diva_guard/www/diva-setup.html'" -Quiet
     if (($assetsBuilt -eq 0) -and ($templatePatched -eq 0)) {
         Write-Step "Frontend assets and setup template are already up to date."
         return
@@ -452,11 +718,11 @@ function Build-Assets {
         Write-Step "Building frontend assets (first run only, this can take a few minutes)..."
         $wslScript = ConvertTo-WslPath (Join-Path $script:Payload "build-assets.sh")
         Invoke-WslChecked "cp '$wslScript' /tmp/diva-build-assets.sh && sed -i 's/\r$//' /tmp/diva-build-assets.sh"
-        Invoke-WslChecked "docker volume create diva-store_sites >/dev/null"
-        Invoke-WslChecked "docker run --name diva-build-assets -v /tmp/diva-build-assets.sh:/tmp/build-assets.sh:ro -v diva-store_sites:/home/frappe/frappe-bench/sites diva-store:latest bash /tmp/build-assets.sh"
+        Invoke-WslChecked 'cd /opt/diva && VOLUME_PREFIX="$(sed -n "s/^VOLUME_PREFIX=//p" .env | tail -1)"; VOLUME_PREFIX="${VOLUME_PREFIX:-dukkan}"; docker volume create "${VOLUME_PREFIX}_sites" >/dev/null'
+        Invoke-WslChecked 'cd /opt/diva && VOLUME_PREFIX="$(sed -n "s/^VOLUME_PREFIX=//p" .env | tail -1)"; VOLUME_PREFIX="${VOLUME_PREFIX:-dukkan}"; docker run --name diva-build-assets -v /tmp/diva-build-assets.sh:/tmp/build-assets.sh:ro -v "${VOLUME_PREFIX}_sites:/home/frappe/frappe-bench/sites" dukkan:latest bash /tmp/build-assets.sh'
         $changed = $true
     } else {
-        Invoke-WslChecked "docker create --name diva-build-assets diva-store:latest >/dev/null"
+        Invoke-WslChecked "docker create --name diva-build-assets dukkan:latest >/dev/null"
     }
     if ($templatePatched -ne 0) {
         Write-Step "Applying the setup page token fix..."
@@ -465,15 +731,15 @@ function Build-Assets {
         $changed = $true
     }
     if ($changed) {
-        Invoke-WslChecked "docker commit diva-build-assets diva-store:latest"
+        Invoke-WslChecked "docker commit diva-build-assets dukkan:latest"
     }
     Invoke-Wsl "docker rm -f diva-build-assets" | Out-Null
     Write-Ok "Image updated with frontend assets and setup fixes."
 }
 
 function Start-Stack {
-    Write-Step "Starting the Diva Store stack..."
-    Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml up -d"
+    Write-Step "Starting the Dukkan stack..."
+    Invoke-WslChecked "/opt/diva/start.sh"
     Write-Ok "Stack started."
 }
 
@@ -503,13 +769,16 @@ function Wait-ForSite {
 }
 
 function Repair-DeskLayout {
-    # A fresh install applies the desk layout from the setup wizard. An existing
-    # site keeps setup_complete=1, so the wizard never runs again and an upgrade
-    # would leave /desk/diva-store and /desk/diva-guard at 404. The helper skips
-    # an unconfigured site, prints its result, and is idempotent on a configured
-    # one. A non-zero exit means it could not run at all; that is reported but
-    # does not fail the install because the store itself is healthy.
-    Write-Step "Checking the Diva desk layout..."
+    # The Diva workspaces must exist before the wizard: the wizard's own
+    # configuration runs in a queue worker, and a job that never ran left
+    # /app/dukkan and /app/diva-guard at 404 (DEC-164). desk.yaml is
+    # company-agnostic, so the layout can be applied before setup completes.
+    # It also runs on upgrades where the workspaces already exist, so a new
+    # dashboard block script and sidebar reach existing stores (DEC-165);
+    # apply_desk.py only writes differences. A non-zero exit means it could
+    # not run at all; that is reported but does not fail the install because
+    # the store itself is healthy.
+    Write-Step "Checking the Dukkan desk layout..."
     $code = Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site diva.local execute diva_guard.setup.repair_desk_layout_if_configured"
     if ($code -ne 0) {
         Write-Step "Desk layout repair could not run (exit $code). See the backend log; apply_desk.py can be run from infra/erpnext-config."
@@ -525,7 +794,7 @@ function Show-Credentials {
         if ($admin) { Set-Content -Path $script:AdminFile -Value $admin -Encoding ASCII }
     }
     Write-Host ""
-    Write-Host "Diva Store is ready." -ForegroundColor Green
+    Write-Host "Dukkan is ready." -ForegroundColor Green
     Write-Host "  Address:    $script:SiteUrl/diva-setup"
     Write-Host "  Login:      Administrator"
     if ($admin) {
@@ -533,58 +802,116 @@ function Show-Credentials {
         Write-Host "  (also saved in $script:AdminFile)"
     }
     Write-Host ""
-    Write-Host "The first page asks for the company name, abbreviation, logo and address."
-    Write-Host "After you finish, the store configures itself in the background."
+    Write-Host "The first page asks only for the company name, abbreviation and phone."
+    Write-Host "Everything else is optional there. After you finish, the store configures"
+    Write-Host "itself in the background and shows a short first-steps checklist."
+    Write-Host "Desktop shortcuts: 'Dukkan POS' opens the counter, 'Dukkan' the dashboard."
     Write-Host ""
+}
+
+function Get-BootstrapLoginUrl {
+    # Mint a one-time login token inside the backend container and return the
+    # matching /diva-bootstrap URL, so the owner lands in the wizard signed in
+    # as Administrator. Any failure falls back to the normal login page; the
+    # Administrator password file stays the recovery path.
+    $command = "cd /opt/diva && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site diva.local execute diva_guard.api.create_bootstrap_login_token"
+    $result = Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("-d", $script:Distro, "-u", "root", "--", "bash", "-lc", $command)
+    if ($result.ExitCode -ne 0) {
+        return $null
+    }
+    $match = [regex]::Match($result.Output, "[A-Za-z0-9_-]{40,}")
+    if (-not $match.Success) {
+        return $null
+    }
+    return "$script:SiteUrl/diva-bootstrap?token=$($match.Value)"
+}
+
+function Create-DesktopShortcuts {
+    # One click to the counter: a Desktop ".url" shortcut opens POS directly
+    # (the signed-in browser session is shared), the other opens the store
+    # dashboard. These are plain Internet shortcuts, overwritten on re-run.
+    $desktop = [Environment]::GetFolderPath("Desktop")
+    if (-not $desktop) {
+        return
+    }
+    foreach ($shortcut in @(
+        @{ Name = "Dukkan POS.url"; Url = "$script:SiteUrl/pos/" },
+        @{ Name = "Dukkan.url"; Url = "$script:SiteUrl/app" }
+    )) {
+        $path = Join-Path $desktop $shortcut.Name
+        "[InternetShortcut]`r`nURL=$($shortcut.Url)`r`n" | Set-Content -Path $path -Encoding ASCII
+    }
+    # Dukkan Repair: runs the same synchronous, idempotent repair the wizard's
+    # retry cannot (it has minutes, not a 120 s HTTP timeout). Support can ask
+    # the owner to double-click it; it prints its result and waits (DEC-164).
+    $repair = Join-Path $desktop "Dukkan Repair.cmd"
+    @(
+        "@echo off",
+        "echo Repairing Dukkan. Keep this window open...",
+        "wsl -d $script:Distro -u root -- docker compose -f /opt/diva/store.prod.yml exec -T backend bench --site diva.local execute diva_guard.setup.repair",
+        "echo.",
+        "pause"
+    ) | Set-Content -Path $repair -Encoding ASCII
+    Write-Ok "Desktop shortcuts created: Dukkan POS, Dukkan and Dukkan Repair."
 }
 
 function Open-Browser {
     if (-not $NoBrowser) {
-        Start-Process "$script:SiteUrl/login?redirect-to=/diva-setup"
+        $bootstrapUrl = Get-BootstrapLoginUrl
+        if ($bootstrapUrl) {
+            Start-Process $bootstrapUrl
+        } else {
+            Start-Process "$script:SiteUrl/login?redirect-to=/diva-setup"
+        }
     }
 }
 
 function Install-Diva {
-    Write-Step "Diva Store installer starting."
+    Write-Step "Dukkan installer starting."
+    Assert-HostRequirements
     Ensure-Directories
     Assert-DiskSpace
     Copy-Payload
     Verify-Payload
     Ensure-Wsl
+    Migrate-LegacyInstall
     Import-Distro
-    Enable-PersistentStartup
-    Start-Distro
     New-EnvFile
     Protect-Secrets
     Copy-ComposeIntoDistro
+    Enable-PersistentStartup
+    Start-Distro
     Load-Images
     Build-Assets
     Start-Stack
     Wait-ForSite
     Repair-DeskLayout
+    Create-DesktopShortcuts
     Show-Credentials
     Open-Browser
 }
 
 function Start-Diva {
-    Start-Distro
+    Ensure-DistroDocker
     Start-Stack
     Wait-ForSite
-    Write-Ok "Diva Store is running at $script:SiteUrl"
+    Write-Ok "Dukkan is running at $script:SiteUrl"
 }
 
 function Stop-Diva {
-    Write-Step "Stopping Diva Store..."
+    Write-Step "Stopping Dukkan..."
     if ((Get-WslDistros) -contains $script:Distro) {
-        Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml stop" | Out-Null
+        if ((Invoke-Wsl "/opt/diva/start.sh --daemon-only") -eq 0) {
+            Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml stop" | Out-Null
+        } else {
+            Write-Step "Warning: Docker Engine is not running; the containers are already stopped."
+        }
     }
-    Write-Ok "Diva Store stopped. Data is kept."
+    Write-Ok "Dukkan stopped. Data is kept."
 }
 
 function Backup-Diva {
-    if (-not ((Get-WslDistros) -contains $script:Distro)) {
-        Fail "The distro is not installed."
-    }
+    Ensure-DistroDocker
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $target = Join-Path (Join-Path $InstallDir "backups") $stamp
     New-Item -ItemType Directory -Force -Path $target | Out-Null
@@ -602,6 +929,7 @@ function Restore-Diva {
     if (-not (Test-Path $BackupFile)) {
         Fail "Backup folder not found: $BackupFile"
     }
+    Ensure-DistroDocker
     $wslSource = ConvertTo-WslPath $BackupFile
     Write-Step "Restoring from $BackupFile ..."
     Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml stop backend frontend websocket scheduler queue-long queue-short"
@@ -620,6 +948,7 @@ function Uninstall-Diva {
     }
     Write-Step "Stopping and removing containers and volumes..."
     if ((Get-WslDistros) -contains $script:Distro) {
+        Invoke-Wsl "/opt/diva/start.sh --daemon-only" -Quiet | Out-Null
         Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml down -v" | Out-Null
         Write-Step "Unregistering the WSL2 distro..."
         & wsl.exe --terminate $script:Distro | Out-Null
@@ -628,22 +957,28 @@ function Uninstall-Diva {
     Remove-PersistentStartup
     Write-Step "Removing installation files..."
     Remove-Item -Recurse -Force $InstallDir -ErrorAction SilentlyContinue
-    Write-Ok "Diva Store uninstalled."
+    Write-Ok "Dukkan uninstalled."
 }
 
 function Show-Status {
-    Write-Step "Diva Store status"
+    Write-Step "Dukkan status"
     if (-not ((Get-WslDistros) -contains $script:Distro)) {
         Write-Host "  Distro: not installed"
         return
     }
     Write-Host "  Distro: $script:Distro (installed)"
-    $task = Get-ScheduledTask -TaskName "Diva Store" -ErrorAction SilentlyContinue
+    $task = Get-ScheduledTask -TaskName "Dukkan" -ErrorAction SilentlyContinue
     if ($task) {
         Write-Host "  Service: $($task.State)"
     } else {
         Write-Host "  Service: not registered"
     }
+    if ((Invoke-Wsl "/opt/diva/start.sh --daemon-only" -Quiet) -ne 0) {
+        Write-Host "  Docker: not running"
+        Write-Host "  Stack:  not running"
+        return
+    }
+    Write-Host "  Docker: running"
     $code = Invoke-Wsl "cd /opt/diva && docker compose --env-file .env -f store.prod.yml ps"
     if ($code -ne 0) {
         Write-Host "  Stack: not running"

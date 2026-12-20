@@ -8,7 +8,7 @@ same inputs.
 
 The private key is never part of this package or the repository: callers pass a
 path to a PEM file outside the repo (for example
-``C:\\DivaStore\\license-private-key.pem``).
+``C:\\Dukkan\\license-private-key.pem``).
 """
 
 from __future__ import annotations

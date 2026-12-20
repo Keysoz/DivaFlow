@@ -11,6 +11,7 @@ members = [
 [dependency-groups]
 dev = [
   "cryptography>=50.0.2",
+  "openpyxl>=3.1",
   "httpx>=0.28",
   "mypy>=1.13",
   "pytest>=8.3",

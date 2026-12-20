@@ -1,8 +1,8 @@
-# Diva Store Production Plan
+# Dukkan Production Plan
 
 ## Overview
 
-This document outlines the complete production plan for Diva Store, a retail POS system built on ERPNext 16 with Arabic localization and custom business rules.
+This document outlines the complete production plan for Dukkan, a retail POS system built on ERPNext 16 with Arabic localization and custom business rules.
 
 ## Architecture
 
@@ -10,11 +10,11 @@ This document outlines the complete production plan for Diva Store, a retail POS
 ```
 Windows 11 Pro PC
   ├─ Docker Desktop + WSL2
-  │    ├─ Debian distro "diva-store"
+  │    ├─ Debian distro "dukkan"
   │    │    ├─ Docker Engine CE + compose
   │    │    └─ MariaDB 11.8 + Redis 6.2
   │    └─ ERPNext 16 + Diva apps + POS Next
-  └─ Diva Store app (WPF + WebView2)
+  └─ Dukkan app (WPF + WebView2)
        ├─ Splash screen
        ├─ POS window
        └─ Tray icon
@@ -23,7 +23,7 @@ Windows 11 Pro PC
 ### Data Flow
 1. User interacts with WPF app (WebView2 container)
 2. App communicates with ERPNext at `http://localhost:8080`
-3. ERPNext processes through Diva Guard for business rules
+3. ERPNext processes through Dukkan Guard for business rules
 4. Data stored in MariaDB with Redis for caching
 5. POS Next handles offline functionality via service worker
 
@@ -108,7 +108,7 @@ Windows 11 Pro PC
 
 ### Daily Operations
 1. Power on PC
-2. Double-click "Diva Store" icon
+2. Double-click "Dukkan" icon
 3. POS opens automatically
 4. Work as normal
 5. Nightly backups run automatically
@@ -223,8 +223,8 @@ Windows 11 Pro PC
 
 ## Conclusion
 
-Diva Store provides a complete, production-ready POS solution for retail businesses with Arabic language support. The package includes everything needed for installation, configuration, and daily operations, with comprehensive documentation and support.
+Dukkan provides a complete, production-ready POS solution for retail businesses with Arabic language support. The package includes everything needed for installation, configuration, and daily operations, with comprehensive documentation and support.
 
 The architecture ensures reliability, security, and scalability while maintaining ease of use for non-technical staff. The parameterized configuration allows for easy customization for different businesses, while the frozen company name/abbr ensures data integrity.
 
-With proper implementation and maintenance, Diva Store can serve as the core POS system for retail businesses of all sizes.
+With proper implementation and maintenance, Dukkan can serve as the core POS system for retail businesses of all sizes.

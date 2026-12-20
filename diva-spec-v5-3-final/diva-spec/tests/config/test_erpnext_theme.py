@@ -67,6 +67,35 @@ def test_www_pages_use_frappe_theme_variables() -> None:
             assert hex_color not in html.lower(), f"{path.name} still uses {hex_color}"
 
 
+def test_product_info_uses_the_dashboard_palette() -> None:
+    """DEC-143a: Product Info takes the dashboard Espresso literals.
+
+    The standalone www page loads no Desk tokens, so it must carry the same
+    rendered Desk tokens (probed live): #e6f4ff -> #f8f8f8 canvas,
+    #0d8ef8 accent, #f1f8fe/#f0faf3 price tints, transparent header.
+    """
+    html = (ROOT / "apps/diva_desk/diva_desk/www/product_info.html").read_text(encoding="utf-8")
+    literals = (
+        "#e6f4ff",
+        "#f8f8f8",
+        "#0d8ef8",
+        "#f1f8fe",
+        "#f0faf3",
+        "#43ac79",
+        "#0a2e5c",
+        "#0f233d",
+        "#072716",
+        "#2480cc",
+    )
+    for literal in literals:
+        assert literal in html, literal
+    for retired in ("#077ddf", "var(--gold", "var(--on-gold"):
+        assert retired not in html, retired
+    header = html[html.index("\theader {") : html.index("\theader .brand")]
+    assert "background: var(--panel)" not in header
+    assert "border-bottom" not in header
+
+
 def test_print_templates_use_the_erpnext_palette() -> None:
     for path in PRINT_FORMATS:
         html = path.read_text(encoding="utf-8").lower()

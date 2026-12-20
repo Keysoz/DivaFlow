@@ -454,6 +454,36 @@
 	color: var(--ink-cyan-6, #0e7490);
 }
 
+.df-action--orange {
+	background-color: var(--surface-orange-1, #fef5ee);
+}
+
+.df-action--orange .df-icon {
+	color: var(--ink-orange-6, #d35a09);
+}
+
+/* DEC-141: icon sections under Quick Actions (same tile style, denser). */
+.df-tiles {
+	margin-block-start: 4px;
+}
+
+.df-tile-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: var(--df-gap);
+}
+
+.df-tile {
+	min-height: 78px;
+	padding: 14px 10px;
+	gap: 6px;
+}
+
+.df-tile .df-icon {
+	width: 24px;
+	height: 24px;
+}
+
 .df-action:hover {
 	border-color: var(--ink-blue-6, #2490ef);
 	box-shadow: var(--elevation-md, 0 6px 12px rgb(0 0 0 / 0.1));
@@ -768,6 +798,10 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
+	.df-tile-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
 	.df-action {
 		min-height: 88px;
 	}
@@ -800,6 +834,33 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
+	.df-tile-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+}
+
+/* DEC-141: expanded analytics page (two columns, taller charts). */
+.df-mode-analytics .df-panel-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.df-mode-analytics .df-panel-body {
+	min-height: 260px;
+}
+
+.df-mode-analytics .df-skeleton--chart {
+	height: 230px;
+}
+
+@media (max-width: 720px) {
+	.df-mode-analytics .df-panel-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.df-mode-analytics .df-panel-body {
+		min-height: 200px;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

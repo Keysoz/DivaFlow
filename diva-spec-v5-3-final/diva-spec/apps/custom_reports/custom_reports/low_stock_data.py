@@ -25,7 +25,10 @@ from rules_engine.low_stock import (
 )
 
 # Sellable = the owner's store warehouses, matched by name prefix (DEC-49).
-SELLABLE_PREFIXES = ("Main Inventory", "Shop")
+# DEC-141: the dev/production store warehouse is named "Stores - DSC", so it
+# is a sellable prefix too; without it the alert bar can only warn that no
+# store warehouse matches.
+SELLABLE_PREFIXES = ("Main Inventory", "Shop", "Stores - DSC")
 
 
 @frappe.whitelist()

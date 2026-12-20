@@ -231,7 +231,7 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         "Diva Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
         "Diva Guard": ["Rules", "Approvals", "Operations", "System"],
     }
-    expected_shortcuts = {"Diva Reports": 8, "Diva Guard": 8}
+    expected_shortcuts = {"Diva Reports": 9, "Diva Guard": 8}
     for name, cards in expected_cards.items():
         workspace = workspaces[name]
         blocks = workspace["content"]

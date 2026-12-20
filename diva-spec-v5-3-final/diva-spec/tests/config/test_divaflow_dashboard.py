@@ -85,6 +85,8 @@ def test_low_stock_is_scoped_by_warehouse_for_both_surfaces() -> None:
     # An empty prefix match is a visible configuration warning, not a zero:
     # the site cannot answer "is stock low?" without a store warehouse.
     assert "low-stock alerts cannot run" in source
+    # DEC-141: the store warehouse on this site is a sellable prefix.
+    assert '"Stores - DSC"' in loader
     assert '"warnings": warnings' in source
     # No company filter in the loader: stock is a warehouse fact.
     assert '"company"' not in loader
@@ -195,7 +197,9 @@ def test_layout_order_is_structural() -> None:
     # order is the rendered order at every breakpoint.
     assert "df-nav" not in source
     assert "render_nav" not in source
-    order = ["df-head", "df-kpis", "df-alerts", "df-actions", "df-analytics"]
+    # DEC-141: dashboard shell ends at the tile sections; the analytics
+    # section lives in the analytics-mode shell below it in the file.
+    order = ["df-head", "df-kpis", "df-alerts", "df-actions", "data-tile-sections"]
     positions = [source.index(marker) for marker in order]
     assert positions == sorted(positions), positions
     # The reference's four Quick Actions and six panels.
@@ -237,7 +241,7 @@ def test_css_uses_espresso_tokens_and_logical_properties() -> None:
 def test_the_block_is_declared_once_and_applied_as_data() -> None:
     config = _desk()
     blocks = config["custom_html_blocks"]
-    assert [row["name"] for row in blocks] == ["DivaFlow Dashboard"]
+    assert [row["name"] for row in blocks] == ["DivaFlow Dashboard", "DivaFlow Analytics"]
     entry = blocks[0]
     assert entry["private"] == 0
     assert entry["roles"] == []
@@ -250,6 +254,46 @@ def test_the_block_is_declared_once_and_applied_as_data() -> None:
     # Legacy bands are cleared so a re-apply deletes the stored rows.
     for field in ("shortcuts", "charts", "number_cards", "links"):
         assert store[field] == [], field
+
+
+def test_dashboard_tile_sections_and_analytics_page() -> None:
+    source = _flow()
+    # DEC-141: icon sections with the daily destinations, gated by can[].
+    for label in (
+        "New Sales Invoice",
+        "Sales Invoices",
+        "New Customer",
+        "Customers",
+        "New Purchase Invoice",
+        "Purchase Invoices",
+        "New Purchase Receipt",
+        "Purchase Receipts",
+        "New Supplier",
+        "Suppliers",
+        "New Item",
+        "Items",
+        "New Stock Entry",
+        "Stock Entries",
+        "Product Info",
+        "Payment Entry",
+        "Journal Entry",
+        "Party Statement",
+    ):
+        assert label in source, label
+    assert "/product_info" in source
+    assert "render_tiles(overview.can)" in source
+    # Skeleton must tolerate the dashboard shell (no panel grid there).
+    assert "if (!grid) return;" in source
+    css = FLOW_CSS.read_text(encoding="utf-8")
+    assert ".df-mode-analytics .df-panel-grid" in css
+    assert "ANALYTICS_MODE" in source
+    # The analytics workspace mounts the analytics-mode block.
+    config = _desk()
+    analytics = next(w for w in config["workspaces"] if w["name"] == "Diva Analytics")
+    assert analytics["content"][0]["custom_block_name"] == "DivaFlow Analytics"
+    reports = next(w for w in config["workspaces"] if w["name"] == "Diva Reports")
+    assert reports["is_hidden"] == 0
+    assert "Diva Low Stock" in [r["label"] for r in reports["shortcuts"]]
 
 
 def test_panels_are_equal_and_analytics_hash_scrolls() -> None:
@@ -287,14 +331,14 @@ def test_sidebar_rows_are_declared_in_desk_yaml() -> None:
         "Analytics",
     ]
     assert all(row.get("added") == 1 for row in visible)
-    assert visible[-1]["url"] == "/desk/diva-store#analytics"
+    # DEC-141: Reports/Analytics are Workspace rows on pages in this shell.
+    by_label = {row["label"]: row for row in visible}
+    assert by_label["Reports"]["link_type"] == "Workspace"
+    assert by_label["Reports"]["link_to"] == "Diva Reports"
+    assert by_label["Analytics"]["link_type"] == "Workspace"
+    assert by_label["Analytics"]["link_to"] == "Diva Analytics"
     hidden = [row for row in rows if row.get("hidden")]
-    assert [row["label"] for row in hidden] == [
-        "Reports",
-        "Party Statement",
-        "Diva Low Stock",
-        "Diva Reports",
-    ]
+    assert [row["label"] for row in hidden] == ["Reports", "Party Statement", "Diva Low Stock"]
     assert all(row.get("added", 0) == 0 for row in hidden)
     section = hidden[0]
     assert section["key"] == hashlib.sha1(b"Section Break|Reports").hexdigest()[:10]

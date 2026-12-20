@@ -1391,7 +1391,8 @@
 	// resets; every other Desk route keeps the stock layout.
 	function sync_divaflow_route() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
-		const on_dashboard = route[0] === "Workspaces" && route[1] === "Diva Store";
+		const on_dashboard =
+			route[0] === "Workspaces" && (route[1] === "Diva Store" || route[1] === "Diva Analytics");
 		document.body.classList.toggle("divaflow-route", on_dashboard);
 	}
 

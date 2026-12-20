@@ -259,6 +259,111 @@ body.divaflow-route .diva-import-table-wrap .table th {
 	width: auto;
 }
 
+/* DEC-148: counter Ops page (diva_ops.js) sections, line rows and the
+   printable label cards. Logical properties only so RTL mirrors. */
+body.divaflow-route .diva-ops-section {
+	margin-block-start: 24px;
+}
+
+body.divaflow-route .diva-ops-section > h3 {
+	font-size: 16px;
+	font-weight: 600;
+	margin-block-end: 8px;
+}
+
+body.divaflow-route .diva-ops-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+	margin-block: 8px;
+}
+
+body.divaflow-route .diva-ops-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-block-end: 0;
+}
+
+body.divaflow-route .diva-ops-field > span {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--diva-text-secondary);
+}
+
+body.divaflow-route .diva-ops-line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-block-end: 8px;
+}
+
+body.divaflow-route .diva-ops-line .form-control {
+	max-width: 220px;
+}
+
+body.divaflow-route .diva-ops-result {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	padding-block: 4px;
+}
+
+body.divaflow-route .diva-label-card {
+	display: inline-block;
+	width: 58mm;
+	margin: 2mm;
+	padding: 3mm;
+	border: 1px solid var(--diva-border);
+	border-radius: 2mm;
+	vertical-align: top;
+	background-color: var(--diva-panel);
+	color: var(--diva-text);
+}
+
+body.divaflow-route .diva-label-name {
+	font-weight: 600;
+}
+
+body.divaflow-route .diva-label-svg {
+	width: 100%;
+	height: 12mm;
+}
+
+body.divaflow-route .diva-label-barcode {
+	text-align: center;
+	letter-spacing: 2px;
+}
+
+body.divaflow-route .diva-label-price {
+	text-align: center;
+	font-weight: 700;
+}
+
+#diva-ops-print {
+	display: none;
+}
+
+@media print {
+	body.diva-printing-labels * {
+		visibility: hidden;
+	}
+
+	body.diva-printing-labels #diva-ops-print,
+	body.diva-printing-labels #diva-ops-print * {
+		visibility: visible;
+	}
+
+	body.diva-printing-labels #diva-ops-print {
+		display: block;
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+	}
+}
+
 /* DEC-140: the Diva Store sidebar rows (Custom Sidebar layer) get the same
    blue active pill as the reference, on this route only. */
 body.divaflow-route .body-sidebar .standard-sidebar-item.active-sidebar {

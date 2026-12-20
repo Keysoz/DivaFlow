@@ -4305,6 +4305,14 @@ records:
     match: { language: ar, source_text: "Share Invoices" }
     set: { translated_text: "مشاركة الفواتير" }
 
+  # DEC-150: saved-filter shortcut labels (E-15). Draft Arabic.
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Balance — Stores" }
+    set: { translated_text: "رصيد المخزون — المخزن الرئيسي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Low Stock — Stores" }
+    set: { translated_text: "المخزون المنخفض — المخزن الرئيسي" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Diva
   # switcher tile (custom_reports) opens /desk/diva-store after login.

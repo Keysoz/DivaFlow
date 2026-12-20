@@ -1,15 +1,22 @@
 """Unit tests for the ERPNext configuration planner (TASK-E-03)."""
 
+from pathlib import Path
+
 from apply import (
     Action,
     ApiError,
     apply_actions,
     fetch_existing_print_formats,
+    fetch_existing_records,
+    fetch_role_users,
+    order_custom_field_actions,
     plan_custom_fields,
     plan_permission_mirrors,
     plan_print_formats,
     plan_property_setters,
+    plan_record_sweeps,
     plan_records,
+    plan_removed_property_setters,
     plan_singles,
     plan_user_roles,
     plan_workspaces,
@@ -43,6 +50,45 @@ def test_property_setter_update() -> None:
     assert actions[0].current == "0"
 
 
+def test_property_setter_update_on_property_type_mismatch() -> None:
+    entries = [
+        {
+            "doctype": "Payment Entry",
+            "fieldname": "mode_of_payment",
+            "property": "default",
+            "property_type": "Data",
+            "value": "نقدي",
+        }
+    ]
+    mismatched = plan_property_setters(
+        entries,
+        {("Payment Entry", "mode_of_payment", "default"): ("نقدي", "Check")},
+    )
+    assert mismatched[0].action == "update"
+    matched = plan_property_setters(
+        entries,
+        {("Payment Entry", "mode_of_payment", "default"): ("نقدي", "Data")},
+    )
+    assert matched[0].action == "noop"
+    missing_type = plan_property_setters(
+        entries,
+        {("Payment Entry", "mode_of_payment", "default"): ("نقدي", None)},
+    )
+    assert missing_type[0].action == "noop"
+
+
+def test_plan_removed_property_setter_delete_and_noop() -> None:
+    entries = [{"doctype": "Sales Invoice", "fieldname": "totals_section", "property": "hidden"}]
+    present = plan_removed_property_setters(
+        entries, {("Sales Invoice", "totals_section", "hidden"): ("1", "Check")}
+    )
+    assert present[0].action == "delete"
+    assert present[0].current == "1"
+    assert present[0].desired is None
+    missing = plan_removed_property_setters(entries, {})
+    assert missing[0].action == "noop"
+
+
 def test_workspace_missing_is_reported_not_applied() -> None:
     actions = plan_workspaces([{"name": "HR", "hidden": True}], {})
     assert actions[0].action == "missing"
@@ -59,13 +105,19 @@ def test_workspace_noop_and_update() -> None:
 class FakeClient:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict]] = []
+        self.retry_flags: list[bool] = []
 
-    def post(self, path: str, payload: dict) -> dict:
+    def post(self, path: str, payload: dict, *, retry: bool = True) -> dict:
         self.calls.append(("POST", path, payload))
+        self.retry_flags.append(retry)
         return {}
 
     def put(self, path: str, payload: dict) -> dict:
         self.calls.append(("PUT", path, payload))
+        return {}
+
+    def delete(self, path: str) -> dict:
+        self.calls.append(("DELETE", path, {}))
         return {}
 
     def get(self, path: str) -> dict:
@@ -86,6 +138,9 @@ def test_property_setter_create_payload() -> None:
     assert payload["doctype_or_field"] == "DocField"
     assert payload["property_type"] == "Check"
     assert payload["value"] == "1"
+    # A create whose response is lost must not be retried automatically: the
+    # retry could create a duplicate row. The operator re-runs the planner.
+    assert client.retry_flags == [False]
 
 
 def test_property_setter_update_payload() -> None:
@@ -100,6 +155,57 @@ def test_property_setter_update_payload() -> None:
     method, _path, payload = client.calls[-1]
     assert method == "PUT"
     assert payload == {"value": "1"}
+
+
+def test_property_setter_update_payload_sends_property_type() -> None:
+    client = FakeClient()
+    apply_actions(
+        client,
+        [
+            Action(
+                "property_setter",
+                "Payment Entry.mode_of_payment.default",
+                "update",
+                "نقدي",
+                "نقدي",
+            )
+        ],
+        {
+            "Payment Entry.mode_of_payment.default": {
+                "doctype": "Payment Entry",
+                "fieldname": "mode_of_payment",
+                "property": "default",
+                "property_type": "Data",
+                "value": "نقدي",
+            }
+        },
+        {},
+        {},
+    )
+    method, _path, payload = client.calls[-1]
+    assert method == "PUT"
+    assert payload == {"value": "نقدي", "property_type": "Data"}
+
+
+def test_property_setter_delete_payload() -> None:
+    client = FakeClient()
+    apply_actions(
+        client,
+        [Action("property_setter", "Sales Invoice.totals_section.hidden", "delete", "1", None)],
+        {
+            "Sales Invoice.totals_section.hidden": {
+                "doctype": "Sales Invoice",
+                "fieldname": "totals_section",
+                "property": "hidden",
+                "value": 1,
+            }
+        },
+        {},
+        {},
+    )
+    method, path, _payload = client.calls[-1]
+    assert method == "DELETE"
+    assert path == "/api/resource/Property%20Setter/PS-1"
 
 
 def test_plan_singles() -> None:
@@ -130,6 +236,272 @@ def test_plan_records() -> None:
     )
 
 
+def test_plan_records_children_compare_as_an_order_independent_multiset() -> None:
+    entries = [
+        {
+            "doctype": "Mode of Payment",
+            "match": {"mode_of_payment": "Cash"},
+            "set": {"enabled": 1},
+            "children": {
+                "accounts": [
+                    {"company": "Dukkan Cairo", "default_account": "نقدي - DSC"},
+                    {"company": "Dukkan Cairo", "default_account": "Bank Misr - DSC"},
+                ]
+            },
+        }
+    ]
+    key = "Mode of Payment::" + '{"mode_of_payment": "Cash"}'
+    existing = {
+        key: {
+            "name": "Cash",
+            "enabled": 1,
+            "accounts": [
+                {
+                    "name": "row-2",
+                    "company": "Dukkan Cairo",
+                    "default_account": "Bank Misr - DSC",
+                },
+                {
+                    "name": "row-1",
+                    "company": "Dukkan Cairo",
+                    "default_account": "نقدي - DSC",
+                },
+            ],
+        }
+    }
+    # Server row order differs, but the configured row multiset matches.
+    assert plan_records(entries, existing)[0].action == "noop"
+    existing[key]["accounts"][1]["default_account"] = "Bank Misr - DSC"
+    assert plan_records(entries, existing)[0].action == "update"
+
+
+def test_plan_records_children_compare_only_configured_keys() -> None:
+    entries = [
+        {
+            "doctype": "Mode of Payment",
+            "match": {"mode_of_payment": "Cash"},
+            "set": {"enabled": 1},
+            "children": {
+                "accounts": [{"company": "Dukkan Cairo", "default_account": "نقدي - DSC"}]
+            },
+        }
+    ]
+    key = "Mode of Payment::" + '{"mode_of_payment": "Cash"}'
+    existing = {
+        key: {
+            "name": "Cash",
+            "enabled": 1,
+            "accounts": [
+                {
+                    "name": "row-1",
+                    "company": "Dukkan Cairo",
+                    "default_account": "نقدي - DSC",
+                    "parent": "Cash",
+                }
+            ],
+        }
+    }
+    assert plan_records(entries, existing)[0].action == "noop"
+    existing[key]["accounts"][0]["default_account"] = "Other - DSC"
+    assert plan_records(entries, existing)[0].action == "update"
+
+
+def test_plan_records_role_children_expand_users_and_are_idempotent() -> None:
+    entries = [
+        {
+            "doctype": "POS Profile",
+            "match": {"name": "Dukkan Counter"},
+            "set": {"disabled": 0},
+            "children": {"payments": [{"mode_of_payment": "Cash", "default": 1}]},
+            "children_from_roles": {
+                "applicable_for_users": {
+                    "roles": ["POSNext Cashier", "Nexus POS Manager"],
+                    "include_users": ["Administrator"],
+                    "set": {"default": 1},
+                }
+            },
+        }
+    ]
+    role_users = {
+        "POSNext Cashier": ["cashier@diva.local", "owner@example.com"],
+        "Nexus POS Manager": ["owner@example.com"],
+    }
+    key = "POS Profile::" + '{"name": "Dukkan Counter"}'
+    created = plan_records(entries, {}, role_users)[0]
+    assert created.action == "create"
+    assert created.desired["applicable_for_users"] == [
+        {"user": "Administrator", "default": "1"},
+        {"user": "cashier@diva.local", "default": "1"},
+        {"user": "owner@example.com", "default": "1"},
+    ]
+    existing = {
+        key: {
+            "name": "Dukkan Counter",
+            "disabled": 0,
+            "payments": [{"mode_of_payment": "Cash", "default": 1, "name": "row-1"}],
+            "applicable_for_users": [
+                {"user": "owner@example.com", "default": 1, "name": "row-3"},
+                {"user": "Administrator", "default": 1, "name": "row-1"},
+                {"user": "cashier@diva.local", "default": 1, "name": "row-2"},
+            ],
+        }
+    }
+    assert plan_records(entries, existing, role_users)[0].action == "noop"
+    existing[key]["applicable_for_users"] = existing[key]["applicable_for_users"][:2]
+    assert plan_records(entries, existing, role_users)[0].action == "update"
+
+
+def test_role_children_payload_resolves_users_on_write() -> None:
+    entry = {
+        "doctype": "POS Profile",
+        "match": {"name": "Dukkan Counter"},
+        "set": {"disabled": 0},
+        "children_from_roles": {
+            "applicable_for_users": {
+                "roles": ["POSNext Cashier"],
+                "include_users": ["Administrator"],
+                "set": {"default": 1},
+            }
+        },
+    }
+    key = "POS Profile::" + '{"name": "Dukkan Counter"}'
+    client = FakeClient()
+    apply_actions(
+        client,
+        [Action("record:POS Profile", key, "update", {"name": "Dukkan Counter"}, {})],
+        {},
+        {},
+        {key: entry},
+        {"POSNext Cashier": ["cashier@diva.local"]},
+    )
+    method, path, payload = client.calls[-1]
+    assert method == "PUT"
+    assert path.endswith("/POS%20Profile/Dukkan%20Counter")
+    assert payload["applicable_for_users"] == [
+        {"user": "Administrator", "default": 1},
+        {"user": "cashier@diva.local", "default": 1},
+    ]
+
+
+def test_fetch_role_users_ignores_non_user_has_role_rows_and_disabled_users() -> None:
+    class RoleClient:
+        def get(self, path: str) -> dict:
+            if "Has%20Role" in path:
+                return {
+                    "data": [
+                        {"parent": "cashier@diva.local", "role": "POSNext Cashier"},
+                        {"parent": "owner@example.com", "role": "Nexus POS Manager"},
+                        {"parent": "disabled@example.com", "role": "POSNext Cashier"},
+                        {"parent": "diva-ops", "role": "POSNext Cashier"},
+                    ]
+                }
+            return {
+                "data": [
+                    {"name": "Administrator"},
+                    {"name": "cashier@diva.local"},
+                    {"name": "owner@example.com"},
+                ]
+            }
+
+    records = [
+        {
+            "doctype": "POS Profile",
+            "match": {"name": "Dukkan Counter"},
+            "children_from_roles": {
+                "applicable_for_users": {"roles": ["POSNext Cashier", "Nexus POS Manager"]}
+            },
+        }
+    ]
+    assert fetch_role_users(RoleClient(), records) == {
+        "Nexus POS Manager": ["owner@example.com"],
+        "POSNext Cashier": ["cashier@diva.local"],
+    }
+
+
+def test_plan_records_delete_and_missing_delete_noop() -> None:
+    entries = [
+        {"doctype": "Item Group", "match": {"item_group_name": "Accessories"}, "delete": True}
+    ]
+    key = "Item Group::" + '{"item_group_name": "Accessories"}'
+    action = plan_records(entries, {key: {"name": "Accessories"}})[0]
+    assert action.action == "delete"
+    assert action.current == {"name": "Accessories"}
+    assert plan_records(entries, {})[0].action == "noop"
+
+
+def test_record_children_create_update_and_delete_payloads() -> None:
+    class RecordingClient(FakeClient):
+        def delete(self, path: str) -> dict:
+            self.calls.append(("DELETE", path, {}))
+            return {}
+
+    entry = {
+        "doctype": "Mode of Payment",
+        "match": {"mode_of_payment": "Cash"},
+        "set": {"enabled": 1, "type": "Cash"},
+        "children": {"accounts": [{"company": "Dukkan Cairo", "default_account": "نقدي - DSC"}]},
+    }
+    key = "Mode of Payment::" + '{"mode_of_payment": "Cash"}'
+    client = RecordingClient()
+    apply_actions(
+        client,
+        [Action("record:Mode of Payment", key, "create", None, {})],
+        {},
+        {},
+        {key: entry},
+    )
+    method, path, payload = client.calls[-1]
+    assert method == "POST"
+    assert path.endswith("/Mode%20of%20Payment")
+    assert payload["accounts"] == [{"company": "Dukkan Cairo", "default_account": "نقدي - DSC"}]
+    client = RecordingClient()
+    apply_actions(
+        client,
+        [Action("record:Mode of Payment", key, "update", {"name": "Cash"}, {})],
+        {},
+        {},
+        {key: entry},
+    )
+    method, path, payload = client.calls[-1]
+    assert method == "PUT"
+    assert path.endswith("/Mode%20of%20Payment/Cash")
+    assert payload["accounts"][0]["default_account"] == "نقدي - DSC"
+    delete_entry = {
+        "doctype": "Item Group",
+        "match": {"item_group_name": "Accessories"},
+        "delete": True,
+    }
+    delete_key = "Item Group::" + '{"item_group_name": "Accessories"}'
+    client = RecordingClient()
+    apply_actions(
+        client,
+        [Action("record:Item Group", delete_key, "delete", {"name": "Accessories"}, None)],
+        {},
+        {},
+        {delete_key: delete_entry},
+    )
+    method, path, _payload = client.calls[-1]
+    assert method == "DELETE"
+    assert path.endswith("/Item%20Group/Accessories")
+
+
+def test_plan_record_sweeps_disables_only_non_kept_rows() -> None:
+    entries = [{"doctype": "UOM", "keep": ["Dozen", "Nos"], "set": {"enabled": 0}}]
+    existing = {
+        "UOM": [
+            {"name": "Dozen", "enabled": 1},
+            {"name": "Nos", "enabled": 1},
+            {"name": "Kg", "enabled": 1},
+            {"name": "Box", "enabled": 0},
+        ]
+    }
+    actions = plan_record_sweeps(entries, existing)
+    assert [(a.target, a.action) for a in actions] == [
+        ("UOM::Kg", "update"),
+        ("UOM::Box", "noop"),
+    ]
+
+
 def test_plan_records_create_false_skips_a_missing_record() -> None:
     """DEC-104: the pipeline updates an existing staff user, never creates one."""
     entries = [
@@ -137,7 +509,7 @@ def test_plan_records_create_false_skips_a_missing_record() -> None:
             "doctype": "User",
             "match": {"username": "ahmed_ramadan"},
             "create": False,
-            "set": {"default_workspace": "Diva Store"},
+            "set": {"default_workspace": "Dukkan"},
         }
     ]
     action = plan_records(entries, {})[0]
@@ -318,22 +690,28 @@ def test_docperm_update_payload_uses_row_name() -> None:
 
 
 def test_plan_print_formats_create_and_noop() -> None:
-    entry = {"name": "Diva Receipt", "doc_type": "Sales Invoice", "html": "<p>hi</p>"}
+    entry = {
+        "name": "Dukkan Receipt",
+        "doc_type": "Sales Invoice",
+        "html": "<p>hi</p>",
+        "pdf_generator": "chrome",
+    }
     assert plan_print_formats([entry], {})[0].action == "create"
     existing = {
-        "Diva Receipt": {
-            "name": "Diva Receipt",
+        "Dukkan Receipt": {
+            "name": "Dukkan Receipt",
             "doc_type": "Sales Invoice",
             "print_format_type": "Jinja",
             "standard": "No",
             "custom_format": 1,
             "default_print_language": "ar",
+            "pdf_generator": "chrome",
             "disabled": 0,
             "html": "<p>hi</p>",
         }
     }
     assert plan_print_formats([entry], existing)[0].action == "noop"
-    existing["Diva Receipt"]["html"] = "<p>old</p>"
+    existing["Dukkan Receipt"]["html"] = "<p>old</p>"
     assert plan_print_formats([entry], existing)[0].action == "update"
 
 
@@ -345,17 +723,19 @@ def test_print_format_create_payload() -> None:
         "standard": "No",
         "custom_format": 1,
         "default_print_language": "ar",
+        "pdf_generator": "chrome",
         "disabled": 0,
         "html": "<p>hi</p>",
     }
     apply_actions(
-        client, [Action("print_format", "Diva Receipt", "create", None, desired)], {}, {}, {}
+        client, [Action("print_format", "Dukkan Receipt", "create", None, desired)], {}, {}, {}
     )
     method, path, payload = client.calls[0]
     assert method == "POST"
     assert path.endswith("/Print%20Format")
-    assert payload["name"] == "Diva Receipt"
+    assert payload["name"] == "Dukkan Receipt"
     assert payload["doc_type"] == "Sales Invoice"
+    assert payload["pdf_generator"] == "chrome"
     assert payload["html"] == "<p>hi</p>"
 
 
@@ -367,6 +747,7 @@ def test_print_format_update_payload_quotes_spaced_name() -> None:
         "standard": "No",
         "custom_format": 1,
         "default_print_language": "ar",
+        "pdf_generator": "chrome",
         "disabled": 0,
         "html": "<p>new</p>",
     }
@@ -433,6 +814,65 @@ def test_plan_custom_fields_create_update_noop() -> None:
     assert plan_custom_fields([entry], existing)[0].action == "update"
 
 
+def test_custom_field_named_by_search_fields_is_created_first() -> None:
+    """Fresh-site regression (Windows setup, HTTP 417): the DocType
+    ``search_fields`` setter names ``custom_catalog_code``, so that field
+    must be created before the other Item custom fields — creating any
+    other Item field first validates ``search_fields`` against meta that
+    lacks the catalog field and Frappe throws "Search field
+    custom_catalog_code is not valid"."""
+    entries = [
+        {"dt": "Item", "fieldname": "custom_barcode", "label": "Barcode", "fieldtype": "Data"},
+        {
+            "dt": "Item",
+            "fieldname": "custom_buying_price",
+            "label": "Buying Price",
+            "fieldtype": "Currency",
+        },
+        {
+            "dt": "Item",
+            "fieldname": "custom_catalog_code",
+            "label": "Item Code",
+            "fieldtype": "Data",
+        },
+    ]
+    setters = [
+        {
+            "doctype": "Item",
+            "fieldname": "",
+            "property": "search_fields",
+            "value": "item_name,description,item_group,customer_code,custom_catalog_code",
+        }
+    ]
+    ordered = order_custom_field_actions(plan_custom_fields(entries, {}), setters)
+    assert [a.target for a in ordered] == [
+        "Item::custom_catalog_code",
+        "Item::custom_barcode",
+        "Item::custom_buying_price",
+    ]
+
+
+def test_main_plans_custom_fields_before_property_setters() -> None:
+    """The assembled action list must create custom fields before the
+    property setters that reference them (see the search_fields test)."""
+    source = (
+        Path(__file__).resolve().parents[2] / "infra" / "erpnext-config" / "apply.py"
+    ).read_text(encoding="utf-8")
+    actions_block = source[source.index("custom_field_actions = order_custom_field_actions") :]
+    assert actions_block.index("custom_field_actions") < actions_block.index(
+        "plan_property_setters(entries, existing_ps)"
+    )
+
+
+def test_order_custom_field_actions_keeps_other_fields_stable() -> None:
+    entries = [
+        {"dt": "Item", "fieldname": "custom_barcode", "label": "Barcode", "fieldtype": "Data"},
+        {"dt": "Customer", "fieldname": "custom_note", "label": "Note", "fieldtype": "Data"},
+    ]
+    ordered = order_custom_field_actions(plan_custom_fields(entries, {}), [])
+    assert [a.target for a in ordered] == ["Item::custom_barcode", "Customer::custom_note"]
+
+
 def test_custom_field_create_payload() -> None:
     client = FakeClient()
     desired = {
@@ -476,3 +916,43 @@ def test_custom_field_update_payload() -> None:
     assert method == "PUT"
     assert path.endswith("/Custom%20Field/Item-custom_barcode")
     assert payload == {"label": "Barcode", "allow_in_quick_entry": 1}
+
+
+def test_record_with_children_is_fetched_as_a_full_document() -> None:
+    class ListThenDocClient:
+        def __init__(self) -> None:
+            self.paths: list[str] = []
+
+        def get(self, path: str) -> dict:
+            self.paths.append(path)
+            if path.startswith("/api/resource/Mode%20of%20Payment?"):
+                return {"data": [{"name": "Cash"}]}
+            return {
+                "data": {
+                    "name": "Cash",
+                    "accounts": [{"company": "Dukkan", "default_account": "Cash"}],
+                }
+            }
+
+    client = ListThenDocClient()
+    existing = fetch_existing_records(
+        client,
+        [
+            {
+                "doctype": "Mode of Payment",
+                "match": {"mode_of_payment": "Cash"},
+                "set": {"enabled": 1},
+                "children": {"accounts": [{"company": "Dukkan", "default_account": "Cash"}]},
+            }
+        ],
+    )
+    assert client.paths[-1] == "/api/resource/Mode%20of%20Payment/Cash"
+    assert next(iter(existing.values()))["accounts"][0]["default_account"] == "Cash"
+
+
+def test_float_and_integer_values_compare_equal() -> None:
+    from apply import _normalize
+
+    assert _normalize(1.0) == _normalize(1) == "1"
+    assert _normalize(0.0) == _normalize(0) == "0"
+    assert _normalize(1.5) == "1.5"

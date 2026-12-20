@@ -26,6 +26,10 @@ def _is_manager() -> bool:
 
 
 def _setup_complete() -> bool:
+	"""Frappe v16 reads Installed Application first (DEC-168)."""
+	is_setup_complete = getattr(frappe, "is_setup_complete", None)
+	if callable(is_setup_complete):
+		return bool(is_setup_complete())
 	return bool(frappe.db.get_single_value("System Settings", "setup_complete"))
 
 

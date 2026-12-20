@@ -1,6 +1,6 @@
 # Diva
 
-Wholesale operations platform for Diva Store: simplified ERPNext, counter POS (POS Next), staff screens, publishing, chat orders, AI agent, Mini App.
+Wholesale operations platform for Dukkan: simplified ERPNext, counter POS (POS Next), staff screens, publishing, chat orders, AI agent, Mini App.
 
 - **Specification:** start at `docs/00-index.md` (v5.3 FINAL). Rules for coding agents: `AGENTS.md`.
 - **Fewest-steps setup:** `docs/24-autopilot-setup.md`, then `scripts/bootstrap-dev-vm.sh`.

@@ -2,7 +2,7 @@
 
 Frappe calls the ``get_website_user_home_page`` hook while it computes the home
 page after login (``frappe.auth.LoginManager.set_user_info`` ->
-``frappe.website.utils.get_home_page``). Non-admin staff start on the Diva Store
+``frappe.website.utils.get_home_page``). Non-admin staff start on the Dukkan
 dashboard; the Administrator and System Managers keep the standard Desk landing.
 """
 
@@ -13,11 +13,11 @@ import frappe
 # The owner-facing route (DEC-122). A public workspace resolves at
 # ``/desk/{workspace-slug}``; the module segment is Frappe's older form and only
 # leaked into the URL because the workspace lives in the Custom Reports module.
-DIVA_STORE_ROUTE = "/desk/diva-store"
+DIVA_STORE_ROUTE = "/desk/dukkan"
 
 
 def get_website_user_home_page(user: str | None = None) -> str | None:
-	"""Return the Diva Store dashboard for every non-admin staff account.
+	"""Return the Dukkan dashboard for every non-admin staff account.
 
 	Returning None lets Frappe fall through to ``Website Settings.home_page``
 	and then to ``/desk``.

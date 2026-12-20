@@ -43,7 +43,7 @@
 <div class="diva-print" dir="rtl" lang="ar">
 {% set company = doc.company %}
 {% set logo = frappe.db.get_value("Company", company, "company_logo") %}
-{% set qr_text = "Diva|Journal Entry|" ~ doc.name ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ doc.get_formatted("total_debit") %}
+{% set qr_text = company ~ "|Journal Entry|" ~ doc.name ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ doc.get_formatted("total_debit") %}
 <div class="header">
   <div class="brand">
     {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% else %}<div class="monogram">{{ company[:2] }}</div>{% endif %}
@@ -82,5 +82,5 @@
 </div>
 
 {% if doc.user_remark %}<div class="remark"><strong>ملاحظات / Remarks:</strong> {{ doc.user_remark }}</div>{% endif %}
-<div class="footer"><div>تم إصدارها بواسطة Diva<span class="en">Issued by Diva</span></div><div>قيد داخلي — ليس فاتورة<span class="en">Internal entry — not an invoice</span></div></div>
+<div class="footer"><div>تم إصدارها بواسطة {{ company }}<span class="en">Issued by {{ company }}</span></div><div>قيد داخلي — ليس فاتورة<span class="en">Internal entry — not an invoice</span></div></div>
 </div>

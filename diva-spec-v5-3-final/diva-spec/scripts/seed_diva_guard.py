@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed Diva Guard settings and product rules on the dev site (TASK-E-14a).
+"""Seed Dukkan Guard settings and product rules on the dev site (TASK-E-14a).
 
 The manager PIN is read from ``DIVA_MANAGER_PIN`` and stored only as a salted
 PBKDF2-HMAC-SHA256 hash. Never commit the PIN. Synthetic data only:

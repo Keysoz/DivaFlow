@@ -28,14 +28,14 @@ The private key is the product. The console does not change that model:
 
 - The private key remains a PEM file **outside the repository**. On Linux the
   default is `~/.config/diva-vendor/license-private-key.pem`; on Windows it is
-  `C:\DivaStore\license-private-key.pem`. Only its path is stored in
+  `C:\Dukkan\license-private-key.pem`. Only its path is stored in
   `~/.local/share/diva-vendor/config.json`
   (`%LOCALAPPDATA%\DivaVendor\config.json` on Windows).
 - The console never writes the private key to the database, logs, exports or
   the web page. The settings page shows only the derived public key.
 - The database, backups and exported `.key` files live under the console home
   (`~/.local/share/diva-vendor`, or `%LOCALAPPDATA%\DivaVendor` on Windows) or
-  `~/.local/share/diva-vendor/issued` (`C:\DivaStore\issued` on Windows),
+  `~/.local/share/diva-vendor/issued` (`C:\Dukkan\issued` on Windows),
   never inside the repository.
 - `vendor/` is ignored by Docker and is not referenced by the store Dockerfile,
   the compose files or the installer. A contract test fails if that changes.
@@ -109,8 +109,8 @@ loginctl enable-linger "$USER"
 Adjust `WorkingDirectory` in the user unit if the repository is elsewhere.
 
 Windows development is still supported: `py -m diva_vendor init --private-key
-C:\DivaStore\license-private-key.pem`, then `py -m diva_vendor serve`; the
-defaults stay under `%LOCALAPPDATA%\DivaVendor` and `C:\DivaStore`.
+C:\Dukkan\license-private-key.pem`, then `py -m diva_vendor serve`; the
+defaults stay under `%LOCALAPPDATA%\DivaVendor` and `C:\Dukkan`.
 
 `uv run diva-vendor public-key` prints the public key derived from the private
 key. It must equal `PUBLIC_KEY_HEX` in

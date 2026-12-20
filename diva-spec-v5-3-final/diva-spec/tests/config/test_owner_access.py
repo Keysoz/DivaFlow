@@ -1,8 +1,8 @@
 """Owner access configuration (DEC-104).
 
-The owner removed Diva Guard and POS Next from the Desk apps screen (both now
-open from the Diva Store dashboard) and asked for the `ahmed_ramadan` account to
-land on Diva Store after login. Everything must be data in the config pipeline,
+The owner removed Dukkan Guard and POS Next from the Desk apps screen (both now
+open from the Dukkan dashboard) and asked for the `ahmed_ramadan` account to
+land on Dukkan after login. Everything must be data in the config pipeline,
 never a code path.
 """
 
@@ -56,7 +56,7 @@ def test_apply_supports_update_only_records_and_additive_roles() -> None:
 
 def test_diva_guard_workspace_is_manager_only() -> None:
     workspaces = {entry["name"]: entry for entry in _desk()["workspaces"]}
-    guard = workspaces["Diva Guard"]
+    guard = workspaces["Dukkan Guard"]
     roles = {row["role"] for row in guard["roles"]}
     assert roles == {
         "System Manager",
@@ -72,18 +72,35 @@ def test_diva_guard_workspace_is_manager_only() -> None:
 
 
 def test_diva_store_has_the_two_entry_points() -> None:
+    """DEC-139/DEC-140: POS is a Quick Action in the block; Dukkan Guard is a
+    sidebar row in the Custom Sidebar layer (desk.yaml), not a shortcut row
+    (the page itself is one block)."""
     workspaces = {entry["name"]: entry for entry in _desk()["workspaces"]}
-    store = workspaces["Diva Store"]
-    labels = {shortcut["label"]: shortcut for shortcut in store["shortcuts"]}
-    assert labels["Open POS"]["url"] == "/pos/"
-    assert labels["Diva Guard"]["url"] == "/desk/diva-guard"
+    store = workspaces["Dukkan"]
+    assert [block["type"] for block in store["content"]] == ["custom_block"]
+    flow = (ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_flow.js").read_text(
+        encoding="utf-8"
+    )
+    assert 'href: "/pos/"' in flow
+    # The in-block nav (and its approvals gate) is gone; the sidebar row is
+    # permission-filtered by ERPNext against the workspace's own roles.
+    assert "render_nav" not in flow
+    sidebar = _desk()["custom_sidebars"][0]["sidebar_items"]
+    guard_rows = [row for row in sidebar if row["label"] == "Dukkan Guard"]
+    assert guard_rows and guard_rows[0]["link_type"] == "Workspace"
+    assert guard_rows[0]["link_to"] == "Dukkan Guard"
+    # POS and Guard stay off the apps screen (DEC-105).
+    permissions = (ROOT / "apps" / "diva_guard" / "diva_guard" / "permissions.py").read_text(
+        encoding="utf-8"
+    )
+    assert "def can_see_admin_apps" in permissions
 
 
 def test_non_admin_staff_land_on_diva_store_after_login() -> None:
-    """DEC-106: the login home page is the Diva Store dashboard for every
+    """DEC-106: the login home page is the Dukkan dashboard for every
     non-admin staff account; the Administrator keeps the standard Desk."""
     home = (ROOT / "apps" / "diva_guard" / "diva_guard" / "home.py").read_text(encoding="utf-8")
-    assert 'DIVA_STORE_ROUTE = "/desk/diva-store"' in home
+    assert 'DIVA_STORE_ROUTE = "/desk/dukkan"' in home
     assert 'user in ("Administrator", "Guest")' in home
     assert '"System Manager" in frappe.get_roles(user)' in home
     hooks = (ROOT / "apps" / "diva_guard" / "diva_guard" / "hooks.py").read_text(encoding="utf-8")
@@ -105,7 +122,7 @@ def test_the_user_record_does_not_override_the_login_hook() -> None:
 def test_diva_workspace_urls_are_the_short_form() -> None:
     """DEC-122: a public workspace resolves at /desk/{slug}.
 
-    The long `/desk/custom-reports/diva-store` form only appeared because the
+    The long `/desk/custom-reports/dukkan` form only appeared because the
     workspace lives in the Custom Reports module; the short form is what Frappe's
     own router resolves first and it is what the owner sees.
     """
@@ -117,9 +134,9 @@ def test_diva_workspace_urls_are_the_short_form() -> None:
         if shortcut.get("type") == "URL"
     ]
 
-    assert "/desk/diva-store" in urls
-    assert "/desk/diva-guard" in urls
-    assert "/desk/diva-reports" in urls
+    assert "/desk/dukkan" in urls
+    assert "/desk/dukkan-guard" in urls
+    assert "/desk/dukkan-reports" in urls
     assert not [url for url in urls if url.startswith("/app/")]
     assert not [url for url in urls if "/custom-reports/" in url]
 
@@ -134,5 +151,5 @@ def test_the_app_screen_routes_and_the_login_hook_use_the_short_form() -> None:
     for source in (guard_hooks, reports_hooks, home):
         assert "/desk/custom-reports/" not in source
         assert '"/app/diva-' not in source
-    assert '"route": "/desk/diva-guard"' in guard_hooks
-    assert '"route": "/desk/diva-store"' in reports_hooks
+    assert '"route": "/desk/dukkan-guard"' in guard_hooks
+    assert '"route": "/desk/dukkan"' in reports_hooks

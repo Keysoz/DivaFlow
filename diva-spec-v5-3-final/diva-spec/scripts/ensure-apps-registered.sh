@@ -4,8 +4,8 @@
 # The stock frappe_docker configurator rebuilds sites/apps.txt from its own
 # image on EVERY `docker compose -f pwd.yml up -d`. Its image only contains
 # frappe + erpnext, so every stack restart silently unregisters pos_next,
-# diva_guard, diva_desk and custom_reports. Symptoms: the Diva Guard form
-# answers 404 (`الوحدة Diva Guard غير موجودة`), /product_info fails with
+# diva_guard, diva_desk and custom_reports. Symptoms: the Dukkan Guard form
+# answers 404 (`الوحدة Dukkan Guard غير موجودة`), /product_info fails with
 # TemplateNotFound, workspace charts fail (NaN paths), and the website-search
 # background job dies with ModuleNotFoundError.
 #

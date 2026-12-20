@@ -5,40 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>معلومات الصنف · Product Info</title>
 <style>
+	/* DEC-142: same Cairo stack as the Desk theme (bundled asset, no CDN). */
+	@font-face {
+		font-family: "Diva Cairo";
+		font-style: normal;
+		font-weight: 400;
+		font-display: swap;
+		src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2");
+		unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF;
+	}
+	@font-face {
+		font-family: "Diva Cairo";
+		font-style: normal;
+		font-weight: 500 700;
+		font-display: swap;
+		src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2");
+		unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA;
+	}
 	:root {
 		color-scheme: light;
-		--page: var(--gray-50, #f8f8f8);
+		--canvas-start: var(--surface-blue-2, #e6f4ff);
+		--page: var(--surface-gray-1, #f8f8f8);
 		--panel: var(--surface-base, #ffffff);
 		--text: var(--text-color, #171717);
 		--muted: var(--text-muted, #525252);
 		--primary: var(--primary-color, #171717);
 		--on-primary: #ffffff;
-		--gold: var(--blue-600, #077ddf);
-		--on-gold: #ffffff;
-		--success: var(--green-600, #268c5c);
+		--accent: var(--ink-blue-6, #0d8ef8);
+		--on-accent: #ffffff;
+		--success: var(--ink-green-6, #43ac79);
 		--border: var(--border-color, #e2e2e2);
+		--tile-blue: var(--surface-blue-1, #f1f8fe);
+		--tile-green: var(--surface-green-1, #f0faf3);
 	}
 	@media (prefers-color-scheme: dark) {
 		:root {
 			color-scheme: dark;
-			--page: #0f0f0f;
+			--canvas-start: #0a2e5c;
+			--page: #1f1f1f;
 			--panel: #171717;
 			--text: #f8f8f8;
 			--muted: #c7c7c7;
 			--primary: #f8f8f8;
 			--on-primary: #171717;
-			--gold: #61afef;
-			--on-gold: #0f0f0f;
+			--accent: #2480cc;
+			--on-accent: #ffffff;
 			--success: #43ac79;
 			--border: #383838;
+			--tile-blue: #0f233d;
+			--tile-green: #072716;
 		}
 	}
 	* { box-sizing: border-box; }
 	body {
 		margin: 0;
-		background: var(--page);
+		background: linear-gradient(180deg, var(--canvas-start) 0, var(--page) 320px);
 		color: var(--text);
-		font-family: Inter, "Noto Sans Arabic", "Noto Naskh Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+		font-family: "Diva Cairo", "Cairo", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 		min-height: 100vh;
 	}
 	header {
@@ -46,13 +69,12 @@
 		align-items: center;
 		gap: 12px;
 		padding: 14px 20px;
-		background: var(--panel);
-		border-bottom: 1px solid var(--border);
 	}
 	header .brand { font-weight: 700; font-size: 18px; }
-	header .brand span { color: var(--gold); }
+	header .brand span { color: var(--accent); }
 	header .sub { color: var(--muted); font-size: 13px; }
-	main { max-width: 980px; margin: 0 auto; padding: 20px; }
+	main { max-width: 70vw; margin: 0 auto; padding: 20px; }
+	@media (max-width: 1100px) { main { max-width: none; } }
 	form {
 		display: flex;
 		gap: 10px;
@@ -63,25 +85,25 @@
 		font: inherit;
 		font-size: 20px;
 		padding: 14px 16px;
-		border-radius: 10px;
-		border: 2px solid var(--border);
+		border-radius: 12px;
+		border: 1px solid var(--border);
 		background: var(--panel);
 		color: var(--text);
 		outline: none;
 	}
-	input:focus { border-color: var(--primary); }
+	input:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
 	button {
 		font: inherit;
 		font-size: 16px;
 		font-weight: 700;
 		padding: 0 22px;
-		border-radius: 10px;
+		border-radius: 12px;
 		border: 0;
 		background: var(--primary);
 		color: var(--on-primary);
 		cursor: pointer;
 	}
-	button.gold { background: var(--gold); color: var(--on-gold); }
+	button.gold { background: var(--accent); color: var(--on-accent); }
 	#status { min-height: 24px; color: var(--muted); margin-bottom: 10px; }
 	#status.error { color: var(--red-600, #ce2c2c); }
 	.card {
@@ -91,6 +113,7 @@
 		background: var(--panel);
 		border: 1px solid var(--border);
 		border-radius: 16px;
+		box-shadow: 0 1px 2px rgb(20 35 58 / 0.06), 0 4px 16px rgb(20 35 58 / 0.04);
 		padding: 20px;
 	}
 	@media (max-width: 760px) { .card { grid-template-columns: 1fr; } }
@@ -100,7 +123,7 @@
 		aspect-ratio: 1 / 1;
 		object-fit: contain;
 		border-radius: 12px;
-		background: var(--page);
+		background: var(--tile-blue);
 		border: 1px solid var(--border);
 	}
 	.product.placeholder {
@@ -116,7 +139,7 @@
 	.barcode .code { font-family: monospace; font-size: 13px; text-align: center; margin-top: 2px; color: var(--text-color, #171717); }
 	.details h1 { margin: 4px 0 2px; font-size: 28px; line-height: 1.25; }
 	.code { color: var(--muted); font-family: monospace; font-size: 16px; direction: ltr; text-align: right; }
-	.group { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--page); border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+	.group { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--tile-blue); border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
 	.prices { display: flex; gap: 14px; margin: 18px 0; flex-wrap: wrap; }
 	.price {
 		flex: 1;
@@ -126,6 +149,8 @@
 		border-radius: 12px;
 		padding: 12px 14px;
 	}
+	.price:first-child { background: var(--tile-blue); }
+	.price:last-child { background: var(--tile-green); }
 	.price span { display: block; color: var(--muted); font-size: 13px; }
 	.price strong { font-size: 22px; color: var(--success); }
 	.stock { margin-top: 10px; }
@@ -143,16 +168,16 @@
 		border: 1px solid var(--border);
 		font-weight: 400;
 	}
-	.matches button:hover { border-color: var(--gold); }
+	.matches button:hover { border-color: var(--accent); }
 	.open-item {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
 		margin-top: 16px;
 		padding: 10px 16px;
-		border-radius: 10px;
-		background: var(--gold);
-		color: var(--on-gold);
+		border-radius: 12px;
+		background: var(--accent);
+		color: var(--on-accent);
 		font-weight: 700;
 		text-decoration: none;
 	}
@@ -239,7 +264,8 @@ function card(item) {
 			<div class="barcode">${barcode || `<div class="code">${escapeHtml(item.barcode || "—")}</div>`}</div>
 		</div>
 		<div class="details">
-			<div class="code">${escapeHtml(item.item_code)}</div>
+			<div class="code">${escapeHtml(item.catalog_code || item.internal_item_id || item.item_code)}</div>
+			${item.catalog_code ? `<div class="hint" dir="ltr">${escapeHtml(item.internal_item_id || item.item_code)}</div>` : ""}
 			<h1>${escapeHtml(item.item_name)}</h1>
 			<div class="group">${escapeHtml(item.item_group || "")}</div>
 			<div class="prices">
@@ -257,7 +283,12 @@ function card(item) {
 
 function matches(list) {
 	if (!list.length) return `<div class="hint">لا يوجد صنف مطابق. جرّب كودًا أو اسمًا آخر.</div>`;
-	return `<div class="matches">${list.map((row) => `<button type="button" data-code="${escapeHtml(row.item_code)}"><strong>${escapeHtml(row.item_code)}</strong> — ${escapeHtml(row.item_name)} <span class="hint">${escapeHtml(row.item_group || "")}</span></button>`).join("")}</div>`;
+	const buttons = list.map((row) => {
+		const shown = row.custom_catalog_code || row.item_code;
+		const internal = row.custom_catalog_code ? ` · ${row.item_code}` : "";
+		return `<button type="button" data-code="${escapeHtml(row.item_code)}"><strong>${escapeHtml(shown)}</strong> — ${escapeHtml(row.item_name)} <span class="hint">${escapeHtml(row.item_group || "")}${escapeHtml(internal)}</span></button>`;
+	});
+	return `<div class="matches">${buttons.join("")}</div>`;
 }
 
 async function lookup(query) {

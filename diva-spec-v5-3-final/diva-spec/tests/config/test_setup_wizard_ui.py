@@ -112,6 +112,77 @@ def test_controller_redirects_guests_to_login() -> None:
     assert "frappe.Redirect" in text
 
 
+BOOTSTRAP_PAGE = GUARD / "www" / "diva-bootstrap.html"
+BOOTSTRAP_CONTROLLER = GUARD / "www" / "diva_bootstrap.py"
+
+
+def test_wizard_suggests_the_abbreviation_from_the_name() -> None:
+    text = page_text()
+    assert "suggestAbbr" in text
+    assert "abbrTouched" in text
+    assert 'addEventListener("input"' in text
+    assert "Suggested from the company name." in text
+
+
+def test_wizard_transliterates_arabic_names_for_the_abbreviation() -> None:
+    """DEC-164: an Arabic company name used to suggest an empty abbreviation."""
+    text = page_text()
+    assert "ARABIC_LATIN" in text
+    assert "function transliterate(" in text
+    # Escaped code points keep the page free of Arabic literals (i18n lint).
+    assert '"\\u0627": "A"' in text
+    assert "/^[A-Z0-9]{1,8}$/" in text
+
+
+def test_wizard_offers_layout_repair_and_names_the_failed_step() -> None:
+    text = page_text()
+    assert "repair_layout" in text
+    assert "Repair layout" in text
+    assert "function stepLabel(" in text
+    assert 'config.status === "partial"' in text
+    assert 'config.status === "stuck"' in text
+
+
+def test_wizard_collapses_optional_details_and_prefills_egypt() -> None:
+    text = page_text()
+    assert '<details class="more" id="more-details">' in text
+    assert "More details (optional)" in text
+    assert 'value="Cairo"' in text
+    assert 'value="Egypt"' in text
+    # Phone stays visible: it feeds the counter customer contact.
+    assert text.index('id="phone"') < text.index('id="more-details"')
+
+
+def test_wizard_shows_first_steps_checklist_after_configuration() -> None:
+    text = page_text()
+    for needle in (
+        "First steps",
+        "loadOnboarding",
+        "get_onboarding_status",
+        "set_manager_pin",
+        "add_cashier",
+        "manager-pin-confirm",
+        "/app/diva-item-import",
+        "/pos/",
+        "/diva-license",
+    ):
+        assert needle in text, needle
+
+
+def test_bootstrap_login_page_burns_token_and_redirects() -> None:
+    assert BOOTSTRAP_PAGE.is_file(), BOOTSTRAP_PAGE
+    assert BOOTSTRAP_CONTROLLER.is_file(), BOOTSTRAP_CONTROLLER
+    controller = BOOTSTRAP_CONTROLLER.read_text(encoding="utf-8")
+    assert "_consume_bootstrap_token" in controller
+    assert 'login_as("Administrator")' in controller
+    assert 'redirect_location = "/diva-setup"' in controller
+    assert "context.no_cache = 1" in controller
+    page = BOOTSTRAP_PAGE.read_text(encoding="utf-8")
+    strings = set(DOUBLE.findall(page)) | set(SINGLE.findall(page))
+    missing = sorted(strings - covered_strings())
+    assert not missing, f"missing Arabic for diva-bootstrap.html: {missing}"
+
+
 def test_controller_is_uncached_and_token_gated() -> None:
     text = CONTROLLER.read_text(encoding="utf-8")
     assert "context.no_cache = 1" in text

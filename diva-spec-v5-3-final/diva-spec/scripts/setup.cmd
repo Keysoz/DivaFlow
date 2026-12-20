@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo.
-echo  Diva Store Setup
+echo  Dukkan Setup
 echo  ================
 echo.
 
@@ -22,7 +22,7 @@ set RC=%ERRORLEVEL%
 
 if not "%RC%"=="0" (
     echo.
-    echo Diva Store setup exited with code %RC%.
+    echo Dukkan setup exited with code %RC%.
     echo Details: %TEMP%\diva-install.log
     echo.
     pause

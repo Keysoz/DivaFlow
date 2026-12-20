@@ -16,7 +16,7 @@ On every Sales Invoice `validate` (POS Next, desk and API clients alike):
 | Rule | Behaviour |
 |---|---|
 | MOQ / step | Quantity in Dozen must meet `Diva Product Rule.moq_dozen` and step. Stock quantity is converted from Nos (1 Dozen = 12 Nos). |
-| Price integrity | The authoritative rate comes from `Item Price` for the invoice price list; a rate above the list is rejected. A POS profile must use its configured selling price list. |
+| Price integrity | The authoritative rate comes from `Item Price` for the invoice price list; a rate above the list is rejected. A POS profile must use its configured selling price list. ERPNext's `set_pos_fields(for_validate=True)` still lets the customer's (or customer group's) default price list replace the header, so the check accepts an empty header or exactly that party default and re-applies the profile list; any other list is rejected (DEC-163 follow-up). |
 | Effective discount | Discount is measured on the price-list subtotal minus the net subtotal (item and invoice discounts stack). Cashier limit 5%, manager limit 15% (settings). |
 | Manager approval | Above the cashier limit, a manager role or a single-use approval token obtained with the manager PIN is required. Approval is enforced at submit (a draft may wait); each approval is locked while consumed, stored in `Diva Override Approval` (requester, reason, amount, PIN holder, expiry) and marked used exactly once. |
 | Counter credit | A non-manager cannot create an unpaid or partially paid Sales Invoice, with or without `is_pos`; this closes the "just omit is_pos" bypass. |

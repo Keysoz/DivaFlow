@@ -170,31 +170,40 @@ def test_add_item_errors_keep_the_dialog_open() -> None:
         assert "show_create_error(error, dialog)" in block
         assert "frappe.dom.unfreeze();" in block
     assert ".catch(show_create_error)" not in source
-    # The handler parses the server messages and focuses the item code to fix.
+    # The handler parses the server messages and focuses the catalog code to fix (DEC-145).
     assert "function call_server" in source
     assert "function server_error_message" in source
     assert "error._server_messages" in source
     assert "error.exception" in source
     assert "ValidationError: () => {}" in source
-    assert "dialog.fields_dict.item_code" in source
+    assert "dialog.fields_dict.catalog_code" in source
     assert 'field.$input.trigger("focus")' in source
 
 
 def test_diva_store_shortcuts_start_the_page_and_show_icons() -> None:
-    """DEC-90/DEC-130: the Diva Store shortcuts come first and carry icons."""
-    desk = (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
-    config = yaml.safe_load(desk)
-    store = next(w for w in config["workspaces"] if w["name"] == "Diva Store")
-    blocks = store["content"]
-    assert blocks[0]["type"] == "header" and "Daily shortcuts" in blocks[0]["text"]
-    assert blocks[1]["type"] == "shortcut"
-    # New Sales Invoice is a daily shortcut; plain Sales Invoices lives in
-    # the Sales card.
-    labels = {row["label"]: row for row in store["shortcuts"]}
-    assert labels["New Sales Invoice"]["doc_view"] == "New"
-    assert all(row.get("icon") for row in store["shortcuts"])
-    link_targets = {row.get("link_to") for row in store["links"] if row["type"] == "Link"}
-    assert "Sales Invoice" in link_targets
+    """DEC-139: the Dukkan page is one Custom Block; the other workspaces
+    keep the shortcut tiles and their icon decoration."""
+    config = yaml.safe_load(
+        (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
+    )
+    store = next(w for w in config["workspaces"] if w["name"] == "Dukkan")
+    assert [block["type"] for block in store["content"]] == ["custom_block"]
+    # The four Quick Actions are rendered by the block from real routes.
+    flow = (ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_flow.js").read_text(
+        encoding="utf-8"
+    )
+    for href in (
+        "/desk/purchase-invoice/new",
+        "/desk/purchase-receipt/new",
+        "/desk/sales-invoice/new",
+        "/pos/",
+    ):
+        assert href in flow, href
+    # The reports/guard workspaces still use Frappe shortcut tiles.
+    for workspace in ("Dukkan Reports", "Dukkan Guard"):
+        entry = next(w for w in config["workspaces"] if w["name"] == workspace)
+        assert entry["shortcuts"], workspace
+        assert all(row.get("icon") for row in entry["shortcuts"]), workspace
     # Frappe's shortcut widget ignores the icon, so diva_desk re-applies it.
     source = desk_js()
     assert "function decorate_workspace_shortcuts" in source
@@ -206,30 +215,39 @@ def _has_arabic(text: str) -> bool:
 
 
 def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
-    """DEC-130: every Diva workspace is daily shortcuts, a KPI strip,
-    charts grouped under section headers, then link cards."""
+    """DEC-130/139: Dukkan is the Dukkan Overview block; the reports and
+    guard workspaces keep the daily-shortcuts, KPI, chart and card pattern."""
     config = yaml.safe_load(
         (ROOT / "infra" / "erpnext-config" / "desk.yaml").read_text(encoding="utf-8")
     )
+    workspaces = {workspace["name"]: workspace for workspace in config["workspaces"]}
+    store = workspaces["Dukkan"]
+    assert [block["type"] for block in store["content"]] == ["custom_block"]
+    assert store["custom_blocks"] == [
+        {"label": "Dukkan Dashboard", "custom_block_name": "Dukkan Dashboard"}
+    ]
+
     expected_cards = {
-        "Diva Store": ["Sales", "Purchasing", "Store", "Guard", "Configuration"],
-        "Diva Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
-        "Diva Guard": ["Rules", "Approvals", "Operations", "System"],
+        "Dukkan Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
+        "Dukkan Guard": ["Rules", "Approvals", "Operations", "System"],
     }
-    for workspace in config["workspaces"]:
-        name = workspace["name"]
-        if name not in expected_cards:
-            continue
+    expected_shortcuts = {
+        "Dukkan Reports": 11,
+        "Dukkan Guard": 8,
+    }  # DEC-150: +2 saved-filter presets
+    for name, cards in expected_cards.items():
+        workspace = workspaces[name]
         blocks = workspace["content"]
         shortcut_labels = [row["label"] for row in workspace["shortcuts"]]
         chart_labels = [row["label"] for row in workspace["charts"]]
         card_labels = [row["label"] for row in workspace["number_cards"]]
-        # Band 1: Arabic-primary daily shortcuts, at most eight tiles.
-        assert _has_arabic(blocks[0]["text"]) and "Daily shortcuts" in blocks[0]["text"], name
-        assert blocks[1]["type"] == "shortcut", name
-        assert len(workspace["shortcuts"]) == 8, name
+        # Band 1: Arabic-primary shortcut band(s) open the workspace.
+        assert _has_arabic(blocks[0]["text"]), name
+        assert "Daily shortcuts" in blocks[0]["text"], name
+        assert any(b["type"] == "shortcut" for b in blocks[:14]), name
+        assert len(workspace["shortcuts"]) == expected_shortcuts[name], name
         assert len(set(shortcut_labels)) == len(shortcut_labels), name
-        # Band 2: exactly one KPI strip of four cards.
+        # Band 2: exactly one KPI strip.
         kpis = [b for b in blocks if b["type"] == "number_card"]
         assert len(kpis) == 4, name
         # Band 3: charts under Arabic-primary section headers.
@@ -239,11 +257,11 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
             if block["type"] == "header":
                 assert _has_arabic(block["text"]), (name, block["text"])
         # Band 5 last: cards trail the content and mirror the Card Breaks.
-        cards = [b["card_name"] for b in blocks if b["type"] == "card"]
-        assert cards == expected_cards[name], name
-        assert [b["type"] for b in blocks[-len(cards) :]] == ["card"] * len(cards), name
+        block_cards = [b["card_name"] for b in blocks if b["type"] == "card"]
+        assert block_cards == cards, name
+        assert [b["type"] for b in blocks[-len(block_cards) :]] == ["card"] * len(block_cards), name
         breaks = [row["label"] for row in workspace["links"] if row["type"] == "Card Break"]
-        assert breaks == cards, name
+        assert breaks == block_cards, name
         # Every content block resolves to a declared child row.
         for block in blocks:
             if block["type"] == "shortcut":
@@ -253,7 +271,7 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
             elif block["type"] == "number_card":
                 assert block["number_card_name"] in card_labels, (name, block)
     # The Guard workspace stays manager-only (DEC-104).
-    guard = next(w for w in config["workspaces"] if w["name"] == "Diva Guard")
+    guard = workspaces["Dukkan Guard"]
     roles = [row["role"] for row in guard["roles"]]
     assert "System Manager" in roles and "Accounts User" in roles
     # New charts/cards are declared once, on the right documents.
@@ -279,9 +297,106 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
         assert source in translated and _has_arabic(translated[source]), source
 
 
+def test_divaflow_quick_actions_sit_above_analytics() -> None:
+    """DEC-139: four Quick Actions, then the six analytics panels, at every
+    breakpoint, with the reference alert banner above both."""
+    flow = (ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "js" / "diva_flow.js").read_text(
+        encoding="utf-8"
+    )
+    # DEC-172: New Sales Invoice is the first Quick Action, then purchasing.
+    actions = flow[flow.index("const ACTIONS = [") : flow.index("function render_actions")]
+    labels = [
+        "New Sales Invoice",
+        "New Purchase",
+        "Receive Goods",
+        "Open POS",
+    ]
+    positions = [actions.index('t("' + label + '")') for label in labels]
+    assert positions == sorted(positions), positions
+    assert actions.count("key:") == 4
+    # Every action is permission-gated by the server capability map.
+    assert actions.count("can: (can) =>") == 4
+    # DOM order: actions before analytics (the requirement is structural,
+    # not a CSS reorder that would break on mobile).
+    assert flow.index("data-actions") < flow.index("data-analytics")
+    # Alerts use the reference wording and only real categories.
+    assert "items require attention:" in flow
+    assert "1 item requires attention:" in flow
+    assert "purchase receipts awaiting supplier invoices" in flow
+    assert "low-stock items" in flow
+    assert "overdue customer balances" in flow
+    assert "pending Dukkan Guard approvals" in flow
+    assert "Dukkan%20Low%20Stock" in flow
+    assert "View Details" in flow
+    # A zero-count category is dropped, never printed as "0 ...".
+    assert "if (alerts." in flow
+    # The six reference panels, in the reference order.
+    panel_order = [
+        "sales_trend",
+        "sales_by_item_group",
+        "payment_modes",
+        "top_customers",
+        "top_suppliers",
+        "receivables_ageing",
+    ]
+    cursor = 0
+    for key in panel_order:
+        index = flow.index('"' + key + '"', cursor)
+        cursor = index
+    assert flow.count('key: "') >= len(panel_order)
+    # No client-side database reads and no second chart library.
+    assert "frappe.client.get_list" not in flow
+    assert "frappe.desk.query_report" not in flow
+    assert "frappe.Chart" not in flow
+    # Every visible string is translated (the i18n coverage test owns the
+    # completeness part; this catches a new literal that bypasses __()).
+    css = (
+        ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "css" / "diva_flow.css"
+    ).read_text(encoding="utf-8")
+    assert "@media (max-width: 720px)" in css
+    assert "grid-template-columns: repeat(3" in css
+    # DEC-140: tinted Quick Action tiles with a hint line.
+    for hint in ("Create purchase order", "Update stock", "Create invoice", "Start selling"):
+        assert hint in flow, hint
+    assert "df-action-hint" in css
+    assert ".df-action--purple" in css
+    # Six equal panels: no span classes survive in the stylesheet.
+    assert "df-panel--wide" not in css
+    assert "df-panel--full" not in css
+    # The analytics grid follows the actions in the stylesheet's cascade too.
+    assert ".df-panel-grid" in css
+
+
+def test_divaflow_route_is_60vw_centered_and_sidebar_scoped() -> None:
+    """DEC-140/DEC-156: 60vw centred main column (no data-page-route
+    dependency), full width below 1100px, blue active pill scoped to
+    this route only."""
+    css = (
+        ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "css" / "diva_desk.css"
+    ).read_text(encoding="utf-8")
+    assert "body.divaflow-route .layout-main" in css
+    assert "max-width: 60vw" in css
+    assert "70vw" not in css
+    assert "margin-inline: auto" in css
+    assert '[data-page-route="Workspaces"] .layout-main' not in css
+    route_block = css[css.index("body.divaflow-route .layout-main") :]
+    assert "@media (max-width: 1100px)" in route_block
+    assert "body.divaflow-route .body-sidebar .standard-sidebar-item.active-sidebar" in css
+    # DEC-142: Reports/Guard workspaces and settings pages share the theme;
+    # only the two block pages own the page edge-to-edge.
+    assert "body.diva-block-route .layout-main-section" in css
+    assert "body.divaflow-route .diva-settings" in css
+    js = desk_js()
+    for name in ("Dukkan Reports", "Dukkan Guard", "Dukkan Analytics"):
+        assert f'"{name}"' in js, name
+    for slug in ("dukkan-settings", "diva-guard-config", "diva-telegram-settings"):
+        assert slug in js, slug
+    assert "DIVA_BLOCK_WORKSPACES" in js
+
+
 def test_app_visibility_is_admin_only_for_guard_and_pos() -> None:
     """DEC-105: the Administrator/System Manager sees every app; every other
-    user sees ERPNext and Diva Store (POS and Guard open from the dashboard)."""
+    user sees ERPNext and Dukkan (POS and Guard open from the dashboard)."""
     perms = (ROOT / "apps" / "diva_guard" / "diva_guard" / "permissions.py").read_text(
         encoding="utf-8"
     )
@@ -292,7 +407,7 @@ def test_app_visibility_is_admin_only_for_guard_and_pos() -> None:
     reports = (ROOT / "apps" / "custom_reports" / "custom_reports" / "hooks.py").read_text(
         encoding="utf-8"
     )
-    # The Diva Store tile must show for every desk user.
+    # The Dukkan tile must show for every desk user.
     assert '"has_permission":' not in reports
     patches = sorted((ROOT / "infra" / "posnext-patches" / "v2.0.0").glob("0017-*.patch"))
     assert len(patches) == 1, patches
@@ -432,8 +547,10 @@ def test_purchase_invoice_pay_endpoint_creates_a_supplier_payment() -> None:
     assert "party=invoice.supplier" in block
 
     shared = api.split("def _create_invoice_payment", 1)[1].split("\n@frappe.whitelist", 1)[0]
-    # One creation path for both invoices; no duplicated payment rules.
-    assert api.count('"doctype": "Payment Entry"') == 1
+    # One creation path for both single invoices; DEC-144 adds a second,
+    # multi-reference creation site for party payments (pay_party).
+    assert api.count('"doctype": "Payment Entry"') == 2
+    assert "def pay_party(" in api
     assert '"payment_type": payment_type' in shared
     assert "default_payable_account" in shared
     assert "default_receivable_account" in shared
@@ -462,3 +579,23 @@ def test_pay_shortcut_and_translation_cover_both_invoices() -> None:
     # Strings reused by the Purchase Invoice dialog keep their Arabic.
     for key in ("Pay Invoice {0}", "Pay the full outstanding amount", "Payment failed"):
         assert key in translated, key
+
+
+def test_block_pages_flat_canvas_and_versioned_assets() -> None:
+    """DEC-146: block routes sit on the flat brand page canvas (so the hero
+    panel reads as a frame), every app_include_* URL carries a content-hash
+    ?v=, and the desk install script clears the merged app_hooks cache."""
+    css = (
+        ROOT / "apps" / "diva_desk" / "diva_desk" / "public" / "css" / "diva_desk.css"
+    ).read_text(encoding="utf-8")
+    start = css.index("body.diva-block-route .layout-main-section {")
+    block = css[start : start + 500]
+    assert "background-image: none" in block
+    assert "var(--diva-page)" in block
+
+    hooks = (ROOT / "apps" / "diva_desk" / "diva_desk" / "hooks.py").read_text(encoding="utf-8")
+    assert hooks.count("_asset_url(") >= 5  # definition + css + three js files
+    assert "?v=" in hooks
+
+    script = (ROOT / "scripts" / "install_diva_desk.sh").read_text(encoding="utf-8")
+    assert "app_hooks" in script

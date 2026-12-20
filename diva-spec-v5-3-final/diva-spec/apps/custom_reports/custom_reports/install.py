@@ -35,6 +35,8 @@ REPORT_PRINT_FORMATS = {
     "Balance Sheet": "diva_report.html",
     "Stock Balance": "diva_report.html",
     "Stock Ledger": "diva_report.html",
+    # DEC-142: our own script report prints with the same Diva template.
+    "Dukkan Low Stock": "diva_report.html",
 }
 
 # DEC-91 (amended): per-party-type defaults for the Party Statement report.
@@ -103,6 +105,8 @@ def _format_values(report_name: str | None, html: str) -> dict:
         "standard": "No",
         "custom_format": 1,
         "print_format_type": "JS",
+        # DEC-135: server-side PDFs render with Chromium (see apply.py).
+        "pdf_generator": "chrome",
         "disabled": 0,
         "html": html,
         "css": "",

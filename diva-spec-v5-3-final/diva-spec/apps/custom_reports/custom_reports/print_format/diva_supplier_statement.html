@@ -674,10 +674,9 @@ function esc(value) {
 	return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
 }
 function whatsapp_link() {
-	var digits = String(meta.party_phone || "").replace(/\D/g, "");
-	if (!digits) return "";
-	if (digits.charAt(0) === "0") digits = "20" + digits.slice(1);
-	return "https://wa.me/" + digits;
+	// Message-us QR targets the STORE number (ENH-C-09), supplied in meta
+	// by the report; the party phone belongs to the header info only.
+	return meta.store_whatsapp_link || "";
 }
 var wa_link = whatsapp_link();
 var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
@@ -1143,11 +1142,11 @@ var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
     
 
     <div class="statement-note">
-        هذا الكشف مستخرج من دفتر الأستاذ العام في نظام Diva ERP،
+        هذا الكشف مستخرج من دفتر الأستاذ العام في نظام Dukkan ERP،
         ويعرض الحركات المالية المرحلة الخاصة بالمورد خلال الفترة المحددة.
 
         <span>
-            This statement is generated from Diva ERP General Ledger
+            This statement is generated from Dukkan ERP General Ledger
             and includes submitted accounting transactions for the selected period.
         </span>
     </div>

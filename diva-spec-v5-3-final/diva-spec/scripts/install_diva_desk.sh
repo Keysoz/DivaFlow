@@ -40,14 +40,23 @@ else
   docker exec "${CONTAINER}" bash -lc "cd ${BENCH} && bench --site ${SITE} install-app ${APP}"
 fi
 
-echo "==> publish the JS asset to the containers that serve /assets"
+echo "==> publish the JS and CSS assets to the containers that serve /assets"
+# Both are needed: the route width/canvas rules live in diva_desk.css, and a
+# JS-only sync once left the frontend serving a stale stylesheet (900px stock
+# width, no hero gradient) while the repository CSS was already correct.
 for target in "${CONTAINER}" "${FRONTEND_CONTAINER}"; do
-  docker exec "${target}" mkdir -p "${BENCH}/assets/${APP}/js"
+  docker exec "${target}" mkdir -p "${BENCH}/assets/${APP}/js" "${BENCH}/assets/${APP}/css"
   docker cp "${ROOT}/apps/${APP}/${APP}/public/js/." "${target}:${BENCH}/assets/${APP}/js/"
+  docker cp "${ROOT}/apps/${APP}/${APP}/public/css/." "${target}:${BENCH}/assets/${APP}/css/"
 done
 
 echo "==> clear cache"
 docker exec "${CONTAINER}" bash -lc "cd ${BENCH} && bench --site ${SITE} clear-cache"
+# DEC-146: bench clear-cache does not drop the merged Redis `app_hooks`
+# entry, so the content-hash ?v= on app_include_* (and any hooks change)
+# would stay stale until expiry. Delete it explicitly, as in
+# install_diva_config.sh.
+docker exec "${CONTAINER}" bash -lc "cd ${BENCH} && bench --site ${SITE} execute frappe.cache.delete_value --args '[\"app_hooks\"]' >/dev/null 2>&1"
 
 echo "==> restart the backend so gunicorn and the boot hooks pick up the app"
 docker restart "${CONTAINER}" >/dev/null

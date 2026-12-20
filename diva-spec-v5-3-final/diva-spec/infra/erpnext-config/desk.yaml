@@ -14,7 +14,7 @@ dashboard_charts:
   value_based_on: base_grand_total
   timespan: Last Year
   time_interval: Monthly
-  type: Line
+  type: Bar
   color: '#14804d'
   show_values_over_chart: 1
   is_public: 1
@@ -111,7 +111,7 @@ dashboard_charts:
   group_by_based_on: customer
   aggregate_function_based_on: base_grand_total
   number_of_groups: 3
-  type: Donut
+  type: Bar
   color: '#8e49ca'
   is_public: 1
   is_standard: 0
@@ -134,7 +134,7 @@ dashboard_charts:
   group_by_based_on: supplier
   aggregate_function_based_on: base_grand_total
   number_of_groups: 2
-  type: Donut
+  type: Bar
   color: '#d35a09'
   is_public: 1
   is_standard: 0
@@ -444,10 +444,127 @@ number_cards:
   background_color: '#fff7fc'
   currency: ''
 
+custom_html_blocks:
+  # DEC-139: the Dukkan Overview lives in one Custom HTML Block so the
+  # workspace can mount a real dashboard inside the Desk (no core edit, no
+  # separate app screen). The long HTML/CSS/JS bodies stay in reviewable
+  # files; apply_desk.py reads them into the document's data fields.
+- name: Dukkan Dashboard
+  html_file: blocks/diva_flow.html
+  script_file: ../../apps/diva_desk/diva_desk/public/js/diva_flow.js
+  style_file: ../../apps/diva_desk/diva_desk/public/css/diva_flow.css
+  private: 0
+  roles: []
+# DEC-141: same renderer, analytics mode, on its own workspace page.
+- name: Dukkan Analytics
+  html_file: blocks/diva_analytics.html
+  script_file: ../../apps/diva_desk/diva_desk/public/js/diva_flow.js
+  style_file: ../../apps/diva_desk/diva_desk/public/css/diva_flow.css
+  private: 0
+  roles: []
+
+# DEC-140: navigation lives in the ERPNext sidebar, not in the block. A
+# site-wide Custom Sidebar layer for module "Custom Reports" (user empty)
+# is written by apply_desk.py, which resolves it by module + falsy user
+# because the document name is a hash. The first nine rows are `added: 1`
+# on purpose: reference rows only override label/icon without translation,
+# while added rows go through _() and replace the base row with the same
+# identity (type|link_type|link_to|url|filters) in place. The last three
+# rows are references (`added: 0`) that hide the computed Reports section
+# and its two report links; the Section Break is named by its stored key
+# sha1("Section Break|Reports")[:10]. The sidebar header stays
+# "Custom Reports" (empty label). DEC-141: Reports and Analytics are
+# Workspace rows on their own pages in this shell (Dukkan Reports un-hidden),
+# so they open like Dashboard instead of leaving the shell.
+custom_sidebars:
+- module: Custom Reports
+  user: ""
+  sidebar_items:
+  - type: Link
+    label: Dashboard
+    link_type: Workspace
+    link_to: Dukkan
+    icon: house
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Sales
+    link_type: DocType
+    link_to: Sales Invoice
+    icon: receipt
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Purchasing
+    link_type: DocType
+    link_to: Purchase Invoice
+    icon: shopping-cart
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Inventory
+    link_type: DocType
+    link_to: Item
+    icon: package
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Accounts
+    link_type: DocType
+    link_to: Payment Entry
+    icon: wallet
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Reports
+    link_type: Workspace
+    link_to: Dukkan Reports
+    icon: file-text
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Guard
+    link_type: Workspace
+    link_to: Dukkan Guard
+    icon: shield-check
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Settings
+    link_type: Page
+    link_to: dukkan-settings
+    icon: settings
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Analytics
+    link_type: Workspace
+    link_to: Dukkan Analytics
+    icon: chart-column
+    added: 1
+    hidden: 0
+  - type: Section Break
+    label: Reports
+    key: 88544acf57
+    added: 0
+    hidden: 1
+  - type: Link
+    label: Party Statement
+    link_type: Report
+    link_to: Party Statement
+    added: 0
+    hidden: 1
+  - type: Link
+    label: Dukkan Low Stock
+    link_type: Report
+    link_to: Dukkan Low Stock
+    added: 0
+    hidden: 1
+
 workspaces:
-- name: Diva Store
-  label: Diva Store
-  title: Diva Store
+- name: Dukkan
+  label: Dukkan
+  title: Dukkan
   module: Custom Reports
   type: Workspace
   public: 1
@@ -456,255 +573,31 @@ workspaces:
   sequence_id: 0.5
   icon: store
   indicator_color: green
+  # DEC-139: one full-width Custom Block renders the entire Overview (header,
+  # nav strip, KPIs, alerts, Quick Actions, analytics). The DEC-130/138
+  # shortcut, KPI, chart and card bands moved into the block; keeping them
+  # here would draw the old dashboard around the new one. The child rows are
+  # emptied too, so a re-apply deletes the stored rows instead of leaving
+  # stale widgets behind.
   content:
-  - type: header
-    text: <span class="h4"><b>الاختصارات اليومية · Daily shortcuts</b></span>
+  - type: custom_block
+    custom_block_name: Dukkan Dashboard
     col: 12
-  - type: shortcut
-    shortcut_name: Open POS
-    col: 3
-  - type: shortcut
-    shortcut_name: New Sales Invoice
-    col: 3
-  - type: shortcut
-    shortcut_name: Party Statement
-    col: 3
-  - type: shortcut
-    shortcut_name: Product Info
-    col: 3
-  - type: shortcut
-    shortcut_name: Items
-    col: 3
-  - type: shortcut
-    shortcut_name: Purchase Invoice
-    col: 3
-  - type: shortcut
-    shortcut_name: Diva Guard
-    col: 3
-  - type: shortcut
-    shortcut_name: Payment Entry
-    col: 3
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>نظرة سريعة · At a glance</b></span>
-    col: 12
-  - type: number_card
-    number_card_name: Today's Sales
-    col: 3
-  - type: number_card
-    number_card_name: This Month
-    col: 3
-  - type: number_card
-    number_card_name: Receivables
-    col: 3
-  - type: number_card
-    number_card_name: Payables
-    col: 3
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>المبيعات والنقد · Sales &amp; cash</b></span>
-    col: 12
-  - type: chart
-    chart_name: Sales Trend
-    col: 12
-  - type: chart
-    chart_name: Payment Modes
-    col: 6
-  - type: chart
-    chart_name: Top Customers
-    col: 6
-  - type: chart
-    chart_name: Receivables Ageing
-    col: 12
-  - type: spacer
-    col: 12
-  - type: header
-    text: <span class="h4"><b>المشتريات والمخزون والفروع · Purchasing, stock &amp; warehouses</b></span>
-    col: 12
-  - type: chart
-    chart_name: Top Suppliers
-    col: 6
-  - type: chart
-    chart_name: Stock Value by Warehouse
-    col: 6
-  - type: chart
-    chart_name: Sales by Warehouse
-    col: 12
-  - type: spacer
-    col: 12
-  - type: card
-    card_name: Sales
-    col: 4
-  - type: card
-    card_name: Purchasing
-    col: 4
-  - type: card
-    card_name: Store
-    col: 4
-  - type: card
-    card_name: Guard
-    col: 4
-  - type: card
-    card_name: Configuration
-    col: 4
-  shortcuts:
-  - label: Open POS
-    type: URL
-    url: /pos/
-    icon: shopping-cart
-  - label: New Sales Invoice
-    type: DocType
-    link_to: Sales Invoice
-    doc_view: New
-    icon: plus
-  - label: Party Statement
-    type: Report
-    link_to: Party Statement
-    report_ref_doctype: Sales Invoice
-    icon: file-text
-  - label: Product Info
-    type: URL
-    url: /product_info
-    icon: search
-  - label: Items
-    type: DocType
-    link_to: Item
-    icon: package
-  - label: Purchase Invoice
-    type: DocType
-    link_to: Purchase Invoice
-    icon: shopping-bag
-  - label: Diva Guard
-    type: URL
-    url: /desk/diva-guard
-    icon: shield-check
-  - label: Payment Entry
-    type: DocType
-    link_to: Payment Entry
-    icon: credit-card
-  charts:
-  - chart_name: Diva Sales Trend
-    label: Sales Trend
-  - chart_name: Diva Payments by Mode
-    label: Payment Modes
-  - chart_name: Diva Top Customers
-    label: Top Customers
-  - chart_name: Diva Receivables Ageing
-    label: Receivables Ageing
-  - chart_name: Diva Top Suppliers
-    label: Top Suppliers
-  - chart_name: Diva Stock Value by Warehouse
-    label: Stock Value by Warehouse
-  - chart_name: Diva Sales by Warehouse
-    label: Sales by Warehouse
-  number_cards:
-  - number_card_name: Diva Today Sales
-    label: Today's Sales
-  - number_card_name: Diva Month Sales
-    label: This Month
-  - number_card_name: Diva Receivables
-    label: Receivables
-  - number_card_name: Diva Payables
-    label: Payables
-  links:
-  - type: Card Break
-    label: Sales
-    icon: file-text
-  - type: Link
-    label: Sales Invoice
-    link_type: DocType
-    link_to: Sales Invoice
-    icon: file-text
-  - type: Link
-    label: Payment Entry
-    link_type: DocType
-    link_to: Payment Entry
-    icon: credit-card
-  - type: Card Break
-    label: Purchasing
-    icon: shopping-bag
-  - type: Link
-    label: Purchase Invoice
-    link_type: DocType
-    link_to: Purchase Invoice
-    icon: shopping-bag
-  - type: Link
-    label: Supplier
-    link_type: DocType
-    link_to: Supplier
-    icon: truck
-  - type: Card Break
-    label: Store
-    icon: store
-  - type: Link
-    label: Item
-    link_type: DocType
-    link_to: Item
-    icon: package
-  - type: Link
-    label: Customer
-    link_type: DocType
-    link_to: Customer
-    icon: users
-  - type: Card Break
-    label: Guard
-    icon: shield-check
-  - type: Link
-    label: Diva Product Rule
-    link_type: DocType
-    link_to: Diva Product Rule
-    icon: list-checks
-  - type: Link
-    label: Diva Override Approval
-    link_type: DocType
-    link_to: Diva Override Approval
-    icon: key-round
-  - type: Card Break
-    label: Configuration
-    icon: sliders-horizontal
-  - type: Link
-    label: Company
-    link_type: DocType
-    link_to: Company
-    icon: building-2
-  - type: Link
-    label: Mode of Payment
-    link_type: DocType
-    link_to: Mode of Payment
-    icon: credit-card
-  - type: Link
-    label: Print Format
-    link_type: DocType
-    link_to: Print Format
-    icon: printer
-  - type: Link
-    label: Diva Store Settings
-    link_type: Page
-    link_to: diva-store-settings
-    icon: settings
-  - type: Link
-    label: Product Info Settings
-    link_type: Page
-    link_to: diva-product-info-settings
-    icon: package-search
-  - type: Link
-    label: Accounts Settings
-    link_type: DocType
-    link_to: Accounts Settings
-    icon: settings
-  - type: Link
-    label: Stock Settings
-    link_type: DocType
-    link_to: Stock Settings
-    icon: settings
-- name: Diva Reports
-  label: Diva Reports
-  title: Diva Reports
+  shortcuts: []
+  charts: []
+  number_cards: []
+  links: []
+  custom_blocks:
+  - label: Dukkan Dashboard
+    custom_block_name: Dukkan Dashboard
+- name: Dukkan Reports
+  label: Dukkan Reports
+  title: Dukkan Reports
   module: Custom Reports
   type: Workspace
   public: 1
+  # DEC-141: visible again — the sidebar Reports row opens this page in the
+  # Custom Reports shell, like Dashboard (supersedes the DEC-138 hide).
   is_hidden: 0
   standard: 0
   sequence_id: 1.5
@@ -733,10 +626,19 @@ workspaces:
     shortcut_name: Stock Balance
     col: 3
   - type: shortcut
+    shortcut_name: Dukkan Low Stock
+    col: 3
+  - type: shortcut
+    shortcut_name: Stock Balance — Stores
+    col: 3
+  - type: shortcut
+    shortcut_name: Low Stock — Stores
+    col: 3
+  - type: shortcut
     shortcut_name: Store Home
     col: 3
   - type: shortcut
-    shortcut_name: Diva Guard
+    shortcut_name: Dukkan Guard
     col: 3
   - type: spacer
     col: 12
@@ -825,13 +727,28 @@ workspaces:
     link_to: Stock Balance
     report_ref_doctype: Stock Ledger Entry
     icon: package-search
+  - label: Dukkan Low Stock
+    type: Report
+    link_to: Dukkan Low Stock
+    report_ref_doctype: Item
+    icon: package-search
+  # DEC-150 (E-15): saved-filter presets — report filter fieldnames
+  # verified against the report JS (warehouse) on the dev site.
+  - label: Stock Balance — Stores
+    type: URL
+    url: /desk/query-report/Stock%20Balance?warehouse=%D8%A7%D9%84%D9%85%D8%AE%D8%B2%D9%86%20-%20DSC
+    icon: package-search
+  - label: Low Stock — Stores
+    type: URL
+    url: /desk/query-report/Dukkan%20Low%20Stock?warehouse=%D8%A7%D9%84%D9%85%D8%AE%D8%B2%D9%86%20-%20DSC
+    icon: package-search
   - label: Store Home
     type: URL
-    url: /desk/diva-store
+    url: /desk/dukkan
     icon: store
-  - label: Diva Guard
+  - label: Dukkan Guard
     type: URL
-    url: /desk/diva-guard
+    url: /desk/dukkan-guard
     icon: shield-check
   charts:
   - chart_name: Diva Sales Trend
@@ -952,7 +869,7 @@ workspaces:
     link_to: Stock Settings
     icon: settings
   - type: Link
-    label: Diva Reports Settings
+    label: Dukkan Reports Settings
     link_type: Page
     link_to: diva-reports-settings
     icon: file-text
@@ -961,9 +878,9 @@ workspaces:
     link_type: Page
     link_to: diva-product-info-settings
     icon: package-search
-- name: Diva Guard
-  label: Diva Guard
-  title: Diva Guard
+- name: Dukkan Guard
+  label: Dukkan Guard
+  title: Dukkan Guard
   module: Diva Guard
   type: Workspace
   public: 1
@@ -1006,7 +923,7 @@ workspaces:
     shortcut_name: Store Home
     col: 3
   - type: shortcut
-    shortcut_name: Diva Reports
+    shortcut_name: Dukkan Reports
     col: 3
   - type: spacer
     col: 12
@@ -1077,11 +994,11 @@ workspaces:
     icon: monitor
   - label: Store Home
     type: URL
-    url: /desk/diva-store
+    url: /desk/dukkan
     icon: store
-  - label: Diva Reports
+  - label: Dukkan Reports
     type: URL
-    url: /desk/diva-reports
+    url: /desk/dukkan-reports
     icon: file-text
   charts:
   - chart_name: Diva Overrides by Status
@@ -1160,6 +1077,57 @@ workspaces:
     link_type: Page
     link_to: diva-telegram-settings
     icon: send
+# DEC-141: expanded Analytics page — same renderer in analytics mode.
+- name: Dukkan Analytics
+  label: Dukkan Analytics
+  title: Analytics & Insights
+  module: Custom Reports
+  type: Workspace
+  public: 1
+  is_hidden: 0
+  standard: 0
+  sequence_id: 3.5
+  icon: chart-column
+  indicator_color: blue
+  content:
+  - type: custom_block
+    custom_block_name: Dukkan Analytics
+    col: 12
+  shortcuts: []
+  charts: []
+  number_cards: []
+  links: []
+  custom_blocks:
+  - label: Dukkan Analytics
+    custom_block_name: Dukkan Analytics
+
+# DEC-163: trim standard workspaces that carry features this shop does not
+# use. Cards are removed through a Custom Workspace snapshot; the base links
+# stay in the app-owned workspace.
+workspace_trims:
+- workspace: Accounting
+  remove_cards:
+  - Banking
+  - Tax & Compliance
+  - Invoicing & Payments
+  - Share Management
+  - Reconciliation
+- workspace: Buying
+  remove_cards:
+  - Subcontracting Reports
+  - Setup
+- workspace: Selling
+  remove_cards:
+  - Sales Team Reports
+  - Pricing
+# DEC-166: Quality and Manufacturing are hidden modules; remove their
+# remaining setup links from the Stock workspace's Setup card.
+- workspace: Stock
+  remove_links:
+  - Manufacturer
+  - Quality Inspection Template
+  - Quality Inspection Parameter
+
 # Append-only shortcuts for the standard ERPNext workspaces (the file above
 # declares Diva's own workspaces; these are merged into the stock ones).
 standard_shortcuts:

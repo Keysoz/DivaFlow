@@ -1,0 +1,39 @@
+name: Nightly staging contracts
+
+# E-12: the ERPNext adapter contract suite (tests/adapter) runs nightly
+# against staging when the STAGING_ERP_* secrets are configured; it
+# skips cleanly (with a warning) when they are absent. The dev site is
+# never targeted by CI secrets in this repository's default config.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-contracts:
+    name: ERPNext adapter contracts (staging)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: diva-spec-v5-3-final/diva-spec
+    env:
+      ERPNEXT_URL: ${{ secrets.STAGING_ERP_URL }}
+      ERPNEXT_USER: ${{ secrets.STAGING_ERP_USER }}
+      ERPNEXT_PASSWORD: ${{ secrets.STAGING_ERP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.ERPNEXT_URL != ''
+      - uses: astral-sh/setup-uv@v5
+        if: env.ERPNEXT_URL != ''
+        with:
+          python-version: "3.12"
+      - name: Skip when staging secrets are not configured
+        if: env.ERPNEXT_URL == ''
+        run: echo "::warning::STAGING_ERP_URL secret not set; skipping staging contracts."
+      - name: Run adapter contract tests against staging
+        if: env.ERPNEXT_URL != ''
+        run: uv run pytest tests/adapter -q

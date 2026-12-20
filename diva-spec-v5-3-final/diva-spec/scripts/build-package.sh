@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the Diva Store distribution payload (PROD-05).
+# Build the Dukkan distribution payload (PROD-05).
 #
 # Usage:
 #   bash scripts/build-package.sh             # sources, config and scripts
-#   bash scripts/build-package.sh --with-image  # also export diva-store:latest
+#   bash scripts/build-package.sh --with-image  # also export dukkan:latest
 #
 # The output is a single directory, `dist/`, whose *contents* are the payload.
 # `cd dist && ./verify-package.sh` therefore works exactly as an installer sees
@@ -16,7 +16,7 @@ DIST="$ROOT/dist"
 # No release tags yet, so the payload is identified by its commit. Once PROD-05
 # tags a release this becomes the tag name without any other change.
 VERSION="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo 0.0.0-unknown)"
-ARCHIVE="diva-store-$VERSION.tar.gz"
+ARCHIVE="dukkan-$VERSION.tar.gz"
 WITH_IMAGE=0
 [[ "${1:-}" == "--with-image" ]] && WITH_IMAGE=1
 
@@ -40,22 +40,22 @@ tar -cf - \
 printf '%s\n' "$VERSION" > "$DIST/VERSION"
 
 if [[ "$WITH_IMAGE" == "1" ]]; then
-    if ! docker image inspect diva-store:latest >/dev/null 2>&1; then
-        echo "diva-store:latest is not built; run docker build first." >&2
+    if ! docker image inspect dukkan:latest >/dev/null 2>&1; then
+        echo "dukkan:latest is not built; run docker build first." >&2
         exit 1
     fi
     mkdir -p "$DIST/images"
-    docker save diva-store:latest | gzip -9n > "$DIST/images/diva-store-$VERSION.tar.gz"
+    docker save dukkan:latest | gzip -9n > "$DIST/images/dukkan-$VERSION.tar.gz"
 fi
 
 cat > "$DIST/MANIFEST.txt" <<EOF
-Diva Store distribution payload
+Dukkan distribution payload
 ===============================
 
 Version: $VERSION
 Built:   $(date -u +"%Y-%m-%dT%H:%M:%SZ")
 Payload: source packages, ERPNext configuration and scripts
-Image:   $( [[ "$WITH_IMAGE" == "1" ]] && echo "images/diva-store-$VERSION.tar.gz" || echo "not included (build with --with-image)" )
+Image:   $( [[ "$WITH_IMAGE" == "1" ]] && echo "images/dukkan-$VERSION.tar.gz" || echo "not included (build with --with-image)" )
 
 This payload is not yet the single-file installer: the 7-Zip SFX assembly and
 the WSL2 distro belong to PROD-04/PROD-05 and land with that task.

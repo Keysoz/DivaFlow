@@ -88,3 +88,89 @@ def next_internal_ean13(existing: Iterable[str], *, prefix: int = 20, start: int
     if sequence > _MAX_SEQUENCE:
         raise BarcodeError(f"no free EAN-13 left for prefix {prefix}")
     return generate_ean13(sequence, prefix)
+
+
+# GS1 module patterns (A = L-code, B = G-code, C = R-code). The left-group
+# parity pattern is selected by the first digit; these tables are the
+# published GS1 assignment and are pinned by independent reference vectors
+# in tests/rules/test_barcode_modules.py.
+_EAN_LEFT = (
+    "0001101",
+    "0011001",
+    "0010011",
+    "0111101",
+    "0100011",
+    "0110001",
+    "0101111",
+    "0111011",
+    "0110111",
+    "0001011",
+)
+_EAN_G = tuple(
+    "".join("1" if bit == "0" else "0" for bit in pattern[::-1]) for pattern in _EAN_LEFT
+)
+_EAN_R = tuple("".join("1" if bit == "0" else "0" for bit in pattern) for pattern in _EAN_LEFT)
+_EAN13_PARITY = (
+    "AAAAAA",
+    "AABABB",
+    "AABBAB",
+    "AABBBA",
+    "ABAABB",
+    "ABBAAB",
+    "ABBBAA",
+    "ABABAB",
+    "ABABBA",
+    "ABBABA",
+)
+_EAN_EDGE = "101"
+_EAN_MIDDLE = "01010"
+
+
+def ean13_modules(code: str) -> str:
+    """Return the 95-module 0/1 pattern for a valid EAN-13 (labels, E-13)."""
+    _require_digits(code, 13)
+    if not is_valid_ean13(code):
+        raise BarcodeError(f"invalid EAN-13 check digit in {code!r}")
+    parity = _EAN13_PARITY[int(code[0])]
+    left = "".join(
+        (_EAN_LEFT if side == "A" else _EAN_G)[int(digit)]
+        for side, digit in zip(parity, code[1:7], strict=True)
+    )
+    right = "".join(_EAN_R[int(digit)] for digit in code[7:])
+    return _EAN_EDGE + left + _EAN_MIDDLE + right + _EAN_EDGE
+
+
+def ean8_modules(code: str) -> str:
+    """Return the 67-module 0/1 pattern for a valid EAN-8 (supplier labels)."""
+    _require_digits(code, 8)
+    body, check = code[:7], int(code[7])
+    total = sum((3 if index % 2 == 0 else 1) * int(digit) for index, digit in enumerate(body))
+    if (10 - total % 10) % 10 != check:
+        raise BarcodeError(f"invalid EAN-8 check digit in {code!r}")
+    left = "".join(_EAN_LEFT[int(digit)] for digit in code[:4])
+    right = "".join(_EAN_R[int(digit)] for digit in code[4:])
+    return _EAN_EDGE + left + _EAN_MIDDLE + right + _EAN_EDGE
+
+
+def barcode_modules(code: str) -> str:
+    """Return the module pattern for an 8- or 13-digit barcode."""
+    if len(code) == 13:
+        return ean13_modules(code)
+    if len(code) == 8:
+        return ean8_modules(code)
+    raise BarcodeError(f"unsupported barcode length for labelling: {code!r}")
+
+
+def bar_spans(modules: str) -> list[tuple[int, int]]:
+    """Runs of 1-bits as (start, width) module spans, for SVG rendering."""
+    spans: list[tuple[int, int]] = []
+    start: int | None = None
+    for index, bit in enumerate(modules):
+        if bit == "1" and start is None:
+            start = index
+        elif bit != "1" and start is not None:
+            spans.append((start, index - start))
+            start = None
+    if start is not None:
+        spans.append((start, len(modules) - start))
+    return spans

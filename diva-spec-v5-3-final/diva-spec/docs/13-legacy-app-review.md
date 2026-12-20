@@ -51,7 +51,7 @@ The feature-by-feature comparison with POS Next is in `14-feature-decision-matri
 | 58 and 80 mm print formats | Superseded by POSNext receipts with QZ Tray | POSNext |
 | Roles `Diva Cashier`, `Diva Warehouse Staff` | Update to the role matrix in `07` | E-16 |
 | Payment modes Cash, E-Wallet, InstaPay | Rename E-Wallet to Vodafone Cash; add Bank Transfer | E-09 |
-| `Diva POS Settings` | Replace with POS Profile and `diva_guard` settings | E-14 |
+| `Dukkan POS Settings` | Replace with POS Profile and `diva_guard` settings | E-14 |
 
 ## 4. Retirement steps (`TASK-E-00`, `TASK-E-14d`)
 1. Freeze the legacy app: no new features, bug fixes only for blockers.

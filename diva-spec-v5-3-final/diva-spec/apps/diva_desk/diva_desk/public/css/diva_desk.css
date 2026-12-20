@@ -43,6 +43,10 @@
 	--diva-gold: #c9a24b;
 	--diva-border: #d9dee6;
 	--diva-control: #eef1f5;
+	--diva-alert-bg: #fef3e2;
+	--diva-alert-border: #f5d9ae;
+	--diva-alert-text: #7a4a12;
+	--diva-success: #1f7a6d;
 	--diva-radius: 0.625rem;
 	--diva-shadow: 0 1px 2px rgb(20 35 58 / 0.06), 0 4px 16px rgb(20 35 58 / 0.04);
 	--diva-shadow-hover: 0 2px 4px rgb(20 35 58 / 0.08), 0 8px 24px rgb(20 35 58 / 0.08);
@@ -71,6 +75,10 @@
 	--diva-text-secondary: #a9b6c9;
 	--diva-border: #2a3b55;
 	--diva-control: #12233a;
+	--diva-alert-bg: #2a2118;
+	--diva-alert-border: #5a4632;
+	--diva-alert-text: #f5d9ae;
+	--diva-success: #6fd0bb;
 	/* Frappe's primary button carries white text, so dark mode keeps a
 	   readable navy instead of the gold token (DEC-131). */
 	--diva-primary: #2c4a73;
@@ -143,6 +151,351 @@
 	color: var(--diva-primary);
 }
 
+/* DEC-132: workspace bands/cards hidden for the signed-in user's roles */
+.diva-role-hidden {
+	display: none !important;
+}
+
+/* DEC-139/DEC-140: the Dukkan Overview block owns the page. Scope the
+   width and edge-to-edge resets to the dashboard route only, so every other
+   Desk screen keeps Frappe's stock 900px reading width and widget padding.
+   `data-page-route` is null on this route, so the rule keys on the route
+   class alone; the main column is 60vw, centred, full width below 1100px. */
+/* The Desk's own Workspaces-route layout rule sets its max-width from
+   `--page-max-width` (900px stock) at higher specificity, so scope the
+   variable here and repeat the class to win the cascade. */
+body.divaflow-route {
+	--page-max-width: 60vw;
+}
+
+body.divaflow-route .layout-main.layout-main {
+	max-width: 60vw;
+	width: 100%;
+	margin-inline: auto;
+}
+
+body.divaflow-route .layout-main-section {
+	background-color: var(--surface-blue-1, #eef6fd);
+	background-image: linear-gradient(
+		180deg,
+		var(--surface-blue-2, #dbeafe) 0,
+		var(--surface-gray-1, #f7f7f7) 320px
+	);
+}
+
+/* DEC-142: block pages own the page edge-to-edge; the native Reports/Guard
+   workspaces and the settings pages keep their widget padding, just wider
+   and on the same canvas, with the same rounded card treatment. */
+body.diva-block-route .layout-main-section {
+	padding: 0;
+	/* DEC-146: flat brand page canvas on the block pages so the framed
+	   .df-hero panel (diva_flow.css) reads as a card; the gradient above
+	   still serves the native Reports/Guard/settings surfaces. */
+	background-color: var(--diva-page);
+	background-image: none;
+}
+
+body.divaflow-route:not(.diva-block-route) .layout-main-section {
+	padding: 20px 24px;
+}
+
+body.divaflow-route:not(.diva-block-route) .widget-group {
+	margin-bottom: 16px;
+}
+
+body.divaflow-route:not(.diva-block-route) .number-card-widget-box,
+body.divaflow-route:not(.diva-block-route) .chart-widget-box,
+body.divaflow-route:not(.diva-block-route) .card-widget-box {
+	border-radius: 16px;
+	box-shadow: var(--diva-shadow);
+}
+
+/* DEC-142: the six Dukkan settings pages (diva_settings.js) render as one
+   card on the same canvas. */
+body.divaflow-route .diva-settings {
+	background-color: var(--diva-panel);
+	border: 1px solid var(--diva-border);
+	border-radius: 16px;
+	box-shadow: var(--diva-shadow);
+	padding: 20px 24px;
+	color: var(--diva-text);
+}
+
+body.divaflow-route .diva-settings .table th {
+	width: 45%;
+	color: var(--diva-text-secondary);
+	font-weight: 600;
+}
+
+/* DEC-147: Excel item import page (diva_item_import.js), inside the same
+   settings card. Logical properties only so RTL mirrors automatically. */
+body.divaflow-route .diva-import-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-block: 16px;
+}
+
+body.divaflow-route .diva-import-result {
+	margin-block-start: 8px;
+}
+
+body.divaflow-route .diva-import-errors {
+	background-color: var(--diva-alert-bg);
+	border: 1px solid var(--diva-alert-border);
+	border-radius: var(--diva-radius);
+	color: var(--diva-alert-text);
+	padding: 12px 16px;
+	margin-block-end: 16px;
+}
+
+body.divaflow-route .diva-import-done {
+	background-color: var(--surface-green-1, #eefaf2);
+	border: 1px solid var(--outline-green-1, #bfe8cf);
+	border-radius: var(--diva-radius);
+	padding: 12px 16px;
+}
+
+body.divaflow-route .diva-import-table-wrap .table th {
+	width: auto;
+}
+
+/* DEC-148: counter Ops page (diva_ops.js) sections, line rows and the
+   printable label cards. Logical properties only so RTL mirrors. */
+body.divaflow-route .diva-ops-section {
+	margin-block-start: 24px;
+}
+
+body.divaflow-route .diva-ops-section > h3 {
+	font-size: 16px;
+	font-weight: 600;
+	margin-block-end: 8px;
+}
+
+body.divaflow-route .diva-ops-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+	margin-block: 8px;
+}
+
+body.divaflow-route .diva-ops-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-block-end: 0;
+}
+
+body.divaflow-route .diva-ops-field > span {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--diva-text-secondary);
+}
+
+body.divaflow-route .diva-ops-line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-block-end: 8px;
+}
+
+body.divaflow-route .diva-ops-line .form-control {
+	max-width: 220px;
+}
+
+body.divaflow-route .diva-invoices-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+	margin-block-end: 8px;
+}
+
+body.divaflow-route .diva-invoices-controls .btn {
+	margin-inline-end: 4px;
+}
+
+body.divaflow-route .diva-invoices-lists td:last-child {
+	white-space: nowrap;
+}
+
+body.divaflow-route .diva-ops-result {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	padding-block: 4px;
+}
+
+/* OPS-01/03/05/07/12: tabbed Stock Ops shell, item picker, overview
+   cards and count variances. Logical properties only (RTL mirrors). */
+body.divaflow-route .diva-ops-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	position: sticky;
+	inset-block-start: 0;
+	z-index: 5;
+	background-color: var(--diva-panel);
+	padding-block: 12px;
+}
+
+body.divaflow-route .diva-ops-tab {
+	min-height: 44px;
+	padding-inline: 16px;
+	border: 1px solid var(--diva-border);
+	border-radius: var(--diva-radius);
+	background-color: var(--diva-control);
+	color: var(--diva-text);
+	font-weight: 600;
+}
+
+body.divaflow-route .diva-ops-tab.active {
+	background-color: var(--diva-primary);
+	color: var(--diva-on-primary);
+}
+
+body.divaflow-route .diva-ops .btn,
+body.divaflow-route .diva-ops .form-control {
+	min-height: 40px;
+}
+
+body.divaflow-route .diva-ops-line .diva-ops-uom {
+	max-width: 130px;
+}
+
+body.divaflow-route .diva-ops-item-hint {
+	flex-basis: 100%;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+body.divaflow-route .diva-ops-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 12px;
+	margin-block: 12px;
+}
+
+body.divaflow-route .diva-ops-card {
+	background-color: var(--diva-control);
+	border: 1px solid var(--diva-border);
+	border-radius: var(--diva-radius);
+	padding: 12px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+body.divaflow-route .diva-ops-total {
+	font-weight: 700;
+	margin-block: 8px;
+}
+
+body.divaflow-route .diva-ops-label-qty {
+	max-width: 90px;
+	display: inline-block;
+}
+
+body.divaflow-route .diva-ops-negative {
+	color: var(--diva-alert-text);
+	font-weight: 700;
+}
+
+body.divaflow-route .diva-ops-positive {
+	color: var(--diva-success);
+	font-weight: 700;
+}
+
+body.divaflow-route .diva-label-card {
+	display: inline-block;
+	width: 58mm;
+	margin: 2mm;
+	padding: 3mm;
+	border: 1px solid var(--diva-border);
+	border-radius: 2mm;
+	vertical-align: top;
+	background-color: var(--diva-panel);
+	color: var(--diva-text);
+}
+
+body.divaflow-route .diva-label-name {
+	font-weight: 600;
+}
+
+body.divaflow-route .diva-label-svg {
+	width: 100%;
+	height: 12mm;
+}
+
+body.divaflow-route .diva-label-barcode {
+	text-align: center;
+	letter-spacing: 2px;
+}
+
+body.divaflow-route .diva-label-price {
+	text-align: center;
+	font-weight: 700;
+}
+
+#diva-ops-print {
+	display: none;
+}
+
+@media print {
+	body.diva-printing-labels * {
+		visibility: hidden;
+	}
+
+	body.diva-printing-labels #diva-ops-print,
+	body.diva-printing-labels #diva-ops-print * {
+		visibility: visible;
+	}
+
+	body.diva-printing-labels #diva-ops-print {
+		display: block;
+		position: absolute;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+	}
+}
+
+/* DEC-140: the Dukkan sidebar rows (Custom Sidebar layer) get the same
+   blue active pill as the reference, on this route only. */
+body.divaflow-route .body-sidebar .standard-sidebar-item.active-sidebar {
+	background-color: var(--surface-blue-2, #dbeafe);
+	border-radius: 10px;
+}
+
+body.divaflow-route .body-sidebar .standard-sidebar-item.active-sidebar .item-anchor {
+	color: var(--ink-blue-7, #1d6fb8);
+	font-weight: 700;
+}
+
+body.diva-block-route .widget-group {
+	margin-bottom: 0;
+}
+
+body.diva-block-route .custom-block-widget-box {
+	padding: 0;
+	background-color: transparent;
+	box-shadow: none;
+	border: 0;
+}
+
+body.diva-block-route .custom-block-widget-box .widget-head {
+	display: none;
+}
+
+@media (max-width: 1100px) {
+	body.divaflow-route .layout-main.layout-main {
+		max-width: none;
+	}
+}
+
 /* Forms, lists, buttons, badges, dialogs */
 .btn {
 	border-radius: 0.5rem;
@@ -157,7 +510,9 @@
 .form-control {
 	border-color: var(--diva-border);
 	border-radius: 0.5rem;
-	background-color: var(--diva-panel);
+	/* DEC-154: fields sit on white panels/cards, so the panel token made
+	   them invisible; the control token reads as an inset field. */
+	background-color: var(--diva-control);
 }
 
 .form-control:focus {
@@ -201,6 +556,50 @@
 
 ::-webkit-scrollbar-track {
 	background-color: transparent;
+}
+
+/* DEC-160: Previous/Next page buttons in the Desk page head. Logical
+   margins keep the same placement in Arabic RTL and English LTR; the
+   arrows mirror in RTL so Back always points to the inline start. */
+.diva-nav {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin-inline-end: 0.5rem;
+	flex-shrink: 0;
+}
+
+.diva-nav-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.25rem;
+	line-height: 1;
+	color: var(--diva-text-secondary);
+	background-color: transparent;
+	border-color: transparent;
+}
+
+.diva-nav-btn:hover:not(:disabled),
+.diva-nav-btn:focus-visible {
+	color: var(--diva-primary);
+	background-color: var(--diva-control);
+	border-color: var(--diva-border);
+}
+
+.diva-nav-btn:disabled {
+	opacity: 0.4;
+}
+
+[dir="rtl"] .diva-nav-back .icon,
+[dir="rtl"] .diva-nav-forward .icon {
+	transform: scaleX(-1);
+}
+
+@media print {
+	.diva-nav {
+		display: none !important;
+	}
 }
 
 /* Smaller screens: keep daily tiles tappable, soften section titles */

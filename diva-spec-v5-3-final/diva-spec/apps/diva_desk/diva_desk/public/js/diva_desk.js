@@ -17,8 +17,8 @@
  *                    Print + a Share dropdown on submitted invoices.
  * Shortcuts        : F1 help, F2 party, F3 item, F8 pay, F9 print,
  *                    Ctrl+S save, Ctrl+Enter submit.
- * Workspace tiles  : every shortcut on the Diva workspaces (Diva Store, Diva
- *                    Reports, Diva Guard) opens in a new tab (DEC-122), so the
+ * Workspace tiles  : every shortcut on the Diva workspaces (Dukkan, Diva
+ *                    Reports, Dukkan Guard) opens in a new tab (DEC-122), so the
  *                    dashboard stays behind it.
  * Theme (DEC-131)  : desk colours/type come from diva_desk.css (app_include_css);
  *                    this file only hides workspace cards the signed-in user's
@@ -29,8 +29,11 @@
 (function () {
 	"use strict";
 
-	const DEFAULT_WAREHOUSE = "Stores - DD";
-	const DEFAULT_PAYMENT_MODE = "Cash";
+	// Operational record names are Arabic (DEC-170). The server exposes the
+	// live defaults in frappe.boot.dukkan; these are only boot-time fallbacks.
+	const DEFAULT_WAREHOUSE_BASE = "المخزن";
+	const DEFAULT_PAYMENT_MODE = "نقدي";
+	const DEFAULT_ITEM_GROUP = "عام";
 	const INVOICE_PRINT_FORMAT = "Diva Sales Invoice A4";
 	const PURCHASE_INVOICE_PRINT_FORMAT = "Diva Purchase Invoice A4";
 	const PAYMENT_RECEIPT_PRINT_FORMAT = "Diva Payment Receipt";
@@ -44,6 +47,23 @@
 	// ------------------------------------------------------------------
 	function money(value) {
 		return format_currency(flt(value), frappe.defaults.get_default("currency") || "EGP");
+	}
+
+	function dukkan_default(key, fallback) {
+		const boot = frappe.boot && frappe.boot.dukkan;
+		return (boot && boot[key]) || fallback;
+	}
+
+	function default_warehouse() {
+		return dukkan_default("default_warehouse", DEFAULT_WAREHOUSE_BASE);
+	}
+
+	function default_payment_mode() {
+		return dukkan_default("default_payment_mode", DEFAULT_PAYMENT_MODE);
+	}
+
+	function default_item_group() {
+		return dukkan_default("default_item_group", DEFAULT_ITEM_GROUP);
 	}
 
 	function is_new(frm) {
@@ -201,7 +221,7 @@
 	function label_block(item) {
 		const esc = frappe.utils.escape_html;
 		const barcode = String(item.barcode || item.custom_barcode || "").trim();
-		const code = String(item.item_code || item.name || "").trim();
+		const code = String(item.catalog_code || item.item_code || item.name || "").trim();
 		const svg = ean13Svg(barcode);
 		return `<div class="label"><div class="code">${esc(code)}</div>${
 			svg ? `<div class="barcode">${svg}</div>` : `<div class="code">${esc(barcode)}</div>`
@@ -258,7 +278,7 @@
 	function print_label_dialog(item) {
 		const opening = Math.floor(flt(item.opening_stock) || 0);
 		const dialog = new frappe.ui.Dialog({
-			title: __("Print Labels — {0}", [item.item_code || item.name || ""]),
+			title: __("Print Labels — {0}", [item.catalog_code || item.item_code || item.name || ""]),
 			fields: [
 				{
 					fieldname: "count",
@@ -284,6 +304,7 @@
 			.filter(Boolean)
 			.map((row) => ({
 				item_code: row.item_code || row.name,
+				catalog_code: row.catalog_code || row.custom_catalog_code || "",
 				barcode: row.barcode || row.custom_barcode,
 				opening_stock: row.opening_stock,
 			}));
@@ -303,7 +324,7 @@
 			const opening = Math.floor(flt(item.opening_stock) || 0);
 			fields.push({
 				fieldname: `count_${index}`,
-				label: __("{0} (opening stock {1})", [item.item_code, opening]),
+				label: __("{0} (opening stock {1})", [item.catalog_code || item.item_code, opening]),
 				fieldtype: "Int",
 				default: Math.max(1, opening),
 				reqd: 1,
@@ -319,6 +340,7 @@
 				print_item_labels(
 					items.map((item, index) => ({
 						item_code: item.item_code,
+						catalog_code: item.catalog_code,
 						barcode: item.barcode,
 						count: values[`count_${index}`],
 					}))
@@ -423,7 +445,7 @@
 		show_dialog_error(dialog, server_error_message(error));
 		// The dialog stays open so nothing typed is lost; put the cursor on the
 		// field to fix (a duplicate Item Code is the common case).
-		const field = dialog && dialog.fields_dict && dialog.fields_dict.item_code;
+		const field = dialog && dialog.fields_dict && dialog.fields_dict.catalog_code;
 		if (field && field.$input && field.$input.length) {
 			field.$input.trigger("focus");
 			const input = field.$input.get(0);
@@ -439,7 +461,8 @@
 	function item_form_defaults(values) {
 		const opts = { stock_uom: "Dozen" };
 		const text = (value) => String(value || "").trim();
-		if (text(values.item_code)) opts.item_code = text(values.item_code);
+		if (text(values.catalog_code)) opts.custom_catalog_code = text(values.catalog_code);
+		else if (text(values.item_code)) opts.custom_catalog_code = text(values.item_code);
 		if (text(values.item_name)) opts.item_name = text(values.item_name);
 		if (text(values.item_group)) opts.item_group = text(values.item_group);
 		if (text(values.barcode)) opts.custom_barcode = text(values.barcode);
@@ -478,12 +501,12 @@
 		if (window._diva_item_dialog) {
 			const existing = window._diva_item_dialog;
 			existing.set_values({
-				item_code: "",
+				catalog_code: "",
 				item_name: "",
-				item_group: "Accessories",
+				item_group: default_item_group(),
 				barcode: "",
 				opening_stock: 1,
-				warehouse: DEFAULT_WAREHOUSE,
+				warehouse: default_warehouse(),
 				buying_price: 0,
 				selling_price: 0,
 				selling_price_nos: 0,
@@ -499,7 +522,15 @@
 			size: "large",
 			fields: [
 				{ fieldtype: "Section Break", label: __("Item") },
-				{ fieldname: "item_code", label: __("Item Code"), fieldtype: "Data", reqd: 1 },
+				{
+					fieldname: "catalog_code",
+					label: __("Item Code"),
+					fieldtype: "Data",
+					reqd: 1,
+					description: __(
+						"Repeatable employee code. The internal ID is generated automatically."
+					),
+				},
 				{ fieldname: "item_name", label: __("Item Name"), fieldtype: "Data", reqd: 1 },
 				{
 					fieldname: "item_group",
@@ -507,7 +538,7 @@
 					fieldtype: "Link",
 					options: "Item Group",
 					reqd: 1,
-					default: "Accessories",
+					default: default_item_group(),
 				},
 				{
 					fieldname: "barcode",
@@ -555,7 +586,7 @@
 					fieldtype: "Link",
 					options: "Warehouse",
 					reqd: 1,
-					default: DEFAULT_WAREHOUSE,
+					default: default_warehouse(),
 				},
 				{
 					fieldtype: "HTML",
@@ -569,7 +600,7 @@
 				clear_dialog_error(dialog);
 				frappe.dom.freeze(__("Creating the item..."));
 				call_server("diva_guard.desk_api.create_item_with_opening_stock", {
-					item_code: values.item_code,
+					catalog_code: values.catalog_code,
 					item_name: values.item_name,
 					item_group: values.item_group,
 					barcode: values.barcode || "",
@@ -583,7 +614,9 @@
 					.then((result) => {
 						dialog.hide();
 						frappe.show_alert({
-							message: __("Item {0} created with opening stock", [result.item_code]),
+							message: __("Item {0} created with opening stock", [
+								result.catalog_code || result.item_code,
+							]),
 							indicator: "green",
 						});
 						if (window.cur_list && typeof cur_list.refresh === "function") {
@@ -624,20 +657,20 @@
 	// opening Stock Reconciliation is posted, so nothing is counted twice.
 	function add_new_item_dialog(frm) {
 		if (!frm || !is_draft(frm)) return;
-		const warehouse = frm.doc.set_warehouse || DEFAULT_WAREHOUSE;
+		const warehouse = frm.doc.set_warehouse || default_warehouse();
 		const is_sales = frm.doctype === "Sales Invoice";
 		if (frm._diva_add_item_dialog) {
 			const existing = frm._diva_add_item_dialog;
 			existing.set_values({
-				item_code: "",
+				catalog_code: "",
 				item_name: "",
-				item_group: "Accessories",
+				item_group: default_item_group(),
 				barcode: "",
 				quantity: 1,
 				buying_price: 0,
 				selling_price: 0,
 				selling_price_nos: 0,
-				warehouse: frm.doc.set_warehouse || DEFAULT_WAREHOUSE,
+				warehouse: frm.doc.set_warehouse || default_warehouse(),
 				print_label: 1,
 			});
 			clear_dialog_error(existing);
@@ -650,7 +683,15 @@
 			size: "large",
 			fields: [
 				{ fieldtype: "Section Break", label: __("Item") },
-				{ fieldname: "item_code", label: __("Item Code"), fieldtype: "Data", reqd: 1 },
+				{
+					fieldname: "catalog_code",
+					label: __("Item Code"),
+					fieldtype: "Data",
+					reqd: 1,
+					description: __(
+						"Repeatable employee code. The internal ID is generated automatically."
+					),
+				},
 				{ fieldname: "item_name", label: __("Item Name"), fieldtype: "Data", reqd: 1 },
 				{
 					fieldname: "item_group",
@@ -658,7 +699,7 @@
 					fieldtype: "Link",
 					options: "Item Group",
 					reqd: 1,
-					default: "Accessories",
+					default: default_item_group(),
 				},
 				{
 					fieldname: "barcode",
@@ -714,7 +755,7 @@
 				clear_dialog_error(dialog);
 				frappe.dom.freeze(__("Creating the item..."));
 				call_server("diva_guard.desk_api.create_item_with_opening_stock", {
-					item_code: values.item_code,
+					catalog_code: values.catalog_code,
 					item_name: values.item_name,
 					item_group: values.item_group,
 					barcode: values.barcode || "",
@@ -733,14 +774,17 @@
 							item_name: item.item_name,
 							qty: values.quantity,
 							uom: "Dozen",
-							conversion_factor: PCS_PER_DOZEN,
+							// DEC-172: Dozen is the stock UOM, so the factor is 1.
+							// A factor of 12 made the line post 12x the stock.
+							conversion_factor: 1,
+							stock_qty: values.quantity,
 							rate: rate,
 						});
 						if (values.warehouse) row.warehouse = values.warehouse;
 						frm.refresh_field("items");
 						if (values.print_label) print_item_label(item);
 						frappe.show_alert({
-							message: __("Item {0} added", [item.item_code]),
+							message: __("Item {0} added", [item.catalog_code || item.item_code]),
 							indicator: "green",
 						});
 					})
@@ -794,8 +838,36 @@
 	// Apply the values handed over by "Edit in full" (DEC-100) once, on the new
 	// Item form. The new-tab path reads localStorage (the same-tab path uses
 	// frappe.route_options); a stale handoff older than two minutes is ignored.
+	const PRICE_UOM_LABELS = {
+		Dozen: {
+			standard_rate: __("Selling Price (EGP/Dozen)"),
+			custom_buying_price: __("Buying Price (EGP/Dozen)"),
+			custom_wholesale_price: __("Wholesale Price (EGP/Dozen)"),
+		},
+		Nos: {
+			standard_rate: __("Selling Price (EGP/Nos)"),
+			custom_buying_price: __("Buying Price (EGP/Nos)"),
+			custom_wholesale_price: __("Wholesale Price (EGP/Nos)"),
+		},
+	};
+
+	function apply_price_uom_labels(frm) {
+		const key = frm.doc.custom_price_uom === "Nos" ? "Nos" : "Dozen";
+		const labels = PRICE_UOM_LABELS[key];
+		Object.keys(labels).forEach((fieldname) => {
+			frm.set_df_property(fieldname, "label", labels[fieldname]);
+		});
+	}
+
+	frappe.ui.form.on("Item", {
+		custom_price_uom(frm) {
+			apply_price_uom_labels(frm);
+		},
+	});
+
 	frappe.ui.form.on("Item", {
 		refresh(frm) {
+			apply_price_uom_labels(frm);
 			// Frappe hides the autoname field once the doc is saved (form.js:
 			// autoname = "field:item_code"); the owner wants the code visible
 			// on the Item form, so bring it back.
@@ -811,6 +883,7 @@
 				frm.add_custom_button(__("Print Label"), () =>
 					print_label_dialog({
 						item_code: frm.doc.item_code || frm.doc.name,
+						catalog_code: frm.doc.custom_catalog_code || "",
 						barcode: frm.doc.custom_barcode,
 						opening_stock: frm.doc.opening_stock,
 					})
@@ -947,7 +1020,7 @@
 					fieldtype: "Link",
 					options: "Mode of Payment",
 					reqd: 1,
-					default: DEFAULT_PAYMENT_MODE,
+					default: default_payment_mode(),
 				},
 				{ fieldname: "reference_no", label: __("Reference No"), fieldtype: "Data" },
 				{
@@ -1080,7 +1153,7 @@
 					`<tr><td style="width:110px"><kbd>${key}</kbd></td><td>${label}</td></tr>`
 			)
 			.join("")}</table>`;
-		frappe.msgprint({ title: __("Diva shortcuts"), message: html, wide: true });
+		frappe.msgprint({ title: __("Dukkan shortcuts"), message: html, wide: true });
 	}
 
 	// Tab accepts the first open Link suggestion instead of leaving the field.
@@ -1249,6 +1322,7 @@
 					print_labels_dialog(
 						rows.map((row) => ({
 							item_code: row.name,
+							catalog_code: row.custom_catalog_code || "",
 							barcode: row.custom_barcode,
 							opening_stock:
 								(opening && opening[row.name]) || row.opening_stock || 0,
@@ -1264,6 +1338,28 @@
 				type: "Field",
 				df: { fieldname: "left_stock", label: __("Left stock"), fieldtype: "Float" },
 			});
+		}
+		// Employee-facing catalog code right after the internal ID (DEC-145);
+		// duplicates stay on separate rows, distinguished by name/UOM/stock.
+		if (
+			!(listview.columns || []).some(
+				(column) => column.df && column.df.fieldname === "custom_catalog_code"
+			)
+		) {
+			const catalog_column = {
+				type: "Field",
+				df: {
+					fieldname: "custom_catalog_code",
+					label: __("Item Code"),
+					fieldtype: "Data",
+					width: 130,
+				},
+			};
+			const code_index = (listview.columns || []).findIndex(
+				(column) => column.df && column.df.fieldname === "item_code"
+			);
+			if (code_index >= 0) listview.columns.splice(code_index + 1, 0, catalog_column);
+			else listview.columns.push(catalog_column);
 		}
 		if (listview.header) listview.render_header(true);
 		const original_refresh = listview.refresh.bind(listview);
@@ -1348,7 +1444,9 @@
 			});
 	}
 
-	// DEC-131: one combined main workspace, role-appropriate sections.
+	// DEC-132: the Dukkan action bands were removed by DEC-139 (the whole
+	// Overview is one Custom Block now), so only the workspace link cards the
+	// user's roles do not cover stay hidden. Permissions stay server-side.
 	// Frappe gates whole workspaces by role, so card sections are shown or
 	// hidden cosmetically by the roles the signed-in user already holds;
 	// server permissions on the linked documents remain the real boundary
@@ -1357,16 +1455,15 @@
 	// Manager always sees everything. Card hiding is scoped to the Diva
 	// workspaces only; the shortcut new-tab behaviour above applies to
 	// every workspace (DEC-122 amended), so the two gates stay separate.
-	const DIVA_CARD_WORKSPACES = new Set(["Diva Store", "Diva Reports", "Diva Guard"]);
+	const DIVA_CARD_WORKSPACES = new Set(["Dukkan", "Dukkan Reports", "Dukkan Guard"]);
 	const CARD_ROLES = {
 		Sales: ["Sales Manager", "Sales User", "POSNext Cashier", "Accounts Manager", "Accounts User"],
-		Purchasing: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User"],
-		Store: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Sales Manager", "Sales User"],
+		Purchasing: ["Purchase Manager", "Purchase User", "Stock Manager", "Stock User", "Accounts Manager"],
+		Inventory: ["Stock Manager", "Stock User", "Purchase Manager", "Purchase User", "Sales Manager", "Sales User", "Accounts Manager"],
+		Accounts: ["Accounts Manager", "Accounts User", "Sales Manager", "Purchase Manager"],
+		Reports: ["Accounts Manager", "Accounts User", "Sales Manager", "Stock Manager"],
 		Guard: ["Sales Manager", "Purchase Manager", "Stock Manager", "Accounts Manager", "Accounts User"],
 		Configuration: ["Accounts Manager"],
-		"Financial Reports": ["Accounts Manager", "Accounts User", "Sales Manager"],
-		"Stock Reports": ["Stock Manager", "Stock User", "Purchase Manager"],
-		Setup: ["Accounts Manager"],
 		System: [],
 	};
 
@@ -1384,6 +1481,39 @@
 		});
 	}
 
+	// DEC-139: the Dukkan Overview is a Custom Block rendered inside the
+	// workspace, so it needs the page to use the full width and the block to
+	// sit edge to edge. The route class is the only scope for those two CSS
+	// resets; every other Desk route keeps the stock layout.
+	// DEC-142: one theme for every Diva-made Desk surface — the dashboard
+	// and analytics blocks, the Reports/Guard workspaces, and the six
+	// settings pages. `divaflow-route` gets the shared width/canvas;
+	// `diva-block-route` additionally owns the page edge-to-edge (blocks).
+	const DIVA_WORKSPACES = new Set(["Dukkan", "Dukkan Analytics", "Dukkan Reports", "Dukkan Guard"]);
+	const DIVA_BLOCK_WORKSPACES = new Set(["Dukkan", "Dukkan Analytics"]);
+	const DIVA_PAGES = new Set([
+		"dukkan-settings",
+		"diva-reports-settings",
+		"diva-product-info-settings",
+		"diva-guard-config",
+		"diva-license-settings",
+		"diva-telegram-settings",
+		"diva-item-import",
+		"diva-ops",
+		"diva-invoices",
+	]);
+
+	function sync_divaflow_route() {
+		const route = (frappe.get_route && frappe.get_route()) || [];
+		const on_workspace = route[0] === "Workspaces" && DIVA_WORKSPACES.has(route[1]);
+		const on_page = DIVA_PAGES.has(route[0]) || DIVA_PAGES.has(route[1]);
+		document.body.classList.toggle("divaflow-route", on_workspace || on_page);
+		document.body.classList.toggle(
+			"diva-block-route",
+			route[0] === "Workspaces" && DIVA_BLOCK_WORKSPACES.has(route[1])
+		);
+	}
+
 	function schedule_workspace_shortcuts() {
 		let tries = 0;
 		// The workspace renders in several passes; re-apply while it settles.
@@ -1391,6 +1521,7 @@
 			tries += 1;
 			decorate_workspace_shortcuts();
 			hide_workspace_cards_by_role();
+			sync_divaflow_route();
 			if (tries >= 30) clearInterval(timer);
 		}, 700);
 	}
@@ -1398,6 +1529,7 @@
 	if (frappe.router && typeof frappe.router.on === "function") {
 		frappe.router.on("change", schedule_workspace_shortcuts);
 	}
+	sync_divaflow_route();
 	schedule_workspace_shortcuts();
 
 })();

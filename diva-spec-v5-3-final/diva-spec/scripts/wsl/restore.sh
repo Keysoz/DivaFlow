@@ -1,5 +1,5 @@
 #!/bin/bash
-# Restore a Diva Store backup folder (PROD-05).
+# Restore a Dukkan backup folder (PROD-05).
 #
 # Usage: /opt/diva/restore.sh /path/to/backup-folder
 # The folder is the one produced by `install.ps1 -Action Backup`: it contains

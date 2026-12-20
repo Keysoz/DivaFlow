@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Build the single-file Diva Store installer (PROD-05, DEC-109).
+# Build the single-file Dukkan installer (PROD-05, DEC-109, DEC-161).
 #
 # Produces:
-#   dist/installer/DivaStore-Setup-<version>.exe
-#   dist/installer/DivaStore-Setup-<version>.exe.sha256
+#   dist/installer/Dukkan-Setup-<version>.exe
+#   dist/installer/Dukkan-Setup-<version>.exe.sha256
 #
 # The .exe is a 7-Zip self-extractor containing the Windows scripts, the
 # Debian+Docker WSL2 rootfs and every container image. It needs no network.
@@ -49,7 +49,7 @@ GUARD_KEY="$(sed -n 's/^PUBLIC_KEY_HEX = "\([0-9a-f]*\)"/\1/p' \
 [[ "$GUARD_KEY" != "$DEV_PUBLIC_KEY_HEX" ]] || {
     echo "REFUSING TO BUILD: the embedded public key is the DEC-116 development pair." >&2
     echo "Restore the production pair (or rotate deliberately with the real vendor key) in" >&2
-    echo "apps/diva_guard/diva_guard/licensing.py, then rebuild diva-store:latest and" >&2
+    echo "apps/diva_guard/diva_guard/licensing.py, then rebuild dukkan:latest and" >&2
     echo "reissue customer keys if the rotation is kept." >&2
     exit 1
 }
@@ -57,11 +57,11 @@ GUARD_KEY="$(sed -n 's/^PUBLIC_KEY_HEX = "\([0-9a-f]*\)"/\1/p' \
 SFX="$ROOT/infra/sfx/7zSD.sfx"
 [[ -f "$SFX" ]] || { echo "Missing SFX module: $SFX" >&2; exit 1; }
 
-echo "==> Diva Store installer $VERSION"
+echo "==> Dukkan installer $VERSION"
 
-if [[ "$REBUILD" == "1" ]] || ! docker image inspect diva-store:latest >/dev/null 2>&1; then
-    echo "==> Building diva-store:latest"
-    docker build -f "$ROOT/infra/images/store/Dockerfile" -t diva-store:latest "$ROOT"
+if [[ "$REBUILD" == "1" ]] || ! docker image inspect dukkan:latest >/dev/null 2>&1; then
+    echo "==> Building dukkan:latest"
+    docker build -f "$ROOT/infra/images/store/Dockerfile" -t dukkan:latest "$ROOT"
 fi
 
 if [[ "$REBUILD" == "1" ]] || ! docker image inspect diva-wsl-rootfs:latest >/dev/null 2>&1; then
@@ -87,7 +87,7 @@ docker rm diva-rootfs-export >/dev/null
 
 echo "==> Saving container images"
 docker save -o "$PAYLOAD/images.tar" \
-    diva-store:latest \
+    dukkan:latest \
     mariadb:11.8 \
     redis:6.2-alpine
 
@@ -104,18 +104,39 @@ cp "$ROOT/scripts/build-assets.sh" "$PAYLOAD/build-assets.sh"
 # The setup wizard template is patched at install time so an open page requests
 # a fresh setup token instead of failing after the one-hour token TTL.
 cp "$ROOT/apps/diva_guard/diva_guard/www/diva-setup.html" "$PAYLOAD/diva-setup.html"
+# Debian/Windows 10 systemd-free start path, copied into an existing distro on
+# upgrade because WSL import does not replace an already-imported distro.
+cp "$ROOT/scripts/wsl/start.sh" "$PAYLOAD/start.sh"
+
+EXPECTED_PAYLOAD=(
+    install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
+    build-assets.sh diva-setup.html start.sh rootfs.tar images.tar
+)
+
+echo "==> Checking the payload before compressing"
+for name in "${EXPECTED_PAYLOAD[@]}"; do
+    if [[ ! -s "$PAYLOAD/$name" ]]; then
+        echo "Payload file missing or empty: $name" >&2
+        exit 1
+    fi
+done
+tar -tf "$PAYLOAD/rootfs.tar" opt/diva/start.sh >/dev/null 2>&1 || {
+    echo "rootfs.tar does not contain opt/diva/start.sh" >&2
+    exit 1
+}
 
 (
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
-        build-assets.sh diva-setup.html rootfs.tar images.tar > SHA256SUMS
+        build-assets.sh diva-setup.html start.sh rootfs.tar images.tar > SHA256SUMS
+    sha256sum -c SHA256SUMS >/dev/null
 )
 
 echo "==> Compressing the payload (this is the long step)"
 rm -f "$DIST/payload.7z"
 (cd "$PAYLOAD" && 7z a -t7z -mx=5 -ms=on -bd "$DIST/payload.7z" ./* >/dev/null)
 
-EXE="$DIST/DivaStore-Setup-$VERSION.exe"
+EXE="$DIST/Dukkan-Setup-$VERSION.exe"
 cat "$SFX" "$ROOT/infra/sfx/config.txt" "$DIST/payload.7z" > "$EXE"
 rm -f "$DIST/payload.7z"
 

@@ -158,7 +158,7 @@ Seeded with `scripts/seed_dev_users.py` (synthetic accounts; password from `DIVA
 
 ## 7. Print formats (E-15, dev site)
 
-- Five bilingual Jinja print formats are stored as `Print Format` data and applied by `infra/erpnext-config` (idempotent; re-run 0 changes): `Diva Sales Invoice A4`, `Diva Receipt 80mm` (Sales Invoice), `Diva Payment Receipt` (Payment Entry), `Diva Customer Statement` (Customer) and `Diva Supplier Statement` (Supplier).
+- Five bilingual Jinja print formats are stored as `Print Format` data and applied by `infra/erpnext-config` (idempotent; re-run 0 changes): `Diva Sales Invoice A4`, `Dukkan Receipt 80mm` (Sales Invoice), `Diva Payment Receipt` (Payment Entry), `Diva Customer Statement` (Customer) and `Diva Supplier Statement` (Supplier).
 - Templates live in `infra/erpnext-config/print_formats/` and show Arabic primary with English second lines, `EGP` amounts (currency symbol set to `EGP`), the line UOM (Dozen or Nos), totals, paid/outstanding and payment allocations.
 - Verified with synthetic data: A4 and 80 mm browser renders (`ACC-SINV-2026-00007`, 2 Dozen × EGP 1,248 = EGP 2,496, unpaid) show the correct customer, item, UOM, amounts and RTL direction; the payment receipt renders `ACC-PAY-2026-00001`.
 - Statements list posted invoices and payments with totals/outstanding and accept optional `from_date`/`to_date` parameters; verified for `Bulk Customer 02` (EGP 2,496 outstanding) and `Bulk Supplier 1` (purchase invoice `ACC-PINV-2026-00001`).
@@ -235,8 +235,8 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
 
 ## 16. Desk organization and store analytics (ENH-E-02, dev site)
 
-- The Desk **Apps** screen now shows five tiles: ERPNext, **Diva** (`custom_reports`, green bar-chart icon), **Diva Guard** (blue shield icon), **POS Next** (teal terminal icon, tracked patch 0012) and Framework. Verified in a headless browser at `/apps`; the tiles use embedded SVG data-URI logos, so no asset build is needed for the icons.
-- Workspaces: `/app/diva-store`, `/app/diva-reports` and `/app/diva-guard`. Each renders its number cards, charts, shortcuts and link cards. Diva Store has six cards (today/month sales, receivables, stock value, active customers, payables) and seven charts (sales trend, item group, warehouse, payment modes, top customers, top suppliers, receivables ageing); Diva Reports has three cards and five charts; Diva Guard has three cards and one chart.
+- The Desk **Apps** screen now shows five tiles: ERPNext, **Diva** (`custom_reports`, green bar-chart icon), **Dukkan Guard** (blue shield icon), **POS Next** (teal terminal icon, tracked patch 0012) and Framework. Verified in a headless browser at `/apps`; the tiles use embedded SVG data-URI logos, so no asset build is needed for the icons.
+- Workspaces: `/app/dukkan`, `/app/dukkan-reports` and `/app/dukkan-guard`. Each renders its number cards, charts, shortcuts and link cards. Dukkan has six cards (today/month sales, receivables, stock value, active customers, payables) and seven charts (sales trend, item group, warehouse, payment modes, top customers, top suppliers, receivables ageing); Dukkan Reports has three cards and five charts; Dukkan Guard has three cards and one chart.
 - Amounts use **EGP** (cards and charts); count-only cards/chart show plain numbers. The top customers/suppliers and item-group charts use `number_of_groups` so their legends fit. Ageing charts are custom report charts with `currency=EGP` and use the full width.
 - `infra/erpnext-config/desk.yaml` declares the charts, cards and workspaces; `apply_desk.py` created them. Re-running both config scripts reports **0 changes** (`apply.py` 169 no-op, `apply_desk.py` 21 no-op). Unused standard workspaces (Assets, Quality, Projects, Support, Website, CRM, Build, Manufacturing) are hidden through `config.yaml`.
 - Verified chart data from the server: sales trend last 12 months, item groups (Consumable/Products/Rest), payment modes (Cash/InstaPay), top customers, top suppliers, sales by warehouse, overrides by status (Pending/Used). Cards: today 481, month 26,041, receivables 2,652, stock value 234,301.40, active customers 10, payables 24,000, pending approvals 47, overrides 56, active rules 12.
@@ -378,8 +378,8 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
 
 ## 29. App tiles are role-based, not admin-only (ENH-E-05 / DEC-101, dev site)
 
-- **Root cause:** `diva_guard`, `custom_reports` and `pos_next` all used `has_permission: frappe.permissions.check_app_permission`, which returns True only for System Managers. Other users could not switch into the Diva / POS Next app context, so the public Diva Store / Reports / Guard workspaces were unreachable for them.
-- **Fix:** `diva_guard.permissions.can_use_pos_or_diva` (cashier + managers) drives the **Diva** and **POS Next** tiles; `can_manage_diva_guard` (managers only) drives **Diva Guard**. POS Next uses its own `pos_next.permissions.can_use_pos_app` via tracked patch **0017**. `diva_guard.setup.ensure_desk_permissions` grants the **Sales User** role read on Sales Invoice and Payment Entry (idempotent, `frappe.permissions.add_permission`).
+- **Root cause:** `diva_guard`, `custom_reports` and `pos_next` all used `has_permission: frappe.permissions.check_app_permission`, which returns True only for System Managers. Other users could not switch into the Diva / POS Next app context, so the public Dukkan / Reports / Guard workspaces were unreachable for them.
+- **Fix:** `diva_guard.permissions.can_use_pos_or_diva` (cashier + managers) drives the **Diva** and **POS Next** tiles; `can_manage_diva_guard` (managers only) drives **Dukkan Guard**. POS Next uses its own `pos_next.permissions.can_use_pos_app` via tracked patch **0017**. `diva_guard.setup.ensure_desk_permissions` grants the **Sales User** role read on Sales Invoice and Payment Entry (idempotent, `frappe.permissions.add_permission`).
 - **Verified (fresh process per user, because `frappe.apps.get_apps` is request-cached):**
   - `Administrator` -> `erpnext, pos_next, diva_guard, custom_reports`
   - `cashier@diva.test` (Sales User, Stock User, POSNext Cashier) -> `erpnext, pos_next, custom_reports`
@@ -393,7 +393,7 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
 - **Coverage:** `infra/erpnext-config/config.yaml` gained **104 Translation records**: the 11 missing `diva_desk` strings, the 51 `diva_guard` server messages, and the trading terms where ERPNext's `ar.po` was missing or mistranslated. Verified live: `Item → صنف`, `Amount → المبلغ` (was كميه), `Due Date → تاريخ الاستحقاق` (was بسبب تاريخ), `Draft → مسودة` (was مشروع), `Shift → وردية` (was يحول), `Nos → قطعة` (was لا), `Dozen → دستة`, `Warehouse → مخزن`, `Item Group → مجموعة الأصناف`.
 - **Screenshot:** the Sales Invoice form shows Arabic for the header, tabs, series, posting date, customer, items, barcode scan, and the grid columns `صنف / كمية / السعر / المبلغ / مخزن`, with `الإجمالي` and `على المبيعات والرسوم`.
 - **Guard:** `tests/config/test_i18n_coverage.py` extracts every `__()` in `diva_desk.js` and every `_()` in `diva_guard` and fails if one is missing from the Translation records or the `ar_po_allowlist.txt` (5 strings already covered by `ar.po`). It also asserts the corrected trading terms exist.
-- **Number abbreviations:** the number cards keep the Latin `K`/`M`/`B`/`T` (ar.po mapped them to ك/م/ب/تي). Translation records with context `Number system`; live check: `EGP 461.77 K` and `EGP 57.36 K` on Diva Store.
+- **Number abbreviations:** the number cards keep the Latin `K`/`M`/`B`/`T` (ar.po mapped them to ك/م/ب/تي). Translation records with context `Number system`; live check: `EGP 461.77 K` and `EGP 57.36 K` on Dukkan.
 - **Checks:** `make lint` clean (159 files formatted, mypy 47 files); `make test` **240 passed, 4 skipped**; `apply.py` applied 99 + 5 changes then re-runs 0 (idempotent).
 
 ## 31. Product Info page and the app registry (DEC-95 / DEC-103, dev site)
@@ -401,9 +401,9 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
 - **Root cause of the reported errors:** the dev stack's configurator rebuilt `sites/apps.txt`
   from its own image on every `compose up`; the image only contains `frappe` + `erpnext`, so
   `pos_next`, `diva_guard`, `diva_desk` and `custom_reports` were silently unregistered.
-  Symptoms and fixes: Diva Guard form 404 (`الوحدة Diva Guard غير موجودة` on
+  Symptoms and fixes: Dukkan Guard form 404 (`الوحدة Dukkan Guard غير موجودة` on
   `getdoctype Diva Override Approval`), `/product_info` 500 (`TemplateNotFound:
-  www/product_info.html`), Diva Store charts failing (NaN SVG paths), and the website-search
+  www/product_info.html`), Dukkan charts failing (NaN SVG paths), and the website-search
   job dying with `ModuleNotFoundError: No module named 'pos_next'`.
 - **Durable fix:** `scripts/start-dev-erpnext.sh` patches the `pwd.yml` configurator line to
   `[ -f sites/apps.txt ] || ls -1 apps > sites/apps.txt;` and `scripts/ensure-apps-registered.sh`
@@ -427,27 +427,27 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
 - **Checks:** `make lint` clean; `make test` **248 passed, 4 skipped** (8 new contract tests
   in `tests/config/test_product_info_and_registry.py`).
 
-## 32. Desk apps screen and the Diva Store login landing (DEC-104, dev site)
+## 32. Desk apps screen and the Dukkan login landing (DEC-104, dev site)
 
 - **Apps screen:** `frappe.apps.get_apps()` only lists apps that declare
-  `add_to_apps_screen`. The Diva Guard block was removed from `diva_guard/hooks.py` and
+  `add_to_apps_screen`. The Dukkan Guard block was removed from `diva_guard/hooks.py` and
   the POS Next tile through tracked patch **0018**
   (`infra/posnext-patches/v2.0.0/0018-feat-apps-keep-POS-Next-off-the-apps-screen.patch`,
   committed in the vendor checkout as `a4a0e3d`). A fresh request as Administrator returns
   `["erpnext", "custom_reports"]`; `frappe.get_hooks("add_to_apps_screen", app_name="pos_next")`
   and the same for `diva_guard` are empty in a fresh process.
-- **Still reachable:** the Diva Store dashboard has the **Open POS** tile (`/pos/`, POS Next
-  v1.17.0 loads) and the **Diva Guard** tile (`/app/diva-guard`). The Diva Guard workspace was
+- **Still reachable:** the Dukkan dashboard has the **Open POS** tile (`/pos/`, POS Next
+  v1.17.0 loads) and the **Dukkan Guard** tile (`/app/dukkan-guard`). The Dukkan Guard workspace was
   Administrator-only; `desk.yaml` now lists the manager set (`System Manager`, `Sales Manager`,
   `Sales Master Manager`, `Purchase Manager`, `Stock Manager`, `Accounts Manager`,
   `Accounts User`), applied through `apply_desk.py`, and the workspace opens for the account.
 - **Login landing:** the account `ahmed_ramadan` (username; docname `aadd12533@gmail.com`) gets
-  `default_workspace = Diva Store` and `default_app = custom_reports` through
+  `default_workspace = Dukkan` and `default_app = custom_reports` through
   `infra/erpnext-config/config.yaml` (`create: false`). Headless login lands on
-  `/desk/custom-reports/diva-store` and renders the Arabic Diva Store dashboard (tiles:
-  نقطة البيع، الأصناف، فواتير المبيعات، Diva Guard، إيصال استلام المشتريات، فاتورة شراء،
+  `/desk/custom-reports/dukkan` and renders the Arabic Dukkan dashboard (tiles:
+  نقطة البيع، الأصناف، فواتير المبيعات، Dukkan Guard، إيصال استلام المشتريات، فاتورة شراء،
   العملاء، الموردون، معلومات الصنف، كشف حساب العميل/المورد) with the apps menu listing only
-  **Diva Store** and **Diva Reports**.
+  **Dukkan** and **Dukkan Reports**.
 - **Roles:** the new additive `user_roles` section of `apply.py` added `POSNext Cashier`,
   `Sales User`, `Stock User`, `Purchase User` without touching the 8 roles the account already
   held. Re-runs: `apply.py` **0 changes**, `apply_desk.py` **0 changes**.
@@ -457,40 +457,40 @@ Verified with a headless browser: `/app/dashboard-view/Selling` loads and render
   `tests/config/test_apply_plan.py` and `tests/config/test_owner_access.py`, plus the updated
   app-visibility contract).
 
-## 33. Admin sees every app, everyone else ERPNext + Diva Store (DEC-105, dev site)
+## 33. Admin sees every app, everyone else ERPNext + Dukkan (DEC-105, dev site)
 
-- **Tiles:** the Diva Guard tile is back with `has_permission` ->
+- **Tiles:** the Dukkan Guard tile is back with `has_permission` ->
   `diva_guard.permissions.can_see_admin_apps` (Administrator or System Manager); the POS Next
-  tile carries the same rule through tracked patch **0019**; the Diva Store tile has no permission
+  tile carries the same rule through tracked patch **0019**; the Dukkan tile has no permission
   callback so every desk user sees it.
 - **Live check, fresh request per user:**
   - Administrator: `["erpnext", "pos_next", "diva_guard", "custom_reports"]`.
   - `ahmed_ramadan` (holds manager roles, not System Manager): `["erpnext", "custom_reports"]`.
-- **Staff path unchanged:** the Diva Store dashboard keeps the **Open POS** (`/pos/`) and
-  **Diva Guard** (`/app/diva-guard`) tiles, and the direct routes still work.
+- **Staff path unchanged:** the Dukkan dashboard keeps the **Open POS** (`/pos/`) and
+  **Dukkan Guard** (`/app/dukkan-guard`) tiles, and the direct routes still work.
 - **Checks:** `make lint` clean; `make test` **256 passed, 4 skipped**; patch 0019 committed in the
   vendor checkout (`65cdc59`) and matches HEAD (`git apply --check --reverse`).
 
 ## 34. Non-admin login landing (DEC-106, dev site)
 
-> **DEC-122 supersedes the URL form.** The short `/desk/diva-store` is now canonical (the
-> `/desk/custom-reports/diva-store` values recorded below resolve identically through the
+> **DEC-122 supersedes the URL form.** The short `/desk/dukkan` is now canonical (the
+> `/desk/custom-reports/dukkan` values recorded below resolve identically through the
 > module-scoped form). The hook, the app-screen routes and the `desk.yaml` shortcut URLs were
 > updated; the behaviour is unchanged.
 
 - **Hook:** `diva_guard.home.get_website_user_home_page` returns
-  `/desk/custom-reports/diva-store` for every account that is not the Administrator and does
+  `/desk/custom-reports/dukkan` for every account that is not the Administrator and does
   not hold **System Manager**; it returns `None` for those two so they keep `/desk`. Wired as
   `get_website_user_home_page` in `diva_guard/hooks.py`.
 - **Why not a user field:** Frappe's `get_home_page()` lets `User.default_workspace` win over the
   hook, and a per-user record would not cover new staff. The field is explicitly emptied for
   `ahmed_ramadan` in `config.yaml` so the hook applies.
 - **Function check (one fresh process):** `Administrator -> None`, `Guest -> None`,
-  `cashier@diva.test -> /desk/custom-reports/diva-store`,
-  `manager@diva.test -> /desk/custom-reports/diva-store`,
-  `aadd12533@gmail.com -> /desk/custom-reports/diva-store`.
-- **Headless:** login as `ahmed_ramadan` ends on `http://localhost:8080/desk/custom-reports/diva-store`
-  (Diva Store visible); login as `Administrator` still ends on `http://localhost:8080/desk`.
+  `cashier@diva.test -> /desk/custom-reports/dukkan`,
+  `manager@diva.test -> /desk/custom-reports/dukkan`,
+  `aadd12533@gmail.com -> /desk/custom-reports/dukkan`.
+- **Headless:** login as `ahmed_ramadan` ends on `http://localhost:8080/desk/custom-reports/dukkan`
+  (Dukkan visible); login as `Administrator` still ends on `http://localhost:8080/desk`.
 - **Checks:** `make lint` clean; `make test` **258 passed, 4 skipped**.
 
 ## 35. Supplier/Customer quick entry defaults (DEC-107, dev site)

@@ -4,7 +4,7 @@ The only component that talks to ERPNext. Every endpoint except /health requires
 a bearer token; POS Next talks to ERPNext directly on the store LAN.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -33,9 +33,24 @@ from local_api.models import (
     ItemResponse,
     ItemSummary,
     LabelResponse,
+    OpsAllocation,
+    OpsCollectRequest,
+    OpsCollectResponse,
+    OpsCountRequest,
+    OpsCountResponse,
+    OpsExpenseRequest,
+    OpsExpenseResponse,
+    OpsLine,
+    OpsReceiveRequest,
+    OpsReceiveResponse,
+    OpsTransferRequest,
+    OpsTransferResponse,
 )
 from local_api.settings import get_settings
 from rules_engine import (
+    LEGACY_WAREHOUSE_BASES,
+    PRICE_LIST_SELLING,
+    WAREHOUSE_IN_TRANSIT,
     BarcodeError,
     LowStockItem,
     StockRow,
@@ -46,13 +61,42 @@ from rules_engine import (
     summarise_day,
     validate_discount,
     validate_moq,
+    warehouse_matches,
 )
 from rules_engine import (
     business_date as cairo_business_date,
 )
 from rules_engine.low_stock import PiecesPerUnit
+from rules_engine.payment_allocation import AllocationError, PayableInvoice, allocate_payment
+from rules_engine.units import is_whole_dozen
 
-app = FastAPI(title="Diva Local API")
+LEGACY_SELLING_PRICE_LIST = "Standard Selling"
+
+
+def _selling_price(client: ErpNextClient, item_code: str, uom: str) -> Decimal | None:
+    """Read the selling price, trying Arabic first and legacy English next."""
+    rate = client.get_price_list_rate(item_code, PRICE_LIST_SELLING, uom)
+    if rate is None:
+        rate = client.get_price_list_rate(item_code, LEGACY_SELLING_PRICE_LIST, uom)
+    return rate
+
+
+def _resolve_configured_warehouses(available: list[str], configured: list[str]) -> list[str]:
+    """Prefer Arabic warehouse names, falling back to legacy bases if needed."""
+    resolved: list[str] = []
+    for name in configured:
+        if any(warehouse_matches(item, name) for item in available):
+            resolved.append(name)
+            continue
+        legacy = LEGACY_WAREHOUSE_BASES.get(name)
+        if legacy and any(warehouse_matches(item, legacy) for item in available):
+            resolved.append(legacy)
+        else:
+            resolved.append(name)
+    return resolved
+
+
+app = FastAPI(title="Dukkan Local API")
 
 
 @app.get("/health")
@@ -160,6 +204,7 @@ def _low_stock_report(
 ) -> tuple[list[str], list[str], set[str], list[LowStockItem]]:
     """Compute the low-stock report once, for the alert and the daily summary."""
     available = [str(row["name"]) for row in client.get_warehouses()]
+    configured = _resolve_configured_warehouses(available, configured)
     matched, missing = select_warehouses(available, configured)
     bins = client.get_bin_rows(matched) if matched else []
     codes = sorted({str(row["item_code"]) for row in bins})
@@ -345,7 +390,7 @@ def item_by_barcode(barcode: str, client: ErpNextClient = Depends(get_client)) -
     if item is None:
         raise HTTPException(status_code=404, detail=f"no item for barcode {barcode}")
     item_code = str(item["item_code"])
-    rate = client.get_price_list_rate(item_code, "Standard Selling", "Dozen")
+    rate = _selling_price(client, item_code, "Dozen")
     stock = client.get_bin(item_code)
     return ItemResponse(
         item_code=item_code,
@@ -358,8 +403,21 @@ def item_by_barcode(barcode: str, client: ErpNextClient = Depends(get_client)) -
     )
 
 
+def _item_prices(client: ErpNextClient, codes: list[str]) -> dict[str, dict[str, Decimal]]:
+    """Read selling prices, Arabic price list first then legacy English."""
+    if not codes:
+        return {}
+    prices = client.get_item_prices(codes, PRICE_LIST_SELLING)
+    missing = [code for code in codes if not prices.get(code)]
+    if missing:
+        legacy = client.get_item_prices(missing, LEGACY_SELLING_PRICE_LIST)
+        for code, values in legacy.items():
+            prices.setdefault(code, values)
+    return prices
+
+
 def _prices_for(client: ErpNextClient, item_code: str) -> dict[str, str | None]:
-    prices = client.get_item_prices([item_code]).get(item_code, {})
+    prices = _item_prices(client, [item_code]).get(item_code, {})
     return {
         "price_dozen": str(prices["Dozen"]) if "Dozen" in prices else None,
         "price_nos": str(prices["Nos"]) if "Nos" in prices else None,
@@ -384,7 +442,7 @@ def list_items(
     limit = max(1, min(limit, 100))
     items = client.get_items(search=search, limit=limit)
     codes = [str(item.get("item_code") or item.get("name")) for item in items]
-    prices = client.get_item_prices(codes)
+    prices = _item_prices(client, codes)
     bins = client.get_bins(codes)
     result: list[ItemSummary] = []
     for item in items:
@@ -501,7 +559,7 @@ def label_data(
     if not barcodes:
         raise HTTPException(status_code=404, detail=f"no {uom} barcode for {item_code}")
     barcode = str(barcodes[0]["barcode"])
-    price = client.get_price_list_rate(item_code, "Standard Selling", uom)
+    price = _selling_price(client, item_code, uom)
     return LabelResponse(
         item_code=item_code,
         item_name=str(item.get("item_name") or item_code),
@@ -542,3 +600,292 @@ def evaluate_counter(request: CounterRequest) -> CounterResponse:
         violations=violations,
         audits=audits,
     )
+
+
+# --- Ops writes (E-12/E-13) -------------------------------------------------
+# The Desk Ops page (diva_guard.ops_api) is the staff surface; these
+# endpoints are the same operations for machine clients (future Ops PWA)
+# through the typed adapter. Quantities are Dozen by default and rates
+# are per line UOM; money stays Decimal until the ERPNext document.
+
+
+def _ops_line(client: ErpNextClient, line: OpsLine, *, with_rate: bool) -> dict[str, object]:
+    item = client.get_item(line.item_code)
+    stock_uom = str(item.get("stock_uom") or "Dozen")
+    uom = line.uom or stock_uom
+    conversion = Decimal("1")
+    if uom != stock_uom:
+        raw_rows = item.get("uoms") or []
+        rows = [r for r in raw_rows if isinstance(r, dict)] if isinstance(raw_rows, list) else []
+        match = next((r for r in rows if str(r.get("uom")) == uom), None)
+        if match is None:
+            raise HTTPException(status_code=422, detail=f"item {line.item_code} has no {uom} unit")
+        conversion = Decimal(str(match.get("conversion_factor")))
+    if line.qty <= 0:
+        raise HTTPException(status_code=422, detail="qty must be greater than zero")
+    if uom == "Dozen" and not is_whole_dozen(line.qty):
+        raise HTTPException(status_code=422, detail="qty in Dozen must be a whole number")
+    resolved: dict[str, object] = {
+        "item_code": line.item_code,
+        "qty": float(line.qty),
+        "uom": uom,
+        "conversion_factor": float(conversion),
+    }
+    if with_rate:
+        if line.rate is None:
+            raise HTTPException(status_code=422, detail="rate is required for every line")
+        if line.rate < 0:
+            raise HTTPException(status_code=422, detail="rate cannot be negative")
+        resolved["rate"] = float(line.rate)
+    return resolved
+
+
+@app.post(
+    "/api/ops/receive",
+    dependencies=[Depends(require_token)],
+    response_model=OpsReceiveResponse,
+)
+def ops_receive(
+    payload: OpsReceiveRequest, client: ErpNextClient = Depends(get_client)
+) -> OpsReceiveResponse:
+    """Receive a local purchase (Purchase Invoice with Update Stock)."""
+    if not payload.items:
+        raise HTTPException(status_code=422, detail="at least one item line is required")
+    lines = []
+    for line in payload.items:
+        resolved = _ops_line(client, line, with_rate=True)
+        resolved["warehouse"] = payload.warehouse
+        lines.append(resolved)
+    doc: dict[str, object] = {
+        "supplier": payload.supplier,
+        "update_stock": 1,
+        "bill_no": payload.bill_no,
+        "items": lines,
+    }
+    if payload.company:
+        doc["company"] = payload.company
+    try:
+        created = client.create_purchase_invoice(doc)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502, detail=f"ERPNext rejected the purchase invoice: {exc}"
+        ) from exc
+    payment_entry: str | None = None
+    if payload.paid_amount > 0:
+        if not payload.paid_from_account or not payload.paid_to_account:
+            raise HTTPException(
+                status_code=422,
+                detail="paid_from_account and paid_to_account are required when paid_amount is set",
+            )
+        payment_doc: dict[str, object] = {
+            "payment_type": "Pay",
+            "party_type": "Supplier",
+            "party": payload.supplier,
+            "paid_from": payload.paid_from_account,
+            "paid_to": payload.paid_to_account,
+            "paid_amount": float(payload.paid_amount),
+            "received_amount": float(payload.paid_amount),
+            "reference_no": payload.reference_no,
+            "references": [
+                {
+                    "reference_doctype": "Purchase Invoice",
+                    "reference_name": created["name"],
+                    "allocated_amount": float(payload.paid_amount),
+                }
+            ],
+        }
+        if payload.company:
+            payment_doc["company"] = payload.company
+        if payload.payment_mode:
+            payment_doc["mode_of_payment"] = payload.payment_mode
+        payment = client.create_payment_entry(payment_doc)
+        payment_entry = str(payment.get("name") or "")
+    return OpsReceiveResponse(
+        purchase_invoice=str(created["name"]), payment_entry=payment_entry or None
+    )
+
+
+@app.post(
+    "/api/ops/transfer",
+    dependencies=[Depends(require_token)],
+    response_model=OpsTransferResponse,
+)
+def ops_transfer(
+    payload: OpsTransferRequest, client: ErpNextClient = Depends(get_client)
+) -> OpsTransferResponse:
+    """Move stock between warehouses; optionally via the transit warehouse."""
+    if payload.from_warehouse == payload.to_warehouse:
+        raise HTTPException(status_code=422, detail="source and destination must differ")
+    lines = [_ops_line(client, line, with_rate=False) for line in payload.items]
+
+    def _entry(source: str, target: str) -> str:
+        entry_lines = []
+        for line in lines:
+            entry_lines.append(
+                {
+                    **line,
+                    "s_warehouse": source,
+                    "t_warehouse": target,
+                }
+            )
+        entry_doc: dict[str, object] = {
+            "purpose": "Material Transfer",
+            "stock_entry_type": "Material Transfer",
+            "from_warehouse": source,
+            "to_warehouse": target,
+            "items": entry_lines,
+        }
+        if payload.company:
+            entry_doc["company"] = payload.company
+        try:
+            return str(client.create_stock_entry(entry_doc)["name"])
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502, detail=f"ERPNext rejected the stock entry: {exc}"
+            ) from exc
+
+    entries: list[str] = []
+    if payload.via_in_transit:
+        warehouse_names = [str(w.get("name", "")) for w in client.get_warehouses()]
+        in_transit = next(
+            (
+                name
+                for base in (
+                    WAREHOUSE_IN_TRANSIT,
+                    LEGACY_WAREHOUSE_BASES[WAREHOUSE_IN_TRANSIT],
+                )
+                for name in warehouse_names
+                if warehouse_matches(name, base)
+            ),
+            "",
+        )
+        if not in_transit:
+            raise HTTPException(status_code=422, detail="no transit warehouse exists")
+        entries.append(_entry(payload.from_warehouse, in_transit))
+        entries.append(_entry(in_transit, payload.to_warehouse))
+    else:
+        entries.append(_entry(payload.from_warehouse, payload.to_warehouse))
+    return OpsTransferResponse(stock_entries=entries)
+
+
+@app.post(
+    "/api/ops/count",
+    dependencies=[Depends(require_token)],
+    response_model=OpsCountResponse,
+)
+def ops_count(
+    payload: OpsCountRequest, client: ErpNextClient = Depends(get_client)
+) -> OpsCountResponse:
+    """Submit a Stock Reconciliation with the counted quantities."""
+    lines = []
+    for line in payload.items:
+        resolved = _ops_line(client, line, with_rate=False)
+        resolved["warehouse"] = payload.warehouse
+        valuation = client.get_bin_valuation(line.item_code, payload.warehouse)
+        resolved["valuation_rate"] = float(valuation or 0)
+        lines.append(resolved)
+    doc: dict[str, object] = {
+        "purpose": "Stock Reconciliation",
+        "set_warehouse": payload.warehouse,
+        "items": lines,
+    }
+    if payload.company:
+        doc["company"] = payload.company
+    try:
+        created = client.create_stock_reconciliation(doc)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502, detail=f"ERPNext rejected the stock reconciliation: {exc}"
+        ) from exc
+    return OpsCountResponse(stock_reconciliation=str(created["name"]))
+
+
+@app.post(
+    "/api/ops/collect",
+    dependencies=[Depends(require_token)],
+    response_model=OpsCollectResponse,
+)
+def ops_collect(
+    payload: OpsCollectRequest, client: ErpNextClient = Depends(get_client)
+) -> OpsCollectResponse:
+    """Collect a payment, allocated FIFO across outstanding invoices."""
+    rows = client.get_party_outstanding_invoices(payload.party_type, payload.party)
+    invoices = [
+        PayableInvoice(
+            name=str(row["name"]),
+            outstanding=Decimal(str(row["outstanding_amount"])),
+        )
+        for row in rows
+    ]
+    try:
+        result = allocate_payment(payload.amount, invoices)
+    except AllocationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    is_receive = payload.party_type == "Customer"
+    doc: dict[str, object] = {
+        "payment_type": "Receive" if is_receive else "Pay",
+        "party_type": payload.party_type,
+        "party": payload.party,
+        "paid_from": payload.party_account if is_receive else payload.cash_account,
+        "paid_to": payload.cash_account if is_receive else payload.party_account,
+        "paid_amount": float(payload.amount),
+        "received_amount": float(payload.amount),
+        "reference_no": payload.reference_no,
+        "references": [
+            {
+                "reference_doctype": "Sales Invoice" if is_receive else "Purchase Invoice",
+                "reference_name": alloc.name,
+                "allocated_amount": float(alloc.allocated),
+            }
+            for alloc in result.allocations
+            if alloc.allocated > 0
+        ],
+    }
+    if payload.company:
+        doc["company"] = payload.company
+    if payload.posting_date:
+        doc["posting_date"] = payload.posting_date
+    try:
+        created = client.create_payment_entry(doc)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502, detail=f"ERPNext rejected the payment entry: {exc}"
+        ) from exc
+    return OpsCollectResponse(
+        payment_entry=str(created["name"]),
+        allocations=[
+            OpsAllocation(invoice=alloc.name, allocated=alloc.allocated)
+            for alloc in result.allocations
+            if alloc.allocated > 0
+        ],
+    )
+
+
+@app.post(
+    "/api/ops/expense",
+    dependencies=[Depends(require_token)],
+    response_model=OpsExpenseResponse,
+)
+def ops_expense(
+    payload: OpsExpenseRequest, client: ErpNextClient = Depends(get_client)
+) -> OpsExpenseResponse:
+    """Record a petty expense as a submitted Journal Entry (E-10)."""
+    if payload.amount <= 0:
+        raise HTTPException(status_code=422, detail="amount must be greater than zero")
+    remark = f"DIVA-EXPENSE:{payload.category} {payload.remark}".strip()[:140]
+    doc: dict[str, object] = {
+        "voucher_type": "Journal Entry",
+        "user_remark": remark,
+        "accounts": [
+            {"account": payload.account, "debit_in_account_currency": float(payload.amount)},
+            {"account": payload.paid_from, "credit_in_account_currency": float(payload.amount)},
+        ],
+    }
+    if payload.company:
+        doc["company"] = payload.company
+    doc["posting_date"] = payload.posting_date or date.today().isoformat()
+    try:
+        created = client.create_journal_entry(doc)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"ERPNext rejected the expense: {exc}") from exc
+    return OpsExpenseResponse(journal_entry=str(created["name"]))

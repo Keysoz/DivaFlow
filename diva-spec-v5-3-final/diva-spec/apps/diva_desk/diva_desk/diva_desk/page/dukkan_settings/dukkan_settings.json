@@ -7,9 +7,9 @@
  "modified": "2026-12-10 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Diva Desk",
- "name": "diva-store-settings",
+ "name": "dukkan-settings",
  "owner": "Administrator",
- "page_name": "diva-store-settings",
+ "page_name": "dukkan-settings",
  "roles": [
   {
    "role": "System Manager"
@@ -19,5 +19,5 @@
  "standard": "Yes",
  "style": null,
  "system_page": 0,
- "title": "Diva Store settings"
+ "title": "Dukkan settings"
 }

@@ -1,13 +1,13 @@
-# Diva Store Production Package
+# Dukkan Production Package
 
-This document describes the complete Diva Store package for production deployment on Windows 11 Pro with Docker Desktop/WSL2.
+This document describes the complete Dukkan package for production deployment on Windows 11 Pro with Docker Desktop/WSL2.
 
 ## Package Overview
 
-The Diva Store package includes everything needed to run a complete retail POS system on a Windows PC:
+The Dukkan package includes everything needed to run a complete retail POS system on a Windows PC:
 
 - **ERPNext 16** - Core ERP system
-- **Diva Guard** - Server-side validation and business rules
+- **Dukkan Guard** - Server-side validation and business rules
 - **Diva Desk** - Frontend desk layer with Arabic localization
 - **Custom Reports** - Custom print formats for invoices and receipts
 - **POS Next** - Point of Sale system with Arabic support
@@ -19,7 +19,7 @@ The Diva Store package includes everything needed to run a complete retail POS s
 
 ```
 dist/
-├── diva-store-latest.tar.gz         # Docker image archive
+├── dukkan-latest.tar.gz         # Docker image archive
 ├── VERSION                          # Version identifier
 ├── SHA256SUMS                       # Checksums for verification
 ├── MANIFEST.txt                     # Package manifest
@@ -74,7 +74,7 @@ dist/
 
 2. **Extract Package**:
    ```bash
-   tar -xzf diva-store-latest.tar.gz
+   tar -xzf dukkan-latest.tar.gz
    cd dist
    ```
 
@@ -125,7 +125,7 @@ After setup, you can modify company details (except name and abbreviation after 
 
 #### Starting the System
 
-- On Windows: Double-click the "Diva Store" desktop icon
+- On Windows: Double-click the "Dukkan" desktop icon
 - The system will start Docker Desktop (if not running) and then the POS
 
 #### Backups
@@ -147,11 +147,11 @@ After setup, you can modify company details (except name and abbreviation after 
 ```
 Windows 11 22H2+
   ├─ Docker Desktop + WSL2
-  │    ├─ Debian distro "diva-store"
+  │    ├─ Debian distro "dukkan"
   │    │    ├─ Docker Engine CE + compose
   │    │    └─ MariaDB 11.8 + Redis 6.2
   │    └─ ERPNext 16 + Diva apps + POS Next
-  └─ Diva Store app (WPF + WebView2)
+  └─ Dukkan app (WPF + WebView2)
        ├─ Splash screen
        ├─ POS window
        └─ Tray icon
@@ -260,7 +260,7 @@ When reporting bugs, include:
 
 Submit feature requests to:
 - Email: features@diva.com
-- GitHub: https://github.com/diva/diva-store/issues
+- GitHub: https://github.com/diva/dukkan/issues
 
 ## License
 
@@ -285,4 +285,4 @@ See the `sources/` directory for source code and license details.
 ---
 
 For the latest updates and documentation, visit:
-https://diva-store.com/docs
+https://dukkan.com/docs

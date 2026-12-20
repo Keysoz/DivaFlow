@@ -1,6 +1,6 @@
-name: diva-store
+name: dukkan
 
-# Diva Store production stack (PROD-05).
+# Dukkan production stack (PROD-05).
 #
 # One site, `diva.local`, created on first start by the `create-site` job.
 # Everything runs offline from images bundled in the installer; nothing is
@@ -17,9 +17,17 @@ x-entrypoint: &entrypoint
   - --
 
 x-app: &app
-  image: diva-store:latest
+  image: dukkan:latest
   restart: unless-stopped
   entrypoint: *entrypoint
+  # DEC-135: wkhtmltopdf (server-side PDF) fetches assets from the site URL
+  # from inside the app containers. The site name must therefore resolve
+  # from here: diva.local reaches the frontend published on the host's
+  # HTTP_PORT via the host gateway. ("localhost" cannot be overridden in
+  # /etc/hosts — Docker keeps 127.0.0.1 first — so the configurator writes
+  # host_name http://diva.local:8080; see configure.sh.)
+  extra_hosts:
+    - "diva.local:host-gateway"
   volumes:
     - sites:/home/frappe/frappe-bench/sites
     - logs:/home/frappe/frappe-bench/logs
@@ -71,13 +79,16 @@ services:
 
   # Write the shared bench config once the database and Redis are reachable.
   configurator:
-    image: diva-store:latest
+    image: dukkan:latest
     restart: "no"
     entrypoint: *entrypoint
     command: ["/opt/diva/configure.sh"]
     environment:
       REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
       REDIS_QUEUE_PASSWORD: ${REDIS_QUEUE_PASSWORD}
+      # DEC-135: reachable from inside the app containers (extra_hosts in
+      # x-app), so wkhtmltopdf can fetch assets when generating PDFs.
+      SITE_HOST_NAME: ${SITE_HOST_NAME:-http://diva.local:8080}
     volumes:
       - sites:/home/frappe/frappe-bench/sites
     depends_on:
@@ -91,7 +102,7 @@ services:
   # Create the site once. Every step is guarded, so a resumed install continues
   # instead of failing on an existing site or app.
   create-site:
-    image: diva-store:latest
+    image: dukkan:latest
     restart: "no"
     entrypoint: *entrypoint
     command: ["/opt/diva/create-site.sh"]
@@ -143,7 +154,7 @@ services:
         condition: service_completed_successfully
 
   frontend:
-    image: diva-store:latest
+    image: dukkan:latest
     restart: unless-stopped
     entrypoint: *entrypoint
     command: ["nginx-entrypoint.sh"]
@@ -167,7 +178,12 @@ services:
 
 volumes:
   db_data:
+    name: ${VOLUME_PREFIX:-dukkan}_db_data
   redis_cache_data:
+    name: ${VOLUME_PREFIX:-dukkan}_redis_cache_data
   redis_queue_data:
+    name: ${VOLUME_PREFIX:-dukkan}_redis_queue_data
   sites:
+    name: ${VOLUME_PREFIX:-dukkan}_sites
   logs:
+    name: ${VOLUME_PREFIX:-dukkan}_logs

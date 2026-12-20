@@ -8,8 +8,8 @@ It is vendored so the installer can be built offline and byte-for-byte
 reproducibly. `scripts/build-installer.sh` prepends `config.txt` and appends the
 payload archive:
 
-    cat 7zSD.sfx config.txt payload.7z > DivaStore-Setup-<version>.exe
+    cat 7zSD.sfx config.txt payload.7z > Dukkan-Setup-<version>.exe
 
 The module extracts the payload to a temporary folder, runs `setup.cmd` there and
-waits for it to exit. `setup.cmd` copies the large files to `C:\DivaStore`
+waits for it to exit. `setup.cmd` copies the large files to `C:\Dukkan`
 before returning, because the temporary folder is removed afterwards.

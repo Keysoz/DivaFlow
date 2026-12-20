@@ -26,7 +26,9 @@ def _css() -> str:
 
 def test_theme_is_loaded_from_the_client_only_app() -> None:
     hooks = HOOKS.read_text(encoding="utf-8")
-    assert 'app_include_css = "/assets/diva_desk/css/diva_desk.css"' in hooks
+    # DEC-146: the CSS URL carries a content-hash ?v= so browsers can never
+    # keep serving a stale stylesheet after a deploy.
+    assert '_asset_url("/assets/diva_desk/css/diva_desk.css")' in hooks
     assert CSS.exists()
 
 
@@ -45,7 +47,17 @@ def test_theme_tokens_match_packages_ui() -> None:
     allowed = {value.lower() for theme in ("light", "dark") for value in tokens[theme].values()}
     # Desk-only derivations documented in DEC-131 (input/control surface and
     # the readable dark-mode button navy).
-    allowed |= {"#eef1f5", "#12233a", "#2c4a73", "#ffffff"}
+    allowed |= {
+        "#eef1f5",
+        "#12233a",
+        "#2c4a73",
+        "#ffffff",
+        "#fef3e2",
+        "#f5d9ae",
+        "#7a4a12",
+        "#2a2118",
+        "#5a4632",
+    }
     css = _css()
     declared = set(re.findall(r"--diva-[a-z-]+:\s*(#[0-9a-fA-F]{3,8})", css))
     assert declared, "no --diva-* colour tokens declared"
@@ -100,10 +112,41 @@ def test_workspace_cards_hide_by_role() -> None:
     source = DESK_JS.read_text(encoding="utf-8")
     assert "function hide_workspace_cards_by_role()" in source
     assert 'this.getAttribute("card_name")' in source
-    for card in ("Sales", "Purchasing", "Store", "Guard", "Configuration"):
-        assert f"{card}:" in source, card
+    for card in (
+        "Sales",
+        "Purchasing",
+        "Inventory",
+        "Accounts",
+        "Reports",
+        "Guard",
+        "Configuration",
+        "System",
+    ):
+        assert f"{card}:" in source or f'"{card}":' in source, card
     for role in ("POSNext Cashier", "Sales User", "Purchase User", "Accounts User", "Stock User"):
         assert role in source, role
     # Manager-only escape hatch and fail-open default stay explicit.
     assert 'roles.includes("System Manager")' in source
     assert "if (!allowed) return;" in source
+
+
+def test_pos_next_theme_patch_is_tracked_and_small() -> None:
+    """BRAND-04/DEC-134: POS theming is one tracked CSS-variable patch."""
+    patch_dir = ROOT / "infra" / "posnext-patches" / "v2.0.0"
+    patches = sorted(patch_dir.glob("*.patch"))
+    theme = [p for p in patches if p.name.startswith("0020-")]
+    assert len(theme) == 1, [p.name for p in patches]
+    patch = theme[0].read_text(encoding="utf-8")
+    # Exactly the two theme source files, no vendored binaries or built assets.
+    files = re.findall(r"^diff --git a/(\S+)", patch, re.M)
+    assert files == ["POS/src/index.css", "POS/tailwind.config.js"], files
+    assert "a/POS/src/index.css" in patch
+    assert '"#1F3A5F"' in patch or "#1F3A5F" in patch
+    assert "/assets/custom_reports/fonts/cairo-arabic.woff2" in patch
+    assert "--blue-600: var(--diva-primary)" in patch
+    assert "--diva-primary: #1f3a5f" in patch
+    assert "SaudiRiyalSymbol" in patch and '"Diva Cairo"' in patch
+    assert "fonts.googleapis.com" not in patch
+    readme = (ROOT / "infra" / "posnext-patches" / "README.md").read_text(encoding="utf-8")
+    assert "BRAND-04" in readme and "0020" not in readme  # table row is keyed by subject
+    assert "feat(theme): Diva navy + Cairo via CSS variables" in readme

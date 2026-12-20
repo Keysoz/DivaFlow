@@ -12,7 +12,7 @@ from urllib.parse import quote
 
 import frappe  # type: ignore[import-not-found]
 from frappe import _
-from frappe.utils import formatdate
+from frappe.utils import flt, formatdate
 
 PRINT_FORMATS = {
 	"Sales Invoice": "Diva Sales Invoice A4",
@@ -139,6 +139,43 @@ def invoice_share(doctype: str, name: str, language: str = "ar") -> dict[str, An
 		"wa_link": f"https://wa.me/{phone}?text={quote(message)}",
 		"print_format": PRINT_FORMATS[doctype],
 	}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def list_shareable_documents(limit: int | str = 25) -> dict[str, Any]:
+	"""Recent submitted invoices/receipts for the Ops Invoices screen (E-18).
+
+	Only doctypes the caller can read appear, and only submitted
+	documents are shareable. Each row carries its print format so the
+	page can build Print/PDF links without another round trip.
+	"""
+	shareable_fields = {
+		"Sales Invoice": ["name", "posting_date", "customer", "grand_total", "outstanding_amount"],
+		"Purchase Invoice": [
+			"name",
+			"posting_date",
+			"supplier",
+			"grand_total",
+			"outstanding_amount",
+		],
+		"Payment Entry": ["name", "posting_date", "party_type", "party", "paid_amount"],
+	}
+	documents: dict[str, list[dict[str, Any]]] = {}
+	for doctype, fields in shareable_fields.items():
+		if not frappe.has_permission(doctype, "read"):
+			continue
+		rows = frappe.get_list(
+			doctype,
+			filters={"docstatus": 1},
+			fields=fields,
+			order_by="creation desc",
+			limit_page_length=int(flt(limit) or 25),
+		)
+		documents[doctype] = [
+			{**{field: row.get(field) for field in fields}, "print_format": PRINT_FORMATS[doctype]}
+			for row in rows
+		]
+	return {"documents": documents}
 
 
 def _company_name(company: str) -> str:

@@ -1,7 +1,7 @@
 # 01 Scope
 
 ## Business
-Diva Store, Egypt. Sales in EGP; China import purchases may use a foreign currency. An **on-site wholesale shop** that buys from traders and sells to traders. **All buying and selling is by the dozen (1 dozen = 12 pieces)**; there is no manufacturing. Categories: **women's accessories and jewelry** and **makeup and cosmetics**. Initial area Cairo and Giza, with nationwide shipping through Bosta for chat orders. Team: owner, manager, two employees. ERPNext 16 on a private VM at the store.
+Dukkan, Egypt. Sales in EGP; China import purchases may use a foreign currency. An **on-site wholesale shop** that buys from traders and sells to traders. **All buying and selling is by the dozen (1 dozen = 12 pieces)**; there is no manufacturing. Categories: **women's accessories and jewelry** and **makeup and cosmetics**. Initial area Cairo and Giza, with nationwide shipping through Bosta for chat orders. Team: owner, manager, two employees. ERPNext 16 on a private VM at the store.
 
 ## Owner priority (DEC-03)
 1. **ERPNext**: simplified, in dozens, with purchasing, counter sales and POS, payments, accounting, reports, printing, permissions.

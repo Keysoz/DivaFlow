@@ -51,11 +51,11 @@
 <div class="diva-print" dir="rtl" lang="ar">
 {% set company = doc.company %}
 {% set logo = frappe.db.get_value("Company", company, "company_logo") %}
-{% set qr_text = "Diva|Purchase Receipt|" ~ doc.name ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ (doc.supplier_name or doc.supplier) %}
+{% set qr_text = company ~ "|Purchase Receipt|" ~ doc.name ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ (doc.supplier_name or doc.supplier) %}
 <div class="header">
   <div class="brand">
     {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% else %}<div class="monogram">{{ company[:2] }}</div>{% endif %}
-    <div><h1>{{ company }}</h1><div class="meta">مستلزمات تجارية<span class="en">Trading Goods</span></div></div>
+    <div><h1>{{ company }}</h1></div>
   </div>
   <div class="doc-title">
     <h2>إيصال استلام مشتريات<span class="en">Purchase Receipt</span></h2>
@@ -94,5 +94,5 @@
 </div>
 
 <div class="note">استلام بضاعة مقابل أمر شراء؛ لا يُعد فاتورة ضريبية.<span class="en">Goods receipt against a purchase order; not a tax invoice.</span></div>
-<div class="footer"><div class="thanks">شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة Diva<span class="en">Issued by Diva</span></div></div>
+<div class="footer"><div class="thanks">شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة {{ company }}<span class="en">Issued by {{ company }}</span></div></div>
 </div>

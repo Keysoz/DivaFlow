@@ -33,6 +33,10 @@ def test_first_run_functions_exist() -> None:
         "ensure_api_credentials",
         "apply_configuration",
         "get_config_status",
+        "repair_desk_layout_if_configured",
+        "recover_stuck_configuration",
+        "repair",
+        "diagnose",
     } <= defined_functions()
 
 
@@ -88,13 +92,19 @@ def test_configuration_status_is_visible_to_the_wizard() -> None:
         assert state in text
 
 
-def test_desk_repair_skips_an_unconfigured_site_and_is_idempotent() -> None:
-    """The installer runs it on every install; only upgrades need the work."""
+def test_desk_repair_applies_before_setup_is_complete_and_is_idempotent() -> None:
+    """DEC-164/165: the desk layout must not depend on the wizard's queue job.
+
+    The installer runs it after the stack is up, before the wizard. It does
+    not skip when the Diva workspaces already exist: upgrades need the new
+    Custom HTML Block script and sidebar, and apply_desk.py is idempotent.
+    """
     text = source()
     assert "def repair_desk_layout_if_configured()" in text
     body = text[text.index("def repair_desk_layout_if_configured(") :]
-    assert 'get_single_value("System Settings", "setup_complete")' in body
-    assert '"skipped"' in body
+    body = body[: body.index("def recover_stuck_configuration(")]
+    assert "if _has_diva_workspaces():" not in body
+    assert "setup_complete" not in body
     assert "ensure_api_credentials()" in body
     assert "_run_script(\n\t\tdesk_apply_path" in body
     assert '"--config", str(desk_config_path), "--apply"' in body
@@ -126,8 +136,8 @@ def test_configuration_applies_the_desk_layout_after_the_config() -> None:
     assert "_desk_apply_path()" in body
 
     # The desk layout must run after the config: on a fresh install the Diva
-    # Store / Diva Guard workspaces only exist once apply_desk.py has run.
-    config_run = body.index("_run_script(\n\t\tapply_path")
+    # Store / Dukkan Guard workspaces only exist once apply_desk.py has run.
+    config_run = body.index("_run_script(\n\t\t\tapply_path")
     desk_run = body.index("_run_script(\n\t\tdesk_apply_path")
     assert config_run < desk_run
     assert '"--config", str(desk_config_path), "--apply"' in body

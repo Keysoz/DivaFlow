@@ -64,6 +64,7 @@ class UserOut(BaseModel):
     mfa_enabled: bool
     is_active: bool
     created_at: datetime
+    email_verified: bool = False
 
 
 class AuditOut(BaseModel):

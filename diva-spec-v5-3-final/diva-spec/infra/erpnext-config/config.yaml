@@ -67,6 +67,55 @@ property_setters:
     property: description
     property_type: Text
     value: "Selling price per Dozen. 1 Dozen = 12 Nos; the per-Nos Standard Selling price is created automatically (rate / 12)."
+  # DEC-145: item_code is the generated internal ID (unique, read-only,
+  # never copied into a clone); employees work with custom_catalog_code.
+  # The DocType-level search_fields setter makes every Item Link field
+  # match catalog codes as well as ID, name, group and barcode.
+  - doctype: Item
+    fieldname: item_code
+    property: label
+    property_type: Data
+    value: Internal Item ID
+  - doctype: Item
+    fieldname: item_code
+    property: read_only
+    value: 1
+  - doctype: Item
+    fieldname: item_code
+    property: no_copy
+    value: 1
+  - doctype: Item
+    fieldname: item_code
+    property: allow_in_quick_entry
+    value: 0
+  - doctype: Item
+    fieldname: item_code
+    property: hidden
+    value: 0
+  # DEC-172: the internal ID is filled by before_naming, after mandatory
+  # checks; keeping reqd=1 blocks a new Item with "Internal Item ID is required".
+  - doctype: Item
+    fieldname: item_code
+    property: reqd
+    value: 0
+  - doctype: Item
+    fieldname: ""
+    property: search_fields
+    property_type: Data
+    value: "item_name,description,item_group,customer_code,custom_catalog_code"
+  # Frappe 16 Custom Field has no in_import_template property of its own;
+  # the Data Import/Export template flag lives on the field as a setter.
+  - doctype: Item
+    fieldname: custom_catalog_code
+    property: in_import_template
+    value: 1
+  # DEC-145: keep the pinned Item field order with the catalog code directly
+  # after the internal ID (the live row pre-dates config versioning).
+  - doctype: Item
+    fieldname: ""
+    property: field_order
+    property_type: Data
+    value: '["details", "naming_series", "item_code", "custom_catalog_code", "item_name", "custom_barcode", "item_group", "stock_uom", "image", "column_break0", "disabled", "is_stock_item", "is_fixed_asset", "auto_create_assets", "is_grouped_asset", "asset_category", "asset_naming_series", "section_break_gjns", "standard_rate", "custom_buying_price", "custom_wholesale_price", "custom_price_uom", "column_break_ixrh", "opening_stock", "section_break_znra", "over_delivery_receipt_allowance", "column_break_wugd", "over_billing_allowance", "section_break_11", "brand", "description", "section_break_zlmj", "is_sales_item", "allow_alternative_item", "has_variants", "column_break_kpmi", "is_purchase_item", "is_customer_provided_item", "accounting", "section_break_wfkx", "item_defaults", "deferred_accounting_section", "enable_deferred_expense", "no_of_months_exp", "column_break_9s9o", "enable_deferred_revenue", "no_of_months", "uom_tab", "unit_of_measure_conversion", "uom_conversion_details_column", "uom_help_html", "uoms", "item_tax_section_break", "section_break_oilf", "column_break_aytr", "taxes", "section_break_fxqz", "purchase_tax_withholding_category", "column_break_ltlb", "sales_tax_withholding_category", "inventory_section", "stock_levels_section", "stock_levels_html", "inventory_valuation_section", "valuation_method", "column_break_cqdk", "valuation_rate", "inventory_settings_section", "end_of_life", "default_material_request_type", "column_break1", "warranty_period", "weight_per_unit", "weight_uom", "allow_negative_stock", "sb_barcodes", "barcodes", "reorder_section", "reorder_levels", "serial_nos_and_batches", "has_batch_no", "create_new_batch", "batch_number_series", "has_expiry_date", "shelf_life_in_days", "retain_sample", "sample_quantity", "column_break_37", "has_serial_no", "serial_no_series", "use_serial_no_wise_valuation", "variants_section", "variant_of", "variant_based_on", "attributes", "purchasing_tab", "purchase_uom", "min_order_qty", "safety_stock", "purchase_details_cb", "lead_time_days", "last_purchase_rate", "supplier_details", "delivered_by_supplier", "section_break_ylma", "supplier_items", "foreign_trade_details", "country_of_origin", "column_break_59", "customs_tariff_number", "sales_details", "sales_uom", "grant_commission", "column_break3", "max_discount", "customer_details", "customer_items", "manufacturing", "include_item_in_manufacturing", "is_sub_contracted_item", "default_bom", "column_break_74", "total_projected_qty", "section_break_xili", "default_manufacturer_part_no", "default_item_manufacturer", "column_break_vipt", "customer_code", "quality_tab", "inspection_required_before_purchase", "inspection_required_before_delivery", "column_break_pxjh", "quality_inspection_template", "pricing_tab", "item_prices_column", "prices_html", "dashboard_tab"]'
 
   # DEC-86: a Purchase Receipt lands in Stores - {abbr}. The accepted warehouse is
   # the second field (the desk layer focuses it after the supplier) and the
@@ -75,7 +124,7 @@ property_setters:
     fieldname: set_warehouse
     property: default
     property_type: Data
-    value: Stores - {abbr}
+    value: المخزن - {abbr}
   - doctype: Purchase Receipt
     fieldname: apply_putaway_rule
     property: hidden
@@ -88,7 +137,7 @@ property_setters:
     fieldname: warehouse
     property: default
     property_type: Data
-    value: Stores - {abbr}
+    value: المخزن - {abbr}
   # A single receiving flow: no rejects, no subcontracting, no rejection columns.
   - doctype: Purchase Receipt
     fieldname: rejected_warehouse
@@ -116,7 +165,8 @@ property_setters:
   - doctype: Payment Entry
     fieldname: mode_of_payment
     property: default
-    value: Cash
+    property_type: Data
+    value: نقدي
   # DEC-107: every supplier is in Egypt. `country` is a Link to the Country
   # record, so the value is the record name and not the Arabic label (the site
   # had drifted to the invalid value "مصر", which is not a Country record).
@@ -1977,6 +2027,2156 @@ property_setters:
     property: hidden
     value: 1
 
+  # DEC-163: Egypt chart cleanup. Account Category stays as data; the chart
+  # import fields are hidden on a small shop's account form.
+  - doctype: Account
+    fieldname: account_category
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: account_number
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: tax_rate
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: freeze_account
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: balance_must_be
+    property: hidden
+    value: 1
+  - doctype: Account
+    fieldname: include_in_gross
+    property: hidden
+    value: 1
+  # DEC-163: warehouses are simple stock locations, not addresses or customer
+  # sites.
+  - doctype: Warehouse
+    fieldname: customer
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: address_html
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: contact_html
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: email_id
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: phone_no
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: mobile_no
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: address_line_1
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: address_line_2
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: city
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: state
+    property: hidden
+    value: 1
+  - doctype: Warehouse
+    fieldname: pin
+    property: hidden
+    value: 1
+  # DEC-163: POS Profile keeps the counter fields; these are vendor or
+  # letterhead leftovers (the POS Next custom fields are vendor-owned data,
+  # hidden here, never edited in core).
+  - doctype: POS Profile
+    fieldname: country
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: letter_head
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: posa_allow_delete
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: posa_block_sale_beyond_available_qty
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: posa_cash_mode_of_payment
+    property: hidden
+    value: 1
+  - doctype: POS Profile
+    fieldname: custom_brands_table
+    property: hidden
+    value: 1
+  # DEC-163: Stock Settings for a retail shop: no manufacturing, quality,
+  # over-delivery, reorder email, serial leftovers or back-dated role.
+  - doctype: Stock Settings
+    fieldname: over_delivery_receipt_allowance
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: mr_qty_allowance
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: over_picking_allowance
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: role_allowed_to_over_deliver_receive
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: allow_to_make_quality_inspection_after_purchase_or_delivery
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: action_if_quality_inspection_is_rejected
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: action_if_quality_inspection_is_not_submitted
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: allow_existing_serial_no
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: disable_serial_no_and_batch_selector
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: do_not_update_serial_batch_on_creation_of_auto_bundle
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: set_serial_and_batch_bundle_naming_based_on_naming_series
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: auto_map_raw_materials_to_finished_goods
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: auto_indent
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: reorder_email_notify
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: stock_frozen_upto_days
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: stock_frozen_upto
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: stock_auth_role
+    property: hidden
+    value: 1
+  - doctype: Stock Settings
+    fieldname: role_allowed_to_create_edit_back_dated_transactions
+    property: hidden
+    value: 1
+
+  # DEC-172: owner configuration batch hides, defaults and System Settings.
+  # DEC-172 revert (2026-12-20, owner): the DEC-172 form-field/tab hides are
+  # removed below via removed_property_setters; only the defaults in this
+  # section and the 11 hides that already existed on dev before DEC-172
+  # (loyalty/sales-team/subscription/accounting-dimension sections) stay.
+  - doctype: Sales Invoice
+    fieldname: loyalty_points_redemption
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: additional_discount_section
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: sales_team_section
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: commission_section
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: utm_analytics_section
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: subscription_section
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: accounting_dimensions_section
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: subscription_section
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: accounting_dimensions_section
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: accounting_dimensions_section
+    property: hidden
+    value: 1
+  - doctype: Stock Entry
+    fieldname: accounting_dimensions_section
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: territory
+    property: default
+    property_type: Data
+    value: مصر
+  - doctype: Purchase Invoice
+    fieldname: update_stock
+    property: default
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: set_warehouse
+    property: default
+    property_type: Data
+    value: المخزن - {abbr}
+  - doctype: Purchase Invoice Item
+    fieldname: warehouse
+    property: default
+    property_type: Data
+    value: المخزن - {abbr}
+  - doctype: Stock Entry
+    fieldname: stock_entry_type
+    property: default
+    property_type: Data
+    value: Material Transfer
+
+  # DEC-173: owner request 2026-12-20 — form hides, defaults, collapsible sections, monthly naming series.
+  - doctype: Customer
+    fieldname: loyalty_points_tab
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: loyalty_program
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: loyalty_program_tier
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: sales_team_tab
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: sales_team
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: portal_users_tab
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: portal_users
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: tax_tab
+    property: hidden
+    value: 1
+  - doctype: Customer
+    fieldname: default_currency
+    property: default
+    property_type: Data
+    value: EGP
+  - doctype: Customer
+    fieldname: so_required
+    property: default
+    value: 1
+  - doctype: Customer
+    fieldname: dn_required
+    property: default
+    value: 1
+  - doctype: Supplier
+    fieldname: portal_users_tab
+    property: hidden
+    value: 1
+  - doctype: Supplier
+    fieldname: portal_users
+    property: hidden
+    value: 1
+  - doctype: Supplier
+    fieldname: tax_tab
+    property: hidden
+    value: 1
+  - doctype: Supplier
+    fieldname: default_currency
+    property: default
+    property_type: Data
+    value: EGP
+  - doctype: Sales Invoice
+    fieldname: is_pos
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: posa_is_printed
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: is_return
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: is_debit_note
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: apply_tds
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: taxes_section
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: tax_category
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: taxes_and_charges
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: incoterm
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: taxes
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: time_sheet_list
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: timesheets
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: terms_tab
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: more_info_tab
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: update_stock
+    property: default
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: update_stock
+    property: read_only
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: supplier_delivery_note
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: taxes_charges_section
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: tax_category
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: taxes_and_charges
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: incoterm
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: taxes
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: section_break_42
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: apply_discount_on
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: base_discount_amount
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: additional_discount_percentage
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: discount_amount
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: raw_material_details
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: terms_tab
+    property: hidden
+    value: 1
+  - doctype: Purchase Receipt
+    fieldname: more_info_tab
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: is_paid
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: is_return
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: apply_tds
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: is_subcontracted
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: rejected_warehouse
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: taxes_section
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: tax_category
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: taxes_and_charges
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: incoterm
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: taxes
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: section_break_44
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: apply_discount_on
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: base_discount_amount
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: additional_discount_percentage
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: discount_amount
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: raw_materials_supplied
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: terms_tab
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: more_info_tab
+    property: hidden
+    value: 1
+  - doctype: Purchase Invoice
+    fieldname: supplier_invoice_details
+    property: collapsible_depends_on
+    property_type: Data
+    value: "eval:0"
+  - doctype: Payment Entry
+    fieldname: taxes_and_charges_section
+    property: hidden
+    value: 1
+  - doctype: Payment Entry
+    fieldname: purchase_taxes_and_charges_template
+    property: hidden
+    value: 1
+  - doctype: Payment Entry
+    fieldname: sales_taxes_and_charges_template
+    property: hidden
+    value: 1
+  - doctype: Payment Entry
+    fieldname: taxes
+    property: hidden
+    value: 1
+  - doctype: Payment Entry
+    fieldname: payment_accounts_section
+    property: collapsible
+    value: 1
+  - doctype: Payment Entry
+    fieldname: payment_accounts_section
+    property: collapsible_depends_on
+    property_type: Data
+    value: "eval:0"
+  - doctype: Item
+    fieldname: section_break_11
+    property: hidden
+    value: 1
+  - doctype: Item
+    fieldname: description
+    property: hidden
+    value: 1
+  - doctype: Sales Invoice
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "ACC-SINV-.YY.MM.-\nACC-SINV-RET-.YY.MM.-\nACC-SINV-.YYYY.-\nACC-SINV-RET-.YYYY.-"
+  - doctype: Sales Invoice
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: ACC-SINV-.YY.MM.-
+  - doctype: Purchase Invoice
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "ACC-PINV-.YY.MM.-\nACC-PINV-RET-.YY.MM.-\nACC-PINV-.YYYY.-\nACC-PINV-RET-.YYYY.-"
+  - doctype: Purchase Invoice
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: ACC-PINV-.YY.MM.-
+  - doctype: Purchase Receipt
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "MAT-PRE-.YY.MM.-\nMAT-PR-RET-.YY.MM.-\nMAT-PRE-.YYYY.-\nMAT-PR-RET-.YYYY.-"
+  - doctype: Purchase Receipt
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: MAT-PRE-.YY.MM.-
+  - doctype: Payment Entry
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "ACC-PAY-.YY.MM.-\nACC-PAY-.YYYY.-"
+  - doctype: Payment Entry
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: ACC-PAY-.YY.MM.-
+  - doctype: Sales Order
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "SAL-ORD-.YY.MM.-\nSAL-ORD-.YYYY.-"
+  - doctype: Sales Order
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: SAL-ORD-.YY.MM.-
+  - doctype: Purchase Order
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "PUR-ORD-.YY.MM.-\nPUR-ORD-.YYYY.-"
+  - doctype: Purchase Order
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: PUR-ORD-.YY.MM.-
+  - doctype: Delivery Note
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "MAT-DN-.YY.MM.-\nMAT-DN-RET-.YY.MM.-\nMAT-DN-.YYYY.-\nMAT-DN-RET-.YYYY.-"
+  - doctype: Delivery Note
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: MAT-DN-.YY.MM.-
+  - doctype: Quotation
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "SAL-QTN-.YY.MM.-\nSAL-QTN-.YYYY.-"
+  - doctype: Quotation
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: SAL-QTN-.YY.MM.-
+  - doctype: Journal Entry
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "ACC-JV-.YY.MM.-\nACC-JV-.YYYY.-"
+  - doctype: Journal Entry
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: ACC-JV-.YY.MM.-
+  - doctype: Stock Entry
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "MAT-STE-.YY.MM.-\nMAT-STE-.YYYY.-"
+  - doctype: Stock Entry
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: MAT-STE-.YY.MM.-
+  - doctype: Material Request
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "MAT-MR-.YY.MM.-\nMAT-MR-.YYYY.-"
+  - doctype: Material Request
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: MAT-MR-.YY.MM.-
+  - doctype: Stock Reconciliation
+    fieldname: naming_series
+    property: options
+    property_type: Text
+    value: "MAT-RECO-.YY.MM.-\nMAT-RECO-.YYYY.-"
+  - doctype: Stock Reconciliation
+    fieldname: naming_series
+    property: default
+    property_type: Data
+    value: MAT-RECO-.YY.MM.-
+removed_property_setters:
+  # DEC-172 revert (2026-12-20, owner): Property Setter rows created by the
+  # DEC-172 hide batch are deleted by apply.py. Removing an entry from
+  # property_setters alone would leave the live rows behind, so every
+  # reverted hide is listed here until a site has applied the deletion;
+  # the planner reports delete only while the row still exists.
+  - doctype: Item
+    fieldname: section_break_zlmj
+    property: hidden
+  - doctype: Item
+    fieldname: section_break_znra
+    property: hidden
+  - doctype: Item
+    fieldname: section_break_wfkx
+    property: hidden
+  - doctype: Item
+    fieldname: section_break_xili
+    property: hidden
+  - doctype: Item
+    fieldname: is_sub_contracted_item
+    property: hidden
+  - doctype: Item
+    fieldname: total_projected_qty
+    property: hidden
+  - doctype: Item
+    fieldname: default_manufacturer_part_no
+    property: hidden
+  - doctype: Item
+    fieldname: default_item_manufacturer
+    property: hidden
+  - doctype: Item
+    fieldname: customer_code
+    property: hidden
+  - doctype: Item
+    fieldname: default_bom
+    property: hidden
+  - doctype: Item
+    fieldname: inspection_required_before_purchase
+    property: hidden
+  - doctype: Item
+    fieldname: inspection_required_before_delivery
+    property: hidden
+  - doctype: Item
+    fieldname: quality_inspection_template
+    property: hidden
+  - doctype: Item
+    fieldname: purchase_tax_withholding_category
+    property: hidden
+  - doctype: Item
+    fieldname: sales_tax_withholding_category
+    property: hidden
+  - doctype: Item
+    fieldname: stock_levels_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: project
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: po_no
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: po_date
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: customer_address
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: address_display
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: contact_person
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: contact_display
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: contact_mobile
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: contact_email
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: shipping_address_name
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: shipping_address
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: company_address
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: company_address_display
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: update_billed_amount_in_sales_order
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: currency
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: conversion_rate
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: price_list_currency
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: plc_conversion_rate
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: ignore_pricing_rule
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: pricing_rule_details
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: packed_items
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: total_billing_amount
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: shipping_rule
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: other_charges_calculation
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: section_break_40
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: base_total_taxes_and_charges
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: total_taxes_and_charges
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: loyalty_points
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: loyalty_amount
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: redeem_loyalty_points
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: loyalty_program
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: loyalty_redemption_account
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: loyalty_redemption_cost_center
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: advances_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: allocate_advances_automatically
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: advances
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: payment_schedule_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: payment_terms_template
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: payment_schedule
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: write_off_amount
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: base_write_off_amount
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: write_off_outstanding_amount_automatically
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: write_off_account
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: write_off_cost_center
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: write_off_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: tc_name
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: terms
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: inter_company_invoice_reference
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: is_discounted
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: sales_partner
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: commission_rate
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: total_commission
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: sales_team
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: from_date
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: to_date
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: auto_repeat
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: against_income_account
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: is_consolidated
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: is_internal_customer
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: company_tax_id
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: unrealized_profit_loss_account
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: represents_company
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: set_target_warehouse
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: additional_discount_account
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: dispatch_address_name
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: dispatch_address
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: total_billing_hours
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: amount_eligible_for_commission
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: subscription
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: is_cash_or_non_trade_discount
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: disable_rounded_total
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: use_company_roundoff_cost_center
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: update_billed_amount_in_delivery_note
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: dont_create_loyalty_points
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: coupon_code
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: update_outstanding_for_self
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: utm_medium
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: utm_content
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: utm_campaign
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: utm_source
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: company_contact_person
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: is_created_using_pos
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: pos_closing_entry
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: last_scanned_warehouse
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: has_subcontracted
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: item_wise_tax_details
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: tax_withholding_group
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: tax_withholding_entries
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: ignore_tax_withholding_threshold
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: override_tax_withholding_entries
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: section_tax_withholding_entry
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: totals_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: base_totals_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: automation_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: section_break_42
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: shipping_address_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: company_address_section
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: section_break_104
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: edit_printing_settings
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: more_information
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: more_info
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: contact_and_address_tab
+    property: hidden
+  - doctype: Sales Invoice
+    fieldname: connections_tab
+    property: hidden
+  - doctype: Customer
+    fieldname: alias
+    property: hidden
+  - doctype: Customer
+    fieldname: gender
+    property: hidden
+  - doctype: Customer
+    fieldname: default_bank_account
+    property: hidden
+  - doctype: Customer
+    fieldname: lead_name
+    property: hidden
+  - doctype: Customer
+    fieldname: image
+    property: hidden
+  - doctype: Customer
+    fieldname: account_manager
+    property: hidden
+  - doctype: Customer
+    fieldname: tax_id
+    property: hidden
+  - doctype: Customer
+    fieldname: tax_category
+    property: hidden
+  - doctype: Customer
+    fieldname: is_internal_customer
+    property: hidden
+  - doctype: Customer
+    fieldname: represents_company
+    property: hidden
+  - doctype: Customer
+    fieldname: companies
+    property: hidden
+  - doctype: Customer
+    fieldname: default_currency
+    property: hidden
+  - doctype: Customer
+    fieldname: default_price_list
+    property: hidden
+  - doctype: Customer
+    fieldname: language
+    property: hidden
+  - doctype: Customer
+    fieldname: website
+    property: hidden
+  - doctype: Customer
+    fieldname: customer_primary_address
+    property: hidden
+  - doctype: Customer
+    fieldname: primary_address
+    property: hidden
+  - doctype: Customer
+    fieldname: accounts
+    property: hidden
+  - doctype: Customer
+    fieldname: payment_terms
+    property: hidden
+  - doctype: Customer
+    fieldname: market_segment
+    property: hidden
+  - doctype: Customer
+    fieldname: industry
+    property: hidden
+  - doctype: Customer
+    fieldname: is_frozen
+    property: hidden
+  - doctype: Customer
+    fieldname: default_sales_partner
+    property: hidden
+  - doctype: Customer
+    fieldname: default_commission_rate
+    property: hidden
+  - doctype: Customer
+    fieldname: customer_pos_id
+    property: hidden
+  - doctype: Customer
+    fieldname: so_required
+    property: hidden
+  - doctype: Customer
+    fieldname: dn_required
+    property: hidden
+  - doctype: Customer
+    fieldname: tax_withholding_category
+    property: hidden
+  - doctype: Customer
+    fieldname: opportunity_name
+    property: hidden
+  - doctype: Customer
+    fieldname: customer_details
+    property: hidden
+  - doctype: Customer
+    fieldname: credit_limits
+    property: hidden
+  - doctype: Customer
+    fieldname: customer_primary_contact
+    property: hidden
+  - doctype: Customer
+    fieldname: address_contacts
+    property: hidden
+  - doctype: Customer
+    fieldname: default_receivable_accounts
+    property: hidden
+  - doctype: Customer
+    fieldname: credit_limit_section
+    property: hidden
+  - doctype: Customer
+    fieldname: sales_team_section
+    property: hidden
+  - doctype: Customer
+    fieldname: more_information
+    property: hidden
+  - doctype: Customer
+    fieldname: more_info
+    property: hidden
+  - doctype: Customer
+    fieldname: subscription_section
+    property: hidden
+  - doctype: Customer
+    fieldname: accounting_dimensions_section
+    property: hidden
+  - doctype: Customer
+    fieldname: taxation_section
+    property: hidden
+  - doctype: Customer
+    fieldname: internal_customer_section
+    property: hidden
+  - doctype: Customer
+    fieldname: references_section
+    property: hidden
+  - doctype: Customer
+    fieldname: section_break_objq
+    property: hidden
+  - doctype: Customer
+    fieldname: supplier_numbers_section
+    property: hidden
+  - doctype: Customer
+    fieldname: section_break_hwkr
+    property: hidden
+  - doctype: Customer
+    fieldname: section_break_nrvh
+    property: hidden
+  - doctype: Customer
+    fieldname: settings_tab
+    property: hidden
+  - doctype: Customer
+    fieldname: accounting_tab
+    property: hidden
+  - doctype: Customer
+    fieldname: connections_tab
+    property: hidden
+  - doctype: Customer
+    fieldname: more_info_tab
+    property: hidden
+  - doctype: Supplier
+    fieldname: alias
+    property: hidden
+  - doctype: Supplier
+    fieldname: default_bank_account
+    property: hidden
+  - doctype: Supplier
+    fieldname: tax_id
+    property: hidden
+  - doctype: Supplier
+    fieldname: tax_category
+    property: hidden
+  - doctype: Supplier
+    fieldname: tax_withholding_category
+    property: hidden
+  - doctype: Supplier
+    fieldname: is_transporter
+    property: hidden
+  - doctype: Supplier
+    fieldname: is_internal_supplier
+    property: hidden
+  - doctype: Supplier
+    fieldname: represents_company
+    property: hidden
+  - doctype: Supplier
+    fieldname: image
+    property: hidden
+  - doctype: Supplier
+    fieldname: warn_rfqs
+    property: hidden
+  - doctype: Supplier
+    fieldname: warn_pos
+    property: hidden
+  - doctype: Supplier
+    fieldname: prevent_rfqs
+    property: hidden
+  - doctype: Supplier
+    fieldname: prevent_pos
+    property: hidden
+  - doctype: Supplier
+    fieldname: companies
+    property: hidden
+  - doctype: Supplier
+    fieldname: default_currency
+    property: hidden
+  - doctype: Supplier
+    fieldname: default_price_list
+    property: hidden
+  - doctype: Supplier
+    fieldname: payment_terms
+    property: hidden
+  - doctype: Supplier
+    fieldname: on_hold
+    property: hidden
+  - doctype: Supplier
+    fieldname: hold_type
+    property: hidden
+  - doctype: Supplier
+    fieldname: release_date
+    property: hidden
+  - doctype: Supplier
+    fieldname: accounts
+    property: hidden
+  - doctype: Supplier
+    fieldname: website
+    property: hidden
+  - doctype: Supplier
+    fieldname: supplier_details
+    property: hidden
+  - doctype: Supplier
+    fieldname: is_frozen
+    property: hidden
+  - doctype: Supplier
+    fieldname: allow_purchase_invoice_creation_without_purchase_order
+    property: hidden
+  - doctype: Supplier
+    fieldname: allow_purchase_invoice_creation_without_purchase_receipt
+    property: hidden
+  - doctype: Supplier
+    fieldname: supplier_primary_contact
+    property: hidden
+  - doctype: Supplier
+    fieldname: supplier_primary_address
+    property: hidden
+  - doctype: Supplier
+    fieldname: primary_address
+    property: hidden
+  - doctype: Supplier
+    fieldname: customer_numbers
+    property: hidden
+  - doctype: Supplier
+    fieldname: tax_withholding_group
+    property: hidden
+  - doctype: Supplier
+    fieldname: gender
+    property: hidden
+  - doctype: Supplier
+    fieldname: address_contacts
+    property: hidden
+  - doctype: Supplier
+    fieldname: column_break2
+    property: hidden
+  - doctype: Supplier
+    fieldname: primary_address_and_contact_detail_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: dashboard_tab
+    property: hidden
+  - doctype: Supplier
+    fieldname: settings_tab
+    property: hidden
+  - doctype: Supplier
+    fieldname: contact_and_address_tab
+    property: hidden
+  - doctype: Supplier
+    fieldname: accounting_tab
+    property: hidden
+  - doctype: Supplier
+    fieldname: defaults_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: internal_supplier_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: block_supplier_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: default_accounts_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: rfq_and_purchase_order_settings_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: taxation_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: invoice_settings_section
+    property: hidden
+  - doctype: Supplier
+    fieldname: more_info_tab
+    property: hidden
+  - doctype: Supplier
+    fieldname: section_break_jqla
+    property: hidden
+  - doctype: Supplier
+    fieldname: section_break_pgad
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: tax_id
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: project
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: on_hold
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: release_date
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: hold_comment
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: return_against
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: update_billed_amount_in_purchase_order
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: update_billed_amount_in_purchase_receipt
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: supplier_address
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: address_display
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: contact_person
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: contact_display
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: contact_mobile
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: contact_email
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: shipping_address
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: shipping_address_display
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: currency
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: conversion_rate
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: price_list_currency
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: plc_conversion_rate
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: ignore_pricing_rule
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: pricing_rule_details
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: supplied_items
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: shipping_rule
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: other_charges_calculation
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: base_taxes_and_charges_added
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: base_taxes_and_charges_deducted
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: base_total_taxes_and_charges
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: taxes_and_charges_added
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: taxes_and_charges_deducted
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: total_taxes_and_charges
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: mode_of_payment
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: cash_bank_account
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: clearance_date
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: paid_amount
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: base_paid_amount
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: write_off
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: write_off_amount
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: base_write_off_amount
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: write_off_account
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: write_off_cost_center
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: advances_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: allocate_advances_automatically
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: advances
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: payment_schedule_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: payment_terms_template
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: payment_schedule
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: terms_section_break
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: tc_name
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: terms
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: letter_head
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: group_same_items
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: select_print_heading
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: language
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: is_internal_supplier
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: credit_to
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: party_account_currency
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: is_opening
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: against_expense_account
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: inter_company_invoice_reference
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: from_date
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: to_date
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: auto_repeat
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: billing_address
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: billing_address_display
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: unrealized_profit_loss_account
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: represents_company
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: set_from_warehouse
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: supplier_warehouse
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: per_received
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: ignore_default_payment_terms_template
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: accounting_details_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: subscription
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: is_old_subcontracting_flow
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: company_shipping_address_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: company_billing_address_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: additional_info_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: named_place
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: only_include_allocated_payments
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: use_company_roundoff_cost_center
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: use_transaction_date_exchange_rate
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: supplier_group
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: update_outstanding_for_self
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: sender
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: dispatch_address_display
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: dispatch_address
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: last_scanned_warehouse
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: claimed_landed_cost_amount
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: item_wise_tax_details
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: section_tax_withholding_entry
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: tax_withholding_group
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: tax_withholding_entries
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: ignore_tax_withholding_threshold
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: override_tax_withholding_entries
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: section_break_ttrv
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: base_totals_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: totals_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: automation_section
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: payments_tab
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: address_and_contact_tab
+    property: hidden
+  - doctype: Purchase Invoice
+    fieldname: connections_tab
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: supplier_address
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: contact_person
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: address_display
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: contact_display
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: contact_mobile
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: contact_email
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: shipping_address
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: shipping_address_display
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: currency
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: conversion_rate
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: use_transaction_date_exchange_rate
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: buying_price_list
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: price_list_currency
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: plc_conversion_rate
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: ignore_pricing_rule
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: pricing_rule_details
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: supplied_items
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: shipping_rule
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: other_charges_calculation
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: taxes_section
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: sec_tax_breakup
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: base_taxes_and_charges_added
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: base_taxes_and_charges_deducted
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: base_total_taxes_and_charges
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: taxes_and_charges_added
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: taxes_and_charges_deducted
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: total_taxes_and_charges
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: subscription_detail
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: auto_repeat
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: transporter_info
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: transporter_name
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: lr_no
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: lr_date
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: is_internal_supplier
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: inter_company_reference
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: billing_address
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: billing_address_display
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: per_returned
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: set_from_warehouse
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: represents_company
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: cost_center
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: is_old_subcontracting_flow
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: address_and_contact_tab
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: connections_tab
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: range
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: project
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: per_billed
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: instructions
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: section_break_98
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: billing_address_section
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: status_section
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: additional_info_section
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: named_place
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: subcontracting_receipt
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: dispatch_address
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: dispatch_address_display
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: last_scanned_warehouse
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: item_wise_tax_details
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: totals_section
+    property: hidden
+  - doctype: Purchase Receipt
+    fieldname: base_totals_section
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: outgoing_stock_entry
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: source_stock_entry
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: purpose
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: work_order
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: purchase_order
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: subcontracting_order
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: delivery_note_no
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: sales_invoice_no
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: purchase_receipt_no
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: posting_time
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: set_posting_time
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: inspection_required
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: from_bom
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: bom_no
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: fg_completed_qty
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: use_multi_level_bom
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: source_warehouse_address
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: source_address_display
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: target_warehouse_address
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: target_address_display
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: additional_costs_section
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: additional_costs
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: total_additional_costs
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: contact_section
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: supplier
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: supplier_name
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: supplier_address
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: address_display
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: printing_settings
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: select_print_heading
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: letter_head
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: more_info
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: is_opening
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: project
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: remarks
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: per_transferred
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: total_amount
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: job_card
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: amended_from
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: credit_note
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: pick_list
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: add_to_transit
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: apply_putaway_rule
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: is_return
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: bom_info_section
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: section_break_jwgn
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: other_info_tab
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: supplier_info_tab
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: stock_entry_details_tab
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: section_break_7qsm
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: process_loss_qty
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: process_loss_percentage
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: asset_repair
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: tab_connections
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: last_scanned_warehouse
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: is_additional_transfer_entry
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: subcontracting_inward_order
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: reference_section
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: reference_details_section
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: cost_center
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: section_break_19
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: total_incoming_value
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: total_outgoing_value
+    property: hidden
+  - doctype: Stock Entry
+    fieldname: value_difference
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: title
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: finance_book
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: total_debit
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: total_credit
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: difference
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: multi_currency
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: total_amount_currency
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: total_amount
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: total_amount_in_words
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: clearance_date
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: inter_company_journal_entry_reference
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: bill_no
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: bill_date
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: due_date
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: write_off
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: write_off_based_on
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: write_off_amount
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: pay_to_recd_from
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: letter_head
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: select_print_heading
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: mode_of_payment
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: payment_order
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: is_opening
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: stock_entry
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: auto_repeat
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: amended_from
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: from_template
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: tax_withholding_category
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: apply_tds
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: reversal_of
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: process_deferred_accounting
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: is_system_generated
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: periodic_entry_difference_account
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: for_all_stock_asset_accounts
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: stock_asset_account
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: party_not_required
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: tax_withholding_group
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: ignore_tax_withholding_threshold
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: override_tax_withholding_entries
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: tax_withholding_entries
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: custom_remark
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: section_tax_withholding_entry
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: section_break_ouaq
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: printing_settings
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: addtional_info
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: section_break_tcvw
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: more_info_tab
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: tax_withholding_tab
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: auto_repeat_section
+    property: hidden
+  - doctype: Journal Entry
+    fieldname: user_remark
+    property: hidden
+
 workspaces:
   # E-02: hide HR, payroll and manufacturing workspaces (DEC-24).
   # HR and Payroll are currently absent on the dev site and are reported as "missing".
@@ -2000,6 +4200,12 @@ workspaces:
   - name: CRM
     hidden: true
   - name: Build
+    hidden: true
+  # DEC-163: unused accounting workspaces; the chart and payment modes are
+  # trimmed, so their separate workspaces are noise.
+  - name: Invoicing
+    hidden: true
+  - name: Payments
     hidden: true
 
 singles:
@@ -2038,10 +4244,77 @@ singles:
     field: auto_create_serial_and_batch_bundle_for_outward
     value: 1
 
+  # DEC-163: buying and selling defaults, one flat item group and Dozen UOM.
+  - doctype: Selling Settings
+    field: selling_price_list
+    value: بيع قياسي
+  - doctype: Buying Settings
+    field: buying_price_list
+    value: شراء قياسي
+  - doctype: Stock Settings
+    field: item_group
+    value: عام
+  - doctype: Stock Settings
+    field: stock_uom
+    value: Dozen
+  # DEC-163: subscription, common-party accounting, deferred automation and
+  # automatic item taxes are off for this shop (DEC-26, DEC-163).
+  - doctype: Accounts Settings
+    field: enable_subscription
+    value: 0
+  - doctype: Accounts Settings
+    field: enable_common_party_accounting
+    value: 0
+  - doctype: Accounts Settings
+    field: automatically_process_deferred_accounting_entry
+    value: 0
+  - doctype: Accounts Settings
+    field: add_taxes_from_item_tax_template
+    value: 0
+  - doctype: Accounts Settings
+    field: add_taxes_from_taxes_and_charges_template
+    value: 0
+
+  # DEC-172: owner System Settings batch.
+  - doctype: System Settings
+    field: language
+    value: ar
+  - doctype: System Settings
+    field: currency_precision
+    value: "2"
+  - doctype: System Settings
+    field: first_day_of_the_week
+    value: Monday
+  - doctype: System Settings
+    field: allow_login_using_user_name
+    value: 1
+  - doctype: System Settings
+    field: default_app
+    value: custom_reports
+
 # DEC-78: one governed custom field so the Item quick entry can take a barcode.
 # diva_guard copies it into the Item Barcode child table on save.
 # DEC-100 (amendment): two more governed fields carry the per-Dozen buying and
 # wholesale prices on the Item form; diva_guard writes their Item Price rows.
+  # DEC-173: territory/group defaults, allow SI without SO/DN, no letterhead on prints.
+  - doctype: Selling Settings
+    field: territory
+    value: مصر
+  - doctype: Selling Settings
+    field: customer_group
+    value: أفراد
+  - doctype: Selling Settings
+    field: so_required
+    value: "No"
+  - doctype: Selling Settings
+    field: dn_required
+    value: "No"
+  - doctype: Buying Settings
+    field: supplier_group
+    value: محلي
+  - doctype: Print Settings
+    field: with_letterhead
+    value: 0
 custom_fields:
   - dt: Item
     fieldname: custom_barcode
@@ -2063,6 +4336,32 @@ custom_fields:
     fieldtype: Currency
     insert_after: custom_buying_price
     description: "Per Dozen. Kept in the Wholesale price list (Nos = Dozen / 12)."
+  # DEC-172: governed selector for how the three price fields are typed in.
+  # Storage and Item Price rows stay per Dozen; diva_guard converts a Nos entry.
+  - dt: Item
+    fieldname: custom_price_uom
+    label: Price UOM
+    fieldtype: Select
+    options: "Dozen\nNos"
+    default: Dozen
+    insert_after: custom_wholesale_price
+    description: "Select how the item prices are entered: per Dozen or per Nos."
+  # DEC-145: employee-facing repeatable code. The document name stays the
+  # unique internal ID (generated as DIV-ITEM-.##### by diva_guard); this
+  # field may repeat and is what Item Link searches and labels show first.
+  - dt: Item
+    fieldname: custom_catalog_code
+    label: Item Code
+    fieldtype: Data
+    insert_after: item_code
+    unique: 0
+    search_index: 1
+    in_global_search: 1
+    in_list_view: 1
+    in_standard_filter: 1
+    allow_in_quick_entry: 1
+    no_copy: 1
+    description: "Employee-facing code; duplicates allowed. The internal ID (DIV-ITEM-.#####) is generated automatically."
 
 # E-16 / DEC-72: POS Next ships Custom DocPerm rows. Frappe ignores the
 # standard DocPerm table for any doctype that has custom rows, so roles without
@@ -2088,40 +4387,522 @@ permission_mirrors:
 # E-15: bilingual (Arabic primary, English second line) print formats. The HTML
 # templates live in infra/erpnext-config/print_formats and are applied as data.
 print_formats:
+  # pdf_generator: chrome (DEC-135) — Chromium renders the modern CSS and
+  # the bundled Cairo woff2 fonts faithfully; wkhtmltopdf does neither.
   - name: Diva Sales Invoice A4
     doc_type: Sales Invoice
     template: print_formats/diva_sales_invoice_a4.html
-  - name: Diva Receipt 80mm
+    pdf_generator: chrome
+  - name: Dukkan Receipt 80mm
     doc_type: Sales Invoice
     template: print_formats/diva_receipt_80mm.html
+    pdf_generator: chrome
   - name: Diva Payment Receipt
     doc_type: Payment Entry
     template: print_formats/diva_payment_receipt.html
+    pdf_generator: chrome
   - name: Diva Purchase Invoice A4
     doc_type: Purchase Invoice
     template: print_formats/diva_purchase_invoice_a4.html
+    pdf_generator: chrome
   - name: Diva Purchase Receipt A4
     doc_type: Purchase Receipt
     template: print_formats/diva_purchase_receipt_a4.html
+    pdf_generator: chrome
   - name: Diva Journal Entry A4
     doc_type: Journal Entry
     template: print_formats/diva_journal_entry_a4.html
+    pdf_generator: chrome
 
 records:
-  # E-04: the Dozen UOM is a whole number (DEC-20); item group tree default (OPEN-13).
+  # E-04: the Dozen UOM is a whole number (DEC-20); Nos stays for piece counts.
   - doctype: UOM
     match: { uom_name: Dozen }
     set: { must_be_whole_number: 1, enabled: 1 }
+  - doctype: UOM
+    match: { uom_name: Nos }
+    set: { enabled: 1 }
+
+  # DEC-163: one flat item group for an accessories shop. Migration renames
+  # Accessories to General and moves every item before this config deletes the
+  # old groups (see infra/erpnext-config/migrate_egypt_config.py).
+  - doctype: Item Group
+    match: { item_group_name: عام }
+    set: { is_group: 0, parent_item_group: All Item Groups }
   - doctype: Item Group
     match: { item_group_name: Accessories }
-    set: { is_group: 0, parent_item_group: All Item Groups }
+    delete: true
   - doctype: Item Group
     match: { item_group_name: Cosmetics }
-    set: { is_group: 0, parent_item_group: All Item Groups }
-  # E-05: one extra selling tier (OPEN-03 default: standard plus one tier).
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Jewelry }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Makeup and Cosmetics }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Products }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Raw Material }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Services }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Sub Assemblies }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: Consumable }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: استانلس }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: بوك }
+    delete: true
+  - doctype: Item Group
+    match: { item_group_name: توك }
+    delete: true
+
+  # DEC-163: Egyptian supplier groups. Migration merges Distributor into Local
+  # and reassigns the Chinese supplier after these groups exist.
+  - doctype: Supplier Group
+    match: { supplier_group_name: محلي }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: "استيراد (الصين)" }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: "شحن وشحن سريع" }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: تغليف }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: خدمات }
+    set: { is_group: 0, parent_supplier_group: All Supplier Groups }
+  - doctype: Supplier Group
+    match: { supplier_group_name: Distributor }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Electrical }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Hardware }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Pharmaceutical }
+    delete: true
+  - doctype: Supplier Group
+    match: { supplier_group_name: Raw Material }
+    delete: true
+
+  # DEC-163: two customer groups only; individuals and commercial accounts.
+  - doctype: Customer Group
+    match: { customer_group_name: أفراد }
+    set: { is_group: 0, parent_customer_group: All Customer Groups }
+  - doctype: Customer Group
+    match: { customer_group_name: تجاري }
+    set: { is_group: 0, parent_customer_group: All Customer Groups }
+  - doctype: Customer Group
+    match: { customer_group_name: Non Profit }
+    delete: true
+  - doctype: Customer Group
+    match: { customer_group_name: Government }
+    delete: true
+
+  # DEC-163: one territory; every party is in Egypt.
+  - doctype: Territory
+    match: { territory_name: مصر }
+    set: { is_group: 0, parent_territory: All Territories }
+  - doctype: Territory
+    match: { territory_name: Rest Of The World }
+    delete: true
+
+  # DEC-163: Egypt chart. Arabic accounts are created on a fresh Standard chart
+  # too, and the English standard duplicates are disabled by create: false
+  # records below. Account names are account_name + " - " + abbr.
+  - doctype: Account
+    match: { account_name: "Bank Misr", company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Bank Accounts - {abbr}"
+      is_group: 0
+      account_type: Bank
+      disabled: 0
+  - doctype: Account
+    match: { account_name: Digital Wallets, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Cash In Hand - {abbr}"
+      is_group: 1
+      disabled: 0
+  - doctype: Account
+    match: { account_name: "Vodafone Cash", company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: InstaPay, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: ECash, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: WePay, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Digital Wallets - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: "Shop Rent", company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: Packaging, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: "Shop Maintenance", company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: نقدي, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Cash In Hand - {abbr}"
+      is_group: 0
+      account_type: Cash
+      disabled: 0
+  - doctype: Account
+    match: { account_name: المبيعات, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Direct Income - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: خدمة, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Direct Income - {abbr}"
+      is_group: 0
+      disabled: 0
+  - doctype: Account
+    match: { account_name: تجاوز عن الفارق, company: "{company}" }
+    set:
+      company: "{company}"
+      parent_account: "Indirect Expenses - {abbr}"
+      is_group: 0
+      disabled: 0
+  # DEC-163: Bank Misr and its company bank account.
+  - doctype: Bank
+    match: { bank_name: "Bank Misr" }
+  - doctype: Bank Account
+    match: { account_name: Main Account, bank: "Bank Misr" }
+    set:
+      account: "Bank Misr - {abbr}"
+      company: "{company}"
+      is_company_account: 1
+      is_default: 1
+      disabled: 0
+
+  # DEC-163: five usable warehouses; Finished Goods and Work In Progress are
+  # disabled after migration moves any opening stock to Stores.
+  - doctype: Warehouse
+    match: { warehouse_name: المخزن, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: عينات, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: "بضاعة بالطريق", company: "{company}" }
+    set:
+      parent_warehouse: "All Warehouses - {abbr}"
+      is_group: 0
+      disabled: 0
+      warehouse_type: Transit
+  - doctype: Warehouse
+    match: { warehouse_name: المحل, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: صالة العرض, company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: "مرتجعات وتالف", company: "{company}" }
+    set: { parent_warehouse: "All Warehouses - {abbr}", is_group: 0, disabled: 0 }
+  - doctype: Warehouse
+    match: { warehouse_name: "Finished Goods", company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Warehouse
+    match: { warehouse_name: "Work In Progress", company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+
+  # DEC-163: Company defaults point at enabled Egyptian accounts and
+  # warehouses; the unused Fixed Assets defaults are cleared before the
+  # account sweep disables that subtree. This record runs after the Arabic
+  # accounts, Bank Account and Warehouse records above (Company save
+  # validates every link, including sample_retention_warehouse) and before
+  # the duplicate disables below, so ERPNext never rejects disabling an
+  # account that is still a Company default.
+  - doctype: Company
+    match: { name: "{company}" }
+    set:
+      default_bank_account: "Bank Misr - {abbr}"
+      default_cash_account: "نقدي - {abbr}"
+      default_income_account: "المبيعات - {abbr}"
+      write_off_account: "تجاوز عن الفارق - {abbr}"
+      default_receivable_account: "Debtors - {abbr}"
+      default_payable_account: "Creditors - {abbr}"
+      default_expense_account: "Cost of Goods Sold - {abbr}"
+      default_inventory_account: "Stock In Hand - {abbr}"
+      stock_adjustment_account: "Stock Adjustment - {abbr}"
+      stock_received_but_not_billed: "Stock Received But Not Billed - {abbr}"
+      round_off_account: "Round Off - {abbr}"
+      exchange_gain_loss_account: "Exchange Gain/Loss - {abbr}"
+      disposal_account: "Exchange Gain/Loss - {abbr}"
+      accumulated_depreciation_account: ""
+      depreciation_expense_account: ""
+      capital_work_in_progress_account: ""
+      asset_received_but_not_billed: ""
+      default_warehouse: "المخزن - {abbr}"
+      default_fg_warehouse: "المخزن - {abbr}"
+      default_wip_warehouse: "المخزن - {abbr}"
+      default_warehouse_for_sales_return: "المخزن - {abbr}"
+      default_scrap_warehouse: "المخزن - {abbr}"
+      sample_retention_warehouse: "عينات - {abbr}"
+      default_letter_head: ""
+
+  # Standard English duplicates (fresh Standard chart only; create: false).
+  # Disabled only after the Company defaults above point at the Arabic
+  # accounts; ERPNext refuses to disable a default account (HTTP 417).
+  - doctype: Account
+    match: { account_name: Cash, company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Account
+    match: { account_name: Sales, company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Account
+    match: { account_name: Service, company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Account
+    match: { account_name: "Write Off", company: "{company}" }
+    create: false
+    set: { disabled: 1 }
+
+  # E-05 / DEC-163: buying and selling lists; the leftover "New" list is off.
   - doctype: Price List
-    match: { price_list_name: Wholesale }
-    set: { selling: 1, currency: EGP, enabled: 1 }
+    match: { price_list_name: شراء قياسي }
+    set: { buying: 1, selling: 0, currency: EGP, enabled: 1 }
+  - doctype: Price List
+    match: { price_list_name: بيع قياسي }
+    set: { buying: 0, selling: 1, currency: EGP, enabled: 1 }
+  - doctype: Price List
+    match: { price_list_name: جملة }
+    set: { buying: 0, selling: 1, currency: EGP, enabled: 1 }
+  - doctype: Price List
+    match: { price_list_name: New }
+    create: false
+    set: { enabled: 0 }
+
+  # DEC-163: no VAT (DEC-26); disable the unused Egypt tax templates.
+  - doctype: Item Tax Template
+    match: { name: "Egypt Tax - {abbr}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Sales Taxes and Charges Template
+    match: { name: "Egypt Tax - {abbr}" }
+    create: false
+    set: { disabled: 1 }
+  - doctype: Purchase Taxes and Charges Template
+    match: { name: "Egypt Tax - {abbr}" }
+    create: false
+    set: { disabled: 1 }
+
+  # DEC-163: seven Egyptian payment modes. Cash is the POS default; Bank
+  # Transfer and Card use Bank Misr; the four wallets use their own Cash
+  # ledger accounts. Old modes are disabled, never deleted.
+  - doctype: Mode of Payment
+    match: { mode_of_payment: نقدي }
+    set: { enabled: 1, type: Cash }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "نقدي - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: تحويل بنكي }
+    set: { enabled: 1, type: Bank }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "Bank Misr - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: بطاقة }
+    set: { enabled: 1, type: Bank }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "Bank Misr - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: فودافون كاش }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "Vodafone Cash - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: إنستاباي }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "InstaPay - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: إي كاش }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "ECash - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: وي باي }
+    set: { enabled: 1, type: General }
+    children:
+      accounts:
+        - { company: "{company}", default_account: "WePay - {abbr}" }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: شيك }
+    create: false
+    set: { enabled: 0 }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: "بطاقة ائتمان" }
+    create: false
+    set: { enabled: 0 }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: "حوالة مصرفية" }
+    create: false
+    set: { enabled: 0 }
+  - doctype: Mode of Payment
+    match: { mode_of_payment: "تحويل سلكي" }
+    create: false
+    set: { enabled: 0 }
+
+  # DEC-163: generic counter customer, created before the POS Profile. The
+  # governorate needs its master first; the phone comes from the Company, since
+  # it differs per shop and must not be committed.
+  - doctype: Governorate
+    match: { name: Cairo }
+    set: { governorate: Cairo }
+
+  # Customer.mobile_no is read-only and ERPNext refills it from the primary
+  # contact on every save, so the number is stored on a Contact. The contact is
+  # created first because a fresh site has no customer to link it to yet; the
+  # Customer names it as its primary contact below.
+  - doctype: Contact
+    match: { name: عميل }
+    set:
+      first_name: عميل
+      mobile_no: "{company_phone}"
+    children:
+      phone_nos:
+        - phone: "{company_phone}"
+          is_primary_mobile_no: 1
+
+  - doctype: Customer
+    match: { name: عميل }
+    set:
+      customer_name: عميل
+      customer_group: أفراد
+      territory: مصر
+      custom_governorate: Cairo
+      default_price_list: بيع قياسي
+      customer_primary_contact: عميل
+      mobile_no: "{company_phone}"
+      disabled: 0
+
+  # DEC-163: one counter profile. POS Next lists profiles by an inner join on
+  # POS Profile User, so an empty applicable_for_users hides the profile from
+  # every cashier. Staff users are created per site, not in git: apply.py
+  # resolves the enabled users holding these roles (plus Administrator) at
+  # apply time and writes a default POS Profile User row for each.
+  - doctype: POS Profile
+    match: { name: Dukkan Counter }
+    set:
+      company: "{company}"
+      customer: عميل
+      country: Egypt
+      disabled: 0
+      warehouse: "المخزن - {abbr}"
+      set_grand_total_to_default_mop: 1
+      currency: EGP
+      selling_price_list: بيع قياسي
+      write_off_account: "Administrative Expenses - {abbr}"
+      write_off_cost_center: "Main - {abbr}"
+      write_off_limit: 1
+      disable_rounded_total: 0
+      apply_discount_on: Grand Total
+      allow_partial_payment: 0
+      validate_stock_on_save: 1
+      update_stock: 1
+      ignore_pricing_rule: 0
+      print_receipt_on_order_complete: 0
+      hide_images: 0
+      hide_unavailable_items: 1
+      auto_add_item_to_cart: 0
+      allow_rate_change: 0
+      allow_discount_change: 0
+      print_format: Dukkan Receipt 80mm
+    children:
+      payments:
+        - { mode_of_payment: نقدي, default: 1, allow_in_returns: 0 }
+        - { mode_of_payment: تحويل بنكي, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: بطاقة, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: فودافون كاش, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: إنستاباي, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: إي كاش, default: 0, allow_in_returns: 0 }
+        - { mode_of_payment: وي باي, default: 0, allow_in_returns: 0 }
+    children_from_roles:
+      applicable_for_users:
+        roles: [POSNext Cashier, Nexus POS Manager]
+        include_users: [Administrator]
+        set: { default: 1 }
+
+  # POS Next per-profile settings (unique pos_profile link). Attached here so
+  # a fresh install has the record before the first cashier opens POS,
+  # instead of POS Next lazily creating defaults on first load. Only the
+  # attachment is declared: every other field keeps the POS Next doctype
+  # defaults on create, and cashier-tuned values on an existing site are
+  # left untouched by re-runs.
+  - doctype: POS Settings
+    match: { pos_profile: Dukkan Counter }
+    set:
+      enabled: 1
+
   # Arabic for the one new quick-entry label/description (DEC-79).
   - doctype: Translation
     match: { language: ar, source_text: "Selling Price (EGP/Dozen)" }
@@ -2189,8 +4970,8 @@ records:
     match: { language: ar, source_text: "This invoice has nothing left to pay." }
     set: { translated_text: "لا يوجد مبلغ متبقٍ على هذه الفاتورة." }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva shortcuts" }
-    set: { translated_text: "اختصارات ديفا" }
+    match: { language: ar, source_text: "Dukkan shortcuts" }
+    set: { translated_text: "اختصارات دكان" }
   - doctype: Translation
     match: { language: ar, source_text: "Show these shortcuts" }
     set: { translated_text: "عرض هذه الاختصارات" }
@@ -2217,7 +4998,7 @@ records:
     set: { translated_text: "يُرجى السماح بالنوافذ المنبثقة لطباعة الملصق." }
   - doctype: Translation
     match: { language: ar, source_text: "Pay" }
-    set: { translated_text: "سداد" }
+    set: { translated_text: "تسديد" }
   - doctype: Translation
     match: { language: ar, source_text: "Print" }
     set: { translated_text: "طباعة" }
@@ -2567,6 +5348,364 @@ records:
     match: { language: ar, source_text: "Receivables & payables" }
     set: { translated_text: "المديونية والدائنية" }
 
+  # DEC-132: Arabic for the Dukkan action sections (Sales/Purchase/Items/MISC).
+  - doctype: Translation
+    match: { language: ar, source_text: "New Sales Invoice" }
+    set: { translated_text: "فاتورة مبيعات جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales Invoices" }
+    set: { translated_text: "فواتير المبيعات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Customers" }
+    set: { translated_text: "العملاء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Customer" }
+    set: { translated_text: "عميل جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Purchase Invoice" }
+    set: { translated_text: "فاتورة مشتريات جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchase Invoices" }
+    set: { translated_text: "فواتير المشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Purchase Receipt" }
+    set: { translated_text: "استلام جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchase Receipts" }
+    set: { translated_text: "استلامات المشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Suppliers" }
+    set: { translated_text: "الموردون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Supplier" }
+    set: { translated_text: "مورد جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Item" }
+    set: { translated_text: "صنف جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Items" }
+    set: { translated_text: "الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "MISC" }
+    set: { translated_text: "متفرقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Entries" }
+    set: { translated_text: "سندات الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Payment Entry" }
+    set: { translated_text: "سند دفع جديد" }
+
+  # DEC-133: Arabic for the Dukkan Inventory section.
+  - doctype: Translation
+    match: { language: ar, source_text: "Inventory" }
+    set: { translated_text: "المخزون والمخازن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Stock Entry" }
+    set: { translated_text: "حركة مخزون جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Entries" }
+    set: { translated_text: "حركات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Stock Reconciliation" }
+    set: { translated_text: "تسوية مخزون جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Reconciliations" }
+    set: { translated_text: "تسويات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Balance" }
+    set: { translated_text: "رصيد المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Batches" }
+    set: { translated_text: "الدفعات" }
+
+  # DEC-138: Arabic for the Dukkan workspace redesign labels/alerts.
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchase with Invoice" }
+    set: { translated_text: "شراء بفاتورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive Goods Only" }
+    set: { translated_text: "استلام بضاعة فقط" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quick Actions" }
+    set: { translated_text: "إجراءات سريعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reports & Analytics" }
+    set: { translated_text: "التقارير والتحليلات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Welcome back" }
+    set: { translated_text: "مرحباً بعودتك" }
+  - doctype: Translation
+    match: { language: ar, source_text: "{0} items require attention:" }
+    set: { translated_text: "أصناف تحتاج إلى انتباه:" }
+  - doctype: Translation
+    match: { language: ar, source_text: "purchase receipts awaiting supplier invoices" }
+    set: { translated_text: "إيصالات شراء بانتظار فواتير الموردين" }
+  - doctype: Translation
+    match: { language: ar, source_text: "low-stock items" }
+    set: { translated_text: "أصناف منخفضة المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "overdue customer balances" }
+    set: { translated_text: "أرصدة عملاء متأخرة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "pending Dukkan Guard approvals" }
+    set: { translated_text: "موافقات معلقة بانتظار المراجعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "View Details" }
+    set: { translated_text: "عرض التفاصيل" }
+
+  # DEC-139: Dukkan Overview strings (nav strip, KPI strip, alerts,
+  # Quick Actions, analytics panels and their empty/error states).
+  - doctype: Translation
+    match: { language: ar, source_text: "No store warehouse matches {0}; low-stock alerts cannot run." }
+    set: { translated_text: "لا يوجد مخزن للمتجر مطابق لـ {0}؛ تعذّر تشغيل تنبيهات المخزون المنخفض." }
+  - doctype: Translation
+    match: { language: ar, source_text: "No store warehouse matches {0}; pick a warehouse or configure the store warehouses." }
+    set: { translated_text: "لا يوجد مخزن للمتجر مطابق لـ {0}؛ اختر مخزناً أو اضبط مخازن المتجر." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Customer credits not included" }
+    set: { translated_text: "أرصدة دائنة للعملاء غير محتسبة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Dashboard" }
+    set: { translated_text: "لوحة التحكم" }
+  # DEC-140: sidebar labels, Quick Action hints and the single alerts bar.
+  # Draft Arabic; a native reviewer owns the final wording (DEC-102).
+  - doctype: Translation
+    match: { language: ar, source_text: "Analytics" }
+    set: { translated_text: "التحليلات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Create purchase order" }
+    set: { translated_text: "إنشاء أمر شراء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Update stock" }
+    set: { translated_text: "تحديث المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Create invoice" }
+    set: { translated_text: "إنشاء فاتورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Start selling" }
+    set: { translated_text: "ابدأ البيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Configuration notice:" }
+    set: { translated_text: "ملاحظة إعداد:" }
+  # DEC-141: dashboard icon-section tiles.
+  - doctype: Translation
+    match: { language: ar, source_text: "Party Statement" }
+    set: { translated_text: "كشف حساب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Product Info" }
+    set: { translated_text: "معلومات الصنف" }
+  # DEC-144: party Pay button and dialog (diva_party_pay.js, desk_api.pay_party).
+  - doctype: Translation
+    match: { language: ar, source_text: "Allocation" }
+    set: { translated_text: "التوزيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Allocation preview" }
+    set: { translated_text: "معاينة التوزيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the allocation preview." }
+    set: { translated_text: "تعذّر تحميل معاينة التوزيع." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Credit notes are settled separately and are not included." }
+    set: { translated_text: "تُسوّى الإشعارات الدائنة بشكل منفصل ولا تُضمَّن هنا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Leave blank to generate one" }
+    set: { translated_text: "اتركه فارغًا ليتم إنشاؤه تلقائيًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Pay {0}" }
+    set: { translated_text: "دفع {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Posting Date" }
+    set: { translated_text: "تاريخ الترحيل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Remaining after payment" }
+    set: { translated_text: "المتبقي بعد الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select a company to preview the allocation." }
+    set: { translated_text: "اختر شركة لمعاينة التوزيع." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Some invoices are skipped because their currency differs from the company currency." }
+    set: { translated_text: "يتم تخطي بعض الفواتير لاختلاف عملتها عن عملة الشركة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Total outstanding" }
+    set: { translated_text: "إجمالي المستحق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "A payment request token is required" }
+    set: { translated_text: "رمز طلب الدفع مطلوب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Company {0} has no outstanding invoices for this party" }
+    set: { translated_text: "لا توجد فواتير مستحقة لدى الشركة {0} لهذا الطرف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party payment {0}: {1} {2} for {3} ({4}) across {5} invoice(s) by {6}" }
+    set: { translated_text: "دفعة الطرف {0}: {1} {2} لصالح {3} ({4}) على {5} فاتورة بواسطة {6}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party {0} does not exist" }
+    set: { translated_text: "الطرف {0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment {0} created from the party Pay button by {1}" }
+    set: { translated_text: "تم إنشاء الدفعة {0} من زر دفع الطرف بواسطة {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select a company" }
+    set: { translated_text: "اختر شركة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "This payment was already submitted. Refresh the page." }
+    set: { translated_text: "تم إرسال هذه الدفعة مسبقًا. حدّث الصفحة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unknown party type {0}" }
+    set: { translated_text: "نوع طرف غير معروف: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Applied from unallocated payments" }
+    set: { translated_text: "المطبق من دفعات غير موزعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unallocated payments: {0}" }
+    set: { translated_text: "دفعات غير موزعة: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Net outstanding: {0}" }
+    set: { translated_text: "الصافي المستحق: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Existing unallocated payments will be applied to the oldest invoices first." }
+    set: { translated_text: "سيتم تطبيق الدفعات غير الموزعة الحالية على أقدم الفواتير أولاً." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unallocated payments applied." }
+    set: { translated_text: "تم تطبيق الدفعات غير الموزعة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Applied unallocated payments: {0} {1} for {2} by {3}" }
+    set: { translated_text: "تم تطبيق دفعات غير موزعة: {0} {1} لصالح {2} بواسطة {3}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Purchasing" }
+    set: { translated_text: "المشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Accounts" }
+    set: { translated_text: "الحسابات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reports" }
+    set: { translated_text: "التقارير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Dukkan Guard" }
+    set: { translated_text: "حماية دكان" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Dukkan" }
+    set: { translated_text: "دكان" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Dukkan navigation" }
+    set: { translated_text: "تنقل دكان فلو" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Key figures" }
+    set: { translated_text: "المؤشرات الرئيسية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Today" }
+    set: { translated_text: "اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Yesterday" }
+    set: { translated_text: "أمس" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Last 7 Days" }
+    set: { translated_text: "آخر ٧ أيام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "This Month" }
+    set: { translated_text: "هذا الشهر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Last Month" }
+    set: { translated_text: "الشهر الماضي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "This Quarter" }
+    set: { translated_text: "هذا الربع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Custom" }
+    set: { translated_text: "مخصص" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Apply" }
+    set: { translated_text: "تطبيق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Retry" }
+    set: { translated_text: "إعادة المحاولة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Welcome back!" }
+    set: { translated_text: "مرحباً بعودتك!" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Welcome back, {0}!" }
+    set: { translated_text: "مرحباً بعودتك، {0}!" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Here's what's happening at {0} today" }
+    set: { translated_text: "إليك ما يحدث في {0} اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "1 item requires attention:" }
+    set: { translated_text: "عنصر واحد يحتاج إلى انتباه:" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Items requiring attention" }
+    set: { translated_text: "عناصر تحتاج إلى انتباه" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Purchase" }
+    set: { translated_text: "طلب شراء جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive Goods" }
+    set: { translated_text: "استلام بضائع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Analytics & Insights" }
+    set: { translated_text: "التحليلات والرؤى" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales Trend" }
+    set: { translated_text: "اتجاه المبيعات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sales by Item Group" }
+    set: { translated_text: "المبيعات حسب مجموعة الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Modes" }
+    set: { translated_text: "طرق الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Top Customers" }
+    set: { translated_text: "أفضل العملاء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Top Suppliers" }
+    set: { translated_text: "أفضل الموردين" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receivables Ageing" }
+    set: { translated_text: "أعمار المستحقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Value" }
+    set: { translated_text: "قيمة المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Active Customers" }
+    set: { translated_text: "العملاء النشطون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receivables" }
+    set: { translated_text: "المستحقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Today's Sales" }
+    set: { translated_text: "مبيعات اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "vs yesterday" }
+    set: { translated_text: "مقارنة بالأمس" }
+  - doctype: Translation
+    match: { language: ar, source_text: "vs last month" }
+    set: { translated_text: "مقارنة بالشهر الماضي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "vs previous period" }
+    set: { translated_text: "مقارنة بالفترة السابقة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No data for this period" }
+    set: { translated_text: "لا توجد بيانات لهذه الفترة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load this panel" }
+    set: { translated_text: "تعذّر تحميل هذا القسم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No key figures are available for your role." }
+    set: { translated_text: "لا توجد مؤشرات متاحة لدورك." }
+  - doctype: Translation
+    match: { language: ar, source_text: "You cannot see this report." }
+    set: { translated_text: "لا تملك صلاحية عرض هذا التقرير." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Something went wrong." }
+    set: { translated_text: "حدث خطأ ما." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Pick a valid date range." }
+    set: { translated_text: "اختر فترة زمنية صحيحة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Share of the total" }
+    set: { translated_text: "النسبة من الإجمالي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Other" }
+    set: { translated_text: "أخرى" }
+
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation
     match: { language: ar, source_text: "Share" }
@@ -2627,6 +5766,15 @@ records:
     match: { language: ar, source_text: "Item Code" }
     set: { translated_text: "رمز الصنف" }
   - doctype: Translation
+    match: { language: ar, source_text: "Internal Item ID" }
+    set: { translated_text: "الرقم الداخلي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Repeatable employee code. The internal ID is generated automatically." }
+    set: { translated_text: "كود للموظفين قابل للتكرار. يتم إنشاء الرقم الداخلي تلقائيًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item Name is required" }
+    set: { translated_text: "اسم الصنف مطلوب" }
+  - doctype: Translation
     match: { language: ar, source_text: "Item Name" }
     set: { translated_text: "اسم الصنف" }
   - doctype: Translation
@@ -2648,7 +5796,7 @@ records:
     match: { name: EGP }
     set: { symbol: EGP }
 
-  # DEC-102: full Arabic UI. Diva desk/guard strings and the trading terms
+  # DEC-102: full Arabic UI. Dukkan desk/guard strings and the trading terms
   # where ERPNext's ar.po is missing or mistranslated (Item, Amount, Due Date,
   # Draft, Shift, Nos, Dozen, ...). Translation records override ar.po.
   - doctype: User
@@ -2763,11 +5911,11 @@ records:
     match: { language: ar, source_text: "Line {0} must have a positive quantity." }
     set: { translated_text: "يجب أن تكون كمية السطر {0} موجبة." }
   - doctype: Translation
-    match: { language: ar, source_text: "Manager PIN is not configured. Set it with the Diva Guard seed script." }
-    set: { translated_text: "رقم المدير السري غير مُهيأ. اضبطه بسكربت تهيئة Diva Guard." }
+    match: { language: ar, source_text: "Manager PIN is not configured. Set it with the Dukkan Guard seed script." }
+    set: { translated_text: "رقم المدير السري غير مُهيأ. اضبطه بسكربت تهيئة Dukkan Guard." }
   - doctype: Translation
-    match: { language: ar, source_text: "Manager PIN salt is malformed; re-run the Diva Guard seed script." }
-    set: { translated_text: "ملح رقم المدير السري غير صالح؛ أعد تشغيل سكربت تهيئة Diva Guard." }
+    match: { language: ar, source_text: "Manager PIN salt is malformed; re-run the Dukkan Guard seed script." }
+    set: { translated_text: "ملح رقم المدير السري غير صالح؛ أعد تشغيل سكربت تهيئة Dukkan Guard." }
   - doctype: Translation
     match: { language: ar, source_text: "Minimum quantity for {0} is {1} Dozen in steps of {2} Dozen (current {3} Dozen)." }
     set: { translated_text: "الحد الأدنى لكمية {0} هو {1} دستة بخطوات {2} دستة (الحالي {3} دستة)." }
@@ -2798,6 +5946,91 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Purchase Receipt {0} is saved, but the transfer to {1} could not be created " }
     set: { translated_text: "تم حفظ إيصال استلام المشتريات {0}، لكن تعذر إنشاء التحويل إلى {1} " }
+  # DEC-174 Stock Ops plan: tabbed shell, item picker, count preview, overview (Arabic drafts, pending native review).
+  - doctype: Translation
+    match: { language: ar, source_text: "Collected today" }
+    set: { translated_text: "المُحصَّل اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the overview." }
+    set: { translated_text: "تعذّر تحميل النظرة العامة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Counted" }
+    set: { translated_text: "المعدود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Counts today" }
+    set: { translated_text: "عمليات الجرد اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Difference" }
+    set: { translated_text: "الفرق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "In transit" }
+    set: { translated_text: "في الطريق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Label size" }
+    set: { translated_text: "حجم الملصق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Loading..." }
+    set: { translated_text: "جارٍ التحميل..." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Low stock" }
+    set: { translated_text: "مخزون منخفض" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No low stock" }
+    set: { translated_text: "لا يوجد مخزون منخفض" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No operations today yet" }
+    set: { translated_text: "لا توجد عمليات اليوم بعد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Nothing in transit" }
+    set: { translated_text: "لا شيء في الطريق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "On hand" }
+    set: { translated_text: "المتوفر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Overview" }
+    set: { translated_text: "نظرة عامة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Preview count" }
+    set: { translated_text: "معاينة الجرد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reason" }
+    set: { translated_text: "السبب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Reason required" }
+    set: { translated_text: "السبب مطلوب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Received today" }
+    set: { translated_text: "المُستلم اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Recent activity" }
+    set: { translated_text: "النشاط الأخير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Save as draft" }
+    set: { translated_text: "حفظ كمسودة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "System Qty" }
+    set: { translated_text: "كمية النظام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transfers today" }
+    set: { translated_text: "التحويلات اليوم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Value delta" }
+    set: { translated_text: "فرق القيمة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "A reason is required when the counted quantity differs from the system quantity by more than the allowed variance ({0})." }
+    set: { translated_text: "يلزم ذكر سبب عندما تختلف الكمية المعدودة عن كمية النظام بأكثر من هامش الفرق المسموح ({0})." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Insufficient stock for {0}: available {1}, requested {2}." }
+    set: { translated_text: "مخزون غير كافٍ للصنف {0}: المتوفر {1}، المطلوب {2}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paid amount cannot exceed the receipt total {0}." }
+    set: { translated_text: "لا يجوز أن يتجاوز المبلغ المدفوع إجمالي الاستلام {0}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplier invoice {0} is already received as {1}." }
+    set: { translated_text: "فاتورة المورد {0} مستلمة بالفعل باسم {1}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Selling below cost is not allowed: {0} line {1} rate {2} is below cost {3}." }
+    set: { translated_text: "لا يُسمح بالبيع بأقل من التكلفة: الصنف {0} السطر {1} السعر {2} أقل من التكلفة {3}." }
   - doctype: Translation
     match: { language: ar, source_text: "Rate for {0} is above the price list ({1} > {2})." }
     set: { translated_text: "سعر {0} أعلى من قائمة الأسعار ({1} > {2})." }
@@ -2997,8 +6230,8 @@ records:
     match: { language: ar, source_text: "Company profile" }
     set: { translated_text: "ملف الشركة" }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva setup completed by {0}" }
-    set: { translated_text: "اكتمل إعداد ديفا بواسطة {0}" }
+    match: { language: ar, source_text: "Dukkan setup completed by {0}" }
+    set: { translated_text: "اكتمل إعداد دكان بواسطة {0}" }
   - doctype: Translation
     match:
       {
@@ -3068,11 +6301,11 @@ records:
   # PROD-24: the setup wizard page (diva_guard/www/diva-setup.html). Arabic is
   # primary; a native reviewer still signs these off (AGENTS.md localization).
   - doctype: Translation
-    match: { language: ar, source_text: "Diva Store Setup" }
-    set: { translated_text: "إعداد متجر ديفا" }
+    match: { language: ar, source_text: "Dukkan Setup" }
+    set: { translated_text: "إعداد دكان" }
   - doctype: Translation
-    match: { language: ar, source_text: "Welcome to Diva Store" }
-    set: { translated_text: "مرحباً بك في متجر ديفا" }
+    match: { language: ar, source_text: "Welcome to Dukkan" }
+    set: { translated_text: "مرحباً بك في دكان" }
   - doctype: Translation
     match:
       {
@@ -3179,8 +6412,8 @@ records:
 
   # TASK-LIC-01: offline licensing. Page and doctype labels first.
   - doctype: Translation
-    match: { language: ar, source_text: "Diva Store License" }
-    set: { translated_text: "ترخيص متجر ديفا" }
+    match: { language: ar, source_text: "Dukkan License" }
+    set: { translated_text: "ترخيص دكان" }
   - doctype: Translation
     match: { language: ar, source_text: "Your offline activation. The store never needs the internet." }
     set: { translated_text: "تفعيل دون إنترنت. لا يحتاج المتجر إلى الاتصال بالإنترنت." }
@@ -3304,14 +6537,14 @@ records:
     match: { language: ar, source_text: "The trial has ended. Activate a license key to continue." }
     set: { translated_text: "انتهت الفترة التجريبية. فعّل مفتاح ترخيص للمتابعة." }
   - doctype: Translation
-    match: { language: ar, source_text: "The subscription has ended. Diva features are read-only until you activate a new key." }
-    set: { translated_text: "انتهى الاشتراك. مزايا ديفا للقراءة فقط حتى تفعّل مفتاحًا جديدًا." }
+    match: { language: ar, source_text: "The subscription has ended. Dukkan features are read-only until you activate a new key." }
+    set: { translated_text: "انتهى الاشتراك. مزايا دكان للقراءة فقط حتى تفعّل مفتاحًا جديدًا." }
   - doctype: Translation
     match: { language: ar, source_text: "The license key is not valid for this installation." }
     set: { translated_text: "مفتاح الترخيص غير صالح لهذا التثبيت." }
   - doctype: Translation
-    match: { language: ar, source_text: "The system clock moved backwards; Diva features are read-only until you activate a key." }
-    set: { translated_text: "تم إرجاع ساعة النظام إلى الخلف؛ مزايا ديفا للقراءة فقط حتى تفعّل مفتاحًا." }
+    match: { language: ar, source_text: "The system clock moved backwards; Dukkan features are read-only until you activate a key." }
+    set: { translated_text: "تم إرجاع ساعة النظام إلى الخلف؛ مزايا دكان للقراءة فقط حتى تفعّل مفتاحًا." }
   - doctype: Translation
     match: { language: ar, source_text: "Only a System Manager can activate a license." }
     set: { translated_text: "يمكن لمدير النظام فقط تفعيل الترخيص." }
@@ -3325,11 +6558,11 @@ records:
     match: { language: ar, source_text: "Licensing is not installed on this site yet. Run bench migrate and try again." }
     set: { translated_text: "الترخيص غير مثبت على هذا الموقع بعد. نفّذ bench migrate ثم أعد المحاولة." }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva license activated: {0}" }
-    set: { translated_text: "تم تفعيل ترخيص ديفا: {0}" }
+    match: { language: ar, source_text: "Dukkan license activated: {0}" }
+    set: { translated_text: "تم تفعيل ترخيص دكان: {0}" }
   - doctype: Translation
-    match: { language: ar, source_text: "Your Diva subscription has ended. Open /diva-license to activate a new key." }
-    set: { translated_text: "انتهى اشتراك ديفا. افتح /diva-license لتفعيل مفتاح جديد." }
+    match: { language: ar, source_text: "Your Dukkan subscription has ended. Open /diva-license to activate a new key." }
+    set: { translated_text: "انتهى اشتراك دكان. افتح /diva-license لتفعيل مفتاح جديد." }
   - doctype: Translation
     match: { language: ar, source_text: "Send this ID to your vendor to receive a license key." }
     set: { translated_text: "أرسل هذا المعرّف إلى المورّد لاستلام مفتاح الترخيص." }
@@ -3391,11 +6624,11 @@ records:
   # DEC-127: the six per-app Desk settings pages.
   # Arabic first; a native review still owed (AGENTS.md localization rule).
   - doctype: Translation
-    match: { language: ar, source_text: "Only a System Manager can change Diva settings." }
-    set: { translated_text: "لا يمكن تعديل إعدادات ديفا إلا بواسطة مدير النظام." }
+    match: { language: ar, source_text: "Only a System Manager can change Dukkan settings." }
+    set: { translated_text: "لا يمكن تعديل إعدادات دكان إلا بواسطة مدير النظام." }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva Guard settings" }
-    set: { translated_text: "إعدادات حماية ديفا" }
+    match: { language: ar, source_text: "Dukkan Guard settings" }
+    set: { translated_text: "إعدادات حماية دكان" }
   - doctype: Translation
     match: { language: ar, source_text: "Open workspace" }
     set: { translated_text: "فتح مساحة العمل" }
@@ -3403,8 +6636,8 @@ records:
     match: { language: ar, source_text: "The manager PIN and its approval hashes are never shown here." }
     set: { translated_text: "لا يتم عرض رمز المدير أو بصمات الموافقة هنا أبدًا." }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva License settings" }
-    set: { translated_text: "إعدادات ترخيص ديفا" }
+    match: { language: ar, source_text: "Dukkan License settings" }
+    set: { translated_text: "إعدادات ترخيص دكان" }
   - doctype: Translation
     match: { language: ar, source_text: "Expires on" }
     set: { translated_text: "ينتهي في" }
@@ -3436,8 +6669,8 @@ records:
     match: { language: ar, source_text: "Open the Control Room on the cloud to check the Telegram link." }
     set: { translated_text: "افتح غرفة التحكم على السحابة للتحقق من ربط تلجرام." }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva Store settings" }
-    set: { translated_text: "إعدادات متجر ديفا" }
+    match: { language: ar, source_text: "Dukkan settings" }
+    set: { translated_text: "إعدادات دكان" }
   - doctype: Translation
     match: { language: ar, source_text: "Company" }
     set: { translated_text: "الشركة" }
@@ -3457,11 +6690,11 @@ records:
     match: { language: ar, source_text: "Store operations are configured through ERPNext; this page shows what is active." }
     set: { translated_text: "تُهيّأ عمليات المتجر عبر ERPNext؛ تعرض هذه الصفحة ما هو نشط." }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva Reports settings" }
-    set: { translated_text: "إعدادات تقارير ديفا" }
+    match: { language: ar, source_text: "Dukkan Reports settings" }
+    set: { translated_text: "إعدادات تقارير دكان" }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva reports" }
-    set: { translated_text: "تقارير ديفا" }
+    match: { language: ar, source_text: "Dukkan reports" }
+    set: { translated_text: "تقارير دكان" }
   - doctype: Translation
     match: { language: ar, source_text: "Print formats" }
     set: { translated_text: "قوالب الطباعة" }
@@ -3487,8 +6720,8 @@ records:
     match: { language: ar, source_text: "Open shop page" }
     set: { translated_text: "فتح صفحة المتجر" }
   - doctype: Translation
-    match: { language: ar, source_text: "Prices, minimum quantities and publish state live in Diva Product Rule." }
-    set: { translated_text: "الأسعار والحد الأدنى للكميات وحالة النشر موجودة في قاعدة المنتج ديفا." }
+    match: { language: ar, source_text: "Prices, minimum quantities and publish state live in Dukkan Product Rule." }
+    set: { translated_text: "الأسعار والحد الأدنى للكميات وحالة النشر موجودة في قاعدة المنتج دكان." }
   - doctype: Translation
     match: { language: ar, source_text: "Saved" }
     set: { translated_text: "تم الحفظ" }
@@ -3502,8 +6735,8 @@ records:
     match: { language: ar, source_text: "Read-only" }
     set: { translated_text: "للقراءة فقط" }
   - doctype: Translation
-    match: { language: ar, source_text: "Unknown Diva app." }
-    set: { translated_text: "تطبيق ديفا غير معروف." }
+    match: { language: ar, source_text: "Unknown Dukkan app." }
+    set: { translated_text: "تطبيق دكان غير معروف." }
   - doctype: Translation
     match: { language: ar, source_text: "This app has no editable settings." }
     set: { translated_text: "لا توجد إعدادات قابلة للتعديل في هذا التطبيق." }
@@ -3517,8 +6750,8 @@ records:
     match: { language: ar, source_text: "The WhatsApp number is too long." }
     set: { translated_text: "رقم واتساب طويل جدًا." }
   - doctype: Translation
-    match: { language: ar, source_text: "Diva settings updated: {0}" }
-    set: { translated_text: "تم تحديث إعدادات ديفا: {0}" }
+    match: { language: ar, source_text: "Dukkan settings updated: {0}" }
+    set: { translated_text: "تم تحديث إعدادات دكان: {0}" }
   - doctype: Translation
     match: { language: ar, source_text: "Grace" }
     set: { translated_text: "فترة السماح" }
@@ -3538,9 +6771,489 @@ records:
     match: { language: ar, source_text: "Open" }
     set: { translated_text: "فتح" }
 
+  # DEC-147: Excel item import page + server messages. Draft Arabic; native
+  # Egyptian review requested in the pull request (glossary: Item Code = كود الصنف).
+  - doctype: Translation
+    match: { language: ar, source_text: "Barcode must be 8 or 13 digits" }
+    set: { translated_text: "يجب أن يكون الباركود 8 أو 13 رقمًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Buying Price" }
+    set: { translated_text: "سعر الشراء" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Choose a supplier and an Excel file first" }
+    set: { translated_text: "اختر المورد وملف Excel أولًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the import page." }
+    set: { translated_text: "تعذر تحميل صفحة الاستيراد." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Download template" }
+    set: { translated_text: "تنزيل القالب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Image" }
+    set: { translated_text: "الصورة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Image must be a web link (http:// or https://)" }
+    set: { translated_text: "يجب أن تكون الصورة رابط ويب (http:// أو https://)" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import Items" }
+    set: { translated_text: "استيراد الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import {0} items for supplier {1}? Item Codes may repeat; each item gets a new internal ID." }
+    set: { translated_text: "استيراد {0} صنف للمورد {1}؟ يمكن تكرار كود الصنف؛ وسيحصل كل صنف على رقم داخلي جديد." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item Group does not exist" }
+    set: { translated_text: "مجموعة الأصناف غير موجودة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Items imported: {0}" }
+    set: { translated_text: "تم استيراد الأصناف: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Line" }
+    set: { translated_text: "السطر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Line {0}" }
+    set: { translated_text: "السطر {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New items" }
+    set: { translated_text: "أصناف جديدة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Opening Qty" }
+    set: { translated_text: "الكمية الافتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Preview" }
+    set: { translated_text: "معاينة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Problems" }
+    set: { translated_text: "مشاكل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Row is empty" }
+    set: { translated_text: "السطر فارغ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Same Item Code and Item Name already in this file" }
+    set: { translated_text: "نفس كود الصنف واسم الصنف موجودان بالفعل في هذا الملف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Selling Price" }
+    set: { translated_text: "سعر البيع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplier does not exist" }
+    set: { translated_text: "المورد غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplier is disabled" }
+    set: { translated_text: "المورد معطّل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Value cannot be negative" }
+    set: { translated_text: "لا يمكن أن تكون القيمة سالبة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Value is not a number" }
+    set: { translated_text: "القيمة ليست رقمًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Warehouse does not exist" }
+    set: { translated_text: "المخزن غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Warehouse is required when opening quantities are present" }
+    set: { translated_text: "المخزن مطلوب عند وجود كميات افتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Wholesale Price" }
+    set: { translated_text: "سعر الجملة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import cancelled: {0} problem(s) in the file" }
+    set: { translated_text: "أُلغي الاستيراد: {0} مشكلة في الملف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import failed and was rolled back: {0}" }
+    set: { translated_text: "فشل الاستيراد وتم التراجع عنه: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Only .xlsx Excel files are supported" }
+    set: { translated_text: "يُدعم فقط ملفات Excel بصيغة .xlsx" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The file has more than {0} rows" }
+    set: { translated_text: "الملف يحتوي على أكثر من {0} صف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The file has no item rows to import" }
+    set: { translated_text: "لا يحتوي الملف على صفوف أصناف للاستيراد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The file is larger than 5 MB" }
+    set: { translated_text: "الملف أكبر من 5 ميجابايت" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The uploaded file could not be read" }
+    set: { translated_text: "تعذر قراءة الملف المرفوع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The uploaded file could not be read as an Excel workbook" }
+    set: { translated_text: "تعذر قراءة الملف المرفوع كمصنف Excel" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The uploaded file is empty" }
+    set: { translated_text: "الملف المرفوع فارغ" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The workbook has no worksheet" }
+    set: { translated_text: "لا يحتوي المصنف على ورقة عمل" }
+
+  # DEC-148: Ops API server messages (E-13/E-10). Draft Arabic; native
+  # Egyptian review requested in the pull request.
+  - doctype: Translation
+    match: { language: ar, source_text: "Amount must be greater than zero" }
+    set: { translated_text: "يجب أن يكون المبلغ أكبر من صفر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "At least one item line is required" }
+    set: { translated_text: "يلزم سطر صنف واحد على الأقل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Conversion Factor" }
+    set: { translated_text: "معامل التحويل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expense Account" }
+    set: { translated_text: "حساب المصروف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item {0} does not exist" }
+    set: { translated_text: "الصنف {0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Item {0} has no {1} unit" }
+    set: { translated_text: "لا توجد وحدة {1} للصنف {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No Goods In Transit warehouse exists for this company" }
+    set: { translated_text: "لا يوجد مخزن بضاعة في الطريق لهذه الشركة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paid Amount" }
+    set: { translated_text: "المبلغ المدفوع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paid From" }
+    set: { translated_text: "مدفوع من" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Price" }
+    set: { translated_text: "السعر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quantity" }
+    set: { translated_text: "الكمية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quantity in Dozen must be a whole number" }
+    set: { translated_text: "يجب أن تكون الكمية بالدستة عددًا صحيحًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Quantity must be greater than zero" }
+    set: { translated_text: "يجب أن تكون الكمية أكبر من صفر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Rate cannot be negative" }
+    set: { translated_text: "لا يمكن أن يكون السعر سالبًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Rate is required for every received line" }
+    set: { translated_text: "السعر مطلوب لكل سطر مستلم" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Set the default company before using Ops" }
+    set: { translated_text: "عيّن الشركة الافتراضية قبل استخدام العمليات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Source and destination warehouses must differ" }
+    set: { translated_text: "يجب اختلاف مخزن المصدر عن مخزن الوجهة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The items list could not be read" }
+    set: { translated_text: "تعذر قراءة قائمة الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The receipt file is larger than 5 MB" }
+    set: { translated_text: "ملف الإيصال أكبر من 5 ميجابايت" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Warehouse {0} does not exist" }
+    set: { translated_text: "المخزن {0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "You do not have permission to read items" }
+    set: { translated_text: "ليس لديك صلاحية قراءة الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "You do not have permission to {0} {1}" }
+    set: { translated_text: "ليس لديك صلاحية {0} {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "{0} does not exist" }
+    set: { translated_text: "{0} غير موجود" }
+  - doctype: Translation
+    match: { language: ar, source_text: "{0} must be a number" }
+    set: { translated_text: "يجب أن يكون {0} رقمًا" }
+
+  # DEC-148: Desk Ops page strings (E-13/E-10). Draft Arabic; native
+  # Egyptian review requested in the pull request.
+  - doctype: Translation
+    match: { language: ar, source_text: "Add" }
+    set: { translated_text: "إضافة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Add line" }
+    set: { translated_text: "إضافة سطر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Category" }
+    set: { translated_text: "التصنيف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Collect payment" }
+    set: { translated_text: "تحصيل دفعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the Ops page." }
+    set: { translated_text: "تعذر تحميل صفحة العمليات." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not search items." }
+    set: { translated_text: "تعذر البحث في الأصناف." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Count saved: {0}" }
+    set: { translated_text: "تم حفظ الجرد: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Count stock" }
+    set: { translated_text: "جرد المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expense recorded: {0}" }
+    set: { translated_text: "تم تسجيل المصروف: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Expenses" }
+    set: { translated_text: "المصروفات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "From Warehouse" }
+    set: { translated_text: "من مخزن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Labels" }
+    set: { translated_text: "الملصقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Load balance" }
+    set: { translated_text: "تحميل الرصيد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Net outstanding" }
+    set: { translated_text: "الصافي المستحق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party" }
+    set: { translated_text: "الطرف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Party Type" }
+    set: { translated_text: "نوع الطرف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Mode" }
+    set: { translated_text: "طريقة الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Qty (Dozen)" }
+    set: { translated_text: "الكمية (دستة)" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Rate / Dozen" }
+    set: { translated_text: "السعر / دستة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receipt" }
+    set: { translated_text: "الإيصال" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receipt attached" }
+    set: { translated_text: "يوجد إيصال" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive" }
+    set: { translated_text: "استلام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Receive purchase" }
+    set: { translated_text: "استلام مشتريات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Received: Purchase Invoice {0}" }
+    set: { translated_text: "تم الاستلام: فاتورة مشتريات {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Record expense" }
+    set: { translated_text: "تسجيل مصروف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Remark" }
+    set: { translated_text: "ملاحظة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Remove" }
+    set: { translated_text: "إزالة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Save count" }
+    set: { translated_text: "حفظ الجرد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Search" }
+    set: { translated_text: "بحث" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Search and add at least one item" }
+    set: { translated_text: "ابحث وأضف صنفًا واحدًا على الأقل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Search items" }
+    set: { translated_text: "البحث في الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Selected for labels" }
+    set: { translated_text: "المحدد للملصقات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Ops" }
+    set: { translated_text: "عمليات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplier Invoice No" }
+    set: { translated_text: "رقم فاتورة المورد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "To Warehouse" }
+    set: { translated_text: "إلى مخزن" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transfer" }
+    set: { translated_text: "نقل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transfer stock" }
+    set: { translated_text: "نقل المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transferred: {0}" }
+    set: { translated_text: "تم النقل: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Via Goods In Transit" }
+    set: { translated_text: "عبر بضاعة في الطريق" }
+
+  # DEC-149: Ops Invoices sharing screen strings (E-18). Draft Arabic;
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not load the invoices list." }
+    set: { translated_text: "تعذر تحميل قائمة الفواتير." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not prepare the WhatsApp message." }
+    set: { translated_text: "تعذر تجهيز رسالة واتساب." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Message Language" }
+    set: { translated_text: "لغة الرسالة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "No submitted documents you can read are available to share." }
+    set: { translated_text: "لا توجد مستندات مرحّلة متاحة للمشاركة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Payment Receipts" }
+    set: { translated_text: "إيصالات الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Refresh" }
+    set: { translated_text: "تحديث" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Share Invoices" }
+    set: { translated_text: "مشاركة الفواتير" }
+
+  # DEC-150: saved-filter shortcut labels (E-15). Draft Arabic.
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock Balance — Stores" }
+    set: { translated_text: "رصيد المخزون — المخزن الرئيسي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Low Stock — Stores" }
+    set: { translated_text: "المخزون المنخفض — المخزن الرئيسي" }
+
+  # DEC-160: Desk back/forward navigation buttons. Draft Arabic.
+  - doctype: Translation
+    match: { language: ar, source_text: "Page navigation" }
+    set: { translated_text: "التنقل بين الصفحات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Previous page" }
+    set: { translated_text: "الصفحة السابقة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Next page" }
+    set: { translated_text: "الصفحة التالية" }
+
+  # Owner-onboarding (first-run checklist): wizard trim, manager PIN setter,
+  # add-cashier and the one-time bootstrap login page. Draft Arabic.
+  - doctype: Translation
+    match: { language: ar, source_text: "Suggested from the company name." }
+    set: { translated_text: "مُقترح من اسم الشركة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "More details (optional)" }
+    set: { translated_text: "تفاصيل إضافية (اختياري)" }
+  - doctype: Translation
+    match: { language: ar, source_text: "First steps" }
+    set: { translated_text: "الخطوات الأولى" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Finish these steps to start selling." }
+    set: { translated_text: "أكمل هذه الخطوات لتبدأ البيع." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Manager PIN" }
+    set: { translated_text: "الرقم السري للمدير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Confirm password" }
+    set: { translated_text: "تأكيد كلمة المرور" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Set manager PIN" }
+    set: { translated_text: "تعيين الرقم السري للمدير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Manager PIN was set by {0}" }
+    set: { translated_text: "تم تعيين الرقم السري للمدير بواسطة {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Add cashier" }
+    set: { translated_text: "إضافة كاشير" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Cashier {0} was added by {1}" }
+    set: { translated_text: "تمت إضافة الكاشير {0} بواسطة {1}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Full name" }
+    set: { translated_text: "الاسم بالكامل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Full name is required." }
+    set: { translated_text: "الاسم بالكامل مطلوب." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Password" }
+    set: { translated_text: "كلمة المرور" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Password must be at least 8 characters." }
+    set: { translated_text: "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Passwords do not match." }
+    set: { translated_text: "كلمتا المرور غير متطابقتين." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Import items" }
+    set: { translated_text: "استيراد الأصناف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "A user with this email already exists." }
+    set: { translated_text: "يوجد مستخدم بهذا البريد الإلكتروني بالفعل." }
+  - doctype: Translation
+    match: { language: ar, source_text: "POS Profile is not configured yet." }
+    set: { translated_text: "لم يتم إعداد ملف نقطة البيع بعد." }
+  - doctype: Translation
+    match: { language: ar, source_text: "This link has expired. Sign in with the Administrator password instead." }
+    set: { translated_text: "انتهت صلاحية هذا الرابط. سجّل الدخول بكلمة مرور المسؤول بدلًا من ذلك." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sign in" }
+    set: { translated_text: "تسجيل الدخول" }
+  # DEC-164: wizard recovery states. Draft translations, pending native review.
+  - doctype: Translation
+    match: { language: ar, source_text: "Repair layout" }
+    set: { translated_text: "إصلاح التخطيط" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Store configuration" }
+    set: { translated_text: "إعداد المتجر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Desk layout" }
+    set: { translated_text: "تخطيط سطح المكتب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Setup" }
+    set: { translated_text: "الإعداد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Re-applying the desk layout…" }
+    set: { translated_text: "جارٍ إعادة تطبيق تخطيط سطح المكتب…" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Desk layout repaired." }
+    set: { translated_text: "تم إصلاح تخطيط سطح المكتب." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Dukkan desk layout repaired by {0}" }
+    set: { translated_text: "تم إصلاح تخطيط سطح المكتب بواسطة {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "The desk layout could not be applied." }
+    set: { translated_text: "تعذّر تطبيق تخطيط سطح المكتب." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Automatic retries stopped. Run Dukkan Repair from the desktop or ask support to repair the store." }
+    set: { translated_text: "توقفت المحاولات التلقائية. شغّل أداة إصلاح دكان من سطح المكتب أو اطلب من الدعم إصلاح المتجر." }
+
+  - doctype: Translation
+    match: { language: ar, source_text: "No transit warehouse exists for this company" }
+    set: { translated_text: "لا يوجد مخزن عبور لهذه الشركة" }
+
+  - doctype: Translation
+    match: { language: ar, source_text: "Default UOM for {0} cannot be changed after stock transactions exist. Create a new item with the required UOM instead." }
+    set: { translated_text: "لا يمكن تغيير وحدة القياس الافتراضية للصنف {0} بعد وجود حركات مخزون. أنشئ صنفًا جديدًا بوحدة القياس المطلوبة بدلًا من ذلك." }
+  # DEC-172: labels for the price UOM field, import page and payment receipt. Draft translations, pending native review.
+  - doctype: Translation
+    match: { language: ar, source_text: "Price UOM" }
+    set: { translated_text: "وحدة السعر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select how the item prices are entered: per Dozen or per Nos." }
+    set: { translated_text: "اختر طريقة إدخال أسعار الصنف: للدستة أم للقطعة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Buying Price (EGP/Nos)" }
+    set: { translated_text: "سعر الشراء (جنيه/قطعة)" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Wholesale Price (EGP/Nos)" }
+    set: { translated_text: "سعر الجملة (جنيه/قطعة)" }
+  - doctype: Translation
+    match: { language: ar, source_text: "UOM" }
+    set: { translated_text: "وحدة القياس" }
+  - doctype: Translation
+    match: { language: ar, source_text: "UOM must be Dozen or Nos" }
+    set: { translated_text: "وحدة القياس يجب أن تكون دستة أو قطعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Outstanding before" }
+    set: { translated_text: "المستحق قبل الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Outstanding after" }
+    set: { translated_text: "المستحق بعد الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Outstanding before payment" }
+    set: { translated_text: "المستحق قبل الدفع" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Outstanding after payment" }
+    set: { translated_text: "المستحق بعد الدفع" }
   # DEC-104: staff accounts. Access must already exist (the user is created on
-  # the site, never by the pipeline — only these fields are pinned); the Diva
-  # switcher tile (custom_reports) opens /desk/diva-store after login.
+  # the site, never by the pipeline — only these fields are pinned); the Dukkan
+  # switcher tile (custom_reports) opens /desk/dukkan after login.
   - doctype: User
     match: { username: ahmed_ramadan }
     create: false
@@ -3553,8 +7266,83 @@ records:
       default_workspace: ""
 
 user_roles:
-  # DEC-104: ahmed_ramadan opens the Diva Store dashboard after login with the
+  # DEC-104: ahmed_ramadan opens the Dukkan dashboard after login with the
   # cashier + purchasing parties package. Additive: a role already held is kept;
   # the pipeline never removes a role.
   - user: ahmed_ramadan
     roles: [POSNext Cashier, Sales User, Stock User, Purchase User]
+
+record_sweeps:
+  # DEC-163: disable every chart account that is not part of the Egyptian shop
+  # baseline. Accounts are disabled, never deleted: history stays intact. New
+  # accounts created above are in keep so a second run changes nothing.
+  - doctype: Account
+    match: { company: "{company}" }
+    set: { disabled: 1 }
+    keep:
+      - Application of Funds (Assets) - {abbr}
+      - Source of Funds (Liabilities) - {abbr}
+      - Income - {abbr}
+      - Expenses - {abbr}
+      - Equity - {abbr}
+      - Current Assets - {abbr}
+      - Current Liabilities - {abbr}
+      - Stock Assets - {abbr}
+      - Stock In Hand - {abbr}
+      - Stock Expenses - {abbr}
+      - Stock Liabilities - {abbr}
+      - Stock Adjustment - {abbr}
+      - Stock Received But Not Billed - {abbr}
+      - Expenses Included In Valuation - {abbr}
+      - Cost of Goods Sold - {abbr}
+      - Direct Expenses - {abbr}
+      - Indirect Expenses - {abbr}
+      - Administrative Expenses - {abbr}
+      - Bank Charges - {abbr}
+      - Exchange Gain/Loss - {abbr}
+      - Freight and Forwarding Charges - {abbr}
+      - Marketing Expenses - {abbr}
+      - Salary - {abbr}
+      - Telephone Expenses - {abbr}
+      - Utility Expenses - {abbr}
+      - Shop Rent - {abbr}
+      - Packaging - {abbr}
+      - Shop Maintenance - {abbr}
+      - Direct Income - {abbr}
+      - المبيعات - {abbr}
+      - خدمة - {abbr}
+      - Bank Accounts - {abbr}
+      - Bank Misr - {abbr}
+      - Cash In Hand - {abbr}
+      - Digital Wallets - {abbr}
+      - Vodafone Cash - {abbr}
+      - InstaPay - {abbr}
+      - ECash - {abbr}
+      - WePay - {abbr}
+      - نقدي - {abbr}
+      - Accounts Receivable - {abbr}
+      - Debtors - {abbr}
+      - Accounts Payable - {abbr}
+      - Creditors - {abbr}
+      - Round Off - {abbr}
+      - Temporary Accounts - {abbr}
+      - Temporary Opening - {abbr}
+      - Capital Stock - {abbr}
+      - Opening Balance Equity - {abbr}
+      - Retained Earnings - {abbr}
+      - تجاوز عن الفارق - {abbr}
+  # DEC-163: only Dozen (trading) and Nos (piece counts) stay selectable.
+  - doctype: UOM
+    match: { enabled: 1 }
+    set: { enabled: 0 }
+    keep: [Dozen, Nos]
+  # DEC-173: disable every Letter Head (1.1); backfill party billing currency and allow-SO/DN flags (2.1/3.1).
+  - doctype: Letter Head
+    match: { disabled: 0 }
+    set: { disabled: 1 }
+  - doctype: Customer
+    match: {}
+    set: { default_currency: EGP, so_required: 1, dn_required: 1 }
+  - doctype: Supplier
+    match: {}
+    set: { default_currency: EGP }

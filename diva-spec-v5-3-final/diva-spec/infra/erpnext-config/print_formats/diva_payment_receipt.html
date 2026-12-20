@@ -23,29 +23,28 @@
   .box { flex: 1; border: 1px solid #e2e2e2; border-radius: 3mm; padding: 3mm 3.5mm; }
   .box h3 { margin: 0 0 1mm; font-size: 9pt; color: #171717; }
   .box .line { font-size: 8.8pt; margin: 0.4mm 0; }
-  table.refs { width: 100%; border-collapse: collapse; margin-top: 2mm; }
-  table.refs th, table.refs td { border-bottom: 1px solid #e3eaed; padding: 1.6mm 1.5mm; text-align: right !important; font-size: 8.8pt; }
-  table.refs th { color: #525252; font-weight: 500; }
   .num { text-align: left !important; direction: ltr; white-space: nowrap; }
   .amount-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; margin-top: 4mm; }
-  .amount table { width: 75mm; border-collapse: collapse; }
-  .amount td { padding: 1.5mm 2mm; border-bottom: 1px solid #e3eaed; }
+  .amount { flex: 1; }
+  .amount table { width: 100%; max-width: 110mm; border-collapse: collapse; }
+  .amount td { padding: 1.8mm 2mm; border-bottom: 1px solid #e3eaed; font-size: 9.5pt; }
   .amount td.value { text-align: left !important; direction: ltr; white-space: nowrap; }
-  .amount tr.grand td { border-top: 2px solid #171717; font-weight: 700; font-size: 12pt; color: #171717; }
+  .amount tr.grand td { border-top: 2px solid #171717; font-weight: 700; font-size: 11.5pt; color: #171717; }
   .qr-card { width: 28mm; text-align: center; border: 1px solid #e2e2e2; border-radius: 3mm; padding: 2mm 1.5mm; }
   .qr-card svg { width: 22mm !important; height: 22mm !important; }
   .qr-card .cap { font-size: 7pt; color: #525252; }
   .footer { margin-top: 4mm; padding-top: 2mm; border-top: 1px solid #e2e2e2; display: flex; justify-content: space-between; font-size: 8pt; color: #525252; }
 </style>
-<div class="diva-print" dir="rtl" lang="ar">
 {% set company = doc.company %}
 {% set logo = frappe.db.get_value("Company", company, "company_logo") %}
-{% set qr_text = "Diva|Payment Entry|" ~ doc.name ~ "|" ~ doc.get_formatted("paid_amount") ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ (doc.party_name or doc.party or "") %}
+{% set balance = payment_balance_summary(doc) %}
+{% set qr_text = company ~ "|Payment Entry|" ~ doc.name ~ "|" ~ doc.get_formatted("paid_amount") ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ (doc.party_name or doc.party or "") %}
 {% set wa_link = whatsapp_link() %}
+<div class="diva-print" dir="rtl" lang="ar">
 <div class="header">
   <div class="brand">
     {% if logo %}<img class="logo" src="{{ logo }}" alt="">{% else %}<div class="monogram">{{ company[:2] }}</div>{% endif %}
-    <div><h1>{{ company }}</h1><div class="meta">سند دفع<span class="en">Payment Receipt</span></div></div>
+    <div><h1>{{ company }}</h1></div>
   </div>
   <div class="doc-title">
     {% if doc.payment_type == "Receive" %}<h2>سند قبض<span class="en">Payment Receipt</span></h2>{% else %}<h2>سند صرف<span class="en">Payment Voucher</span></h2>{% endif %}
@@ -54,16 +53,10 @@
   </div>
 </div>
 
-<div class="chip-row" style="display:flex;gap:3mm;margin:4mm 0;flex-wrap:wrap">
-  <div class="chip" style="background:#f8f8f8;border:1px solid #e2e2e2;border-radius:2mm;padding:2mm 3mm;font-size:8.5pt">العملة / Currency · <strong dir="ltr">{{ doc.paid_from_account_currency or "EGP" }}</strong></div>
-  <div class="chip" style="background:#f8f8f8;border:1px solid #e2e2e2;border-radius:2mm;padding:2mm 3mm;font-size:8.5pt">الحالة / Status · <strong>{{ _(doc.status) }}</strong></div>
-</div>
-
 <div class="grid">
   <div class="box">
     <h3>الطرف<span class="en">Party</span></h3>
     <div class="line"><strong>{{ doc.party_name or doc.party }}</strong></div>
-    <div class="line muted">{{ _(doc.party_type) }}</div>
   </div>
   <div class="box">
     <h3>طريقة الدفع<span class="en">Payment method</span></h3>
@@ -73,27 +66,30 @@
   </div>
 </div>
 
-{% if doc.references %}
-<table class="refs">
-  <thead><tr><th>المستند<span class="en">Document</span></th><th>النوع<span class="en">Type</span></th><th class="num">المخصص<span class="en">Allocated</span></th><th class="num">المتبقي<span class="en">Outstanding</span></th></tr></thead>
-  <tbody>
-    {% for row in doc.references %}
-    <tr><td dir="ltr">{{ row.reference_name }}</td><td>{{ _(row.reference_doctype) }}</td><td class="num">{{ frappe.utils.fmt_money(row.allocated_amount, currency=doc.paid_from_account_currency or "EGP") }}</td><td class="num">{{ frappe.utils.fmt_money(row.outstanding_amount, currency=doc.paid_from_account_currency or "EGP") }}</td></tr>
-    {% endfor %}
-  </tbody>
-</table>
-{% endif %}
-
 <div class="amount-row">
   <div class="amount">
     <table>
-      <tr class="grand"><td>المبلغ<span class="en">Amount</span></td><td class="value">{{ doc.get_formatted("paid_amount") }}</td></tr>
-      {% if doc.unallocated_amount %}<tr><td>غير مخصص<span class="en">Unallocated</span></td><td class="value">{{ doc.get_formatted("unallocated_amount") }}</td></tr>{% endif %}
+      {% if balance.applicable %}
+      <tr>
+        <td>المستحق قبل الدفع<span class="en">Outstanding before payment</span></td>
+        <td class="value">{{ frappe.utils.fmt_money(balance.before, currency=balance.currency) }}</td>
+      </tr>
+      {% endif %}
+      <tr class="grand">
+        <td>المبلغ المدفوع<span class="en">Amount paid</span></td>
+        <td class="value">{{ doc.get_formatted("paid_amount") }}</td>
+      </tr>
+      {% if balance.applicable %}
+      <tr>
+        <td>المستحق بعد الدفع<span class="en">Outstanding after payment</span></td>
+        <td class="value">{{ frappe.utils.fmt_money(balance.after, currency=balance.currency) }}</td>
+      </tr>
+      {% endif %}
     </table>
   </div>
   <div class="qr-card">{{ qr_svg(qr_text) }}<div class="cap">امسح للتحقق<span class="en">Scan to verify</span></div></div>
   {% if wa_link %}<div class="qr-card">{{ qr_svg(wa_link) }}<div class="cap">راسلنا<span class="en">Message us</span></div></div>{% endif %}
 </div>
 
-<div class="footer"><div>شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة Diva<span class="en">Issued by Diva</span></div></div>
+<div class="footer"><div>شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة {{ company }}<span class="en">Issued by {{ company }}</span></div></div>
 </div>

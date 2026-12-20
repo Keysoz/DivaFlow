@@ -1,6 +1,6 @@
 app_name = "diva_guard"
-app_title = "Diva Guard"
-app_publisher = "Diva"
+app_title = "Dukkan Guard"
+app_publisher = "Dukkan"
 app_description = "Server-side Diva business rules"
 app_email = "ops@diva.local"
 app_license = "mit"
@@ -10,9 +10,9 @@ app_license = "mit"
 
 # required_apps = []
 
-# DEC-105: only the Administrator / System Manager sees the Diva Guard tile on
-# the Desk apps screen; every other user sees ERPNext and Diva Store. Staff open
-# the guard from the Diva Store dashboard.
+# DEC-105: only the Administrator / System Manager sees the Dukkan Guard tile on
+# the Desk apps screen; every other user sees ERPNext and Dukkan. Staff open
+# the guard from the Dukkan dashboard.
 add_to_apps_screen = [
 	{
 		"name": app_name,
@@ -28,7 +28,7 @@ add_to_apps_screen = [
 			"bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPC9zdmc+Cg=="
 		),
 		"title": app_title,
-		"route": "/desk/diva-guard",
+		"route": "/desk/dukkan-guard",
 		"has_permission": "diva_guard.permissions.can_see_admin_apps",
 		"sequence_id": 3,
 	}
@@ -43,7 +43,7 @@ add_to_apps_screen = [
 # `mount_on` on that same record, and its entries are appended to the host's rail. Mounting keeps
 # the companion off the apps screen.
 
-# DEC-106: non-admin staff land on the Diva Store dashboard after login.
+# DEC-106: non-admin staff land on the Dukkan dashboard after login.
 get_website_user_home_page = "diva_guard.home.get_website_user_home_page"
 
 # TASK-LIC-01: offline licensing. The banner warns about the trial and renewal;
@@ -51,6 +51,7 @@ get_website_user_home_page = "diva_guard.home.get_website_user_home_page"
 # while leaving ERPNext core and the license page reachable; the daily job keeps
 # the anti-tamper heartbeat.
 app_include_js = ["/assets/diva_guard/js/license_banner.js"]
+boot_session = ["diva_guard.desk_api.boot_session"]
 before_request = ["diva_guard.licensing.enforce_before_request"]
 scheduler_events = {
 	"daily": ["diva_guard.licensing.daily"],
@@ -317,10 +318,19 @@ doc_events = {
 		"validate": "diva_guard.events.validate_sales_invoice",
 		"before_submit": "diva_guard.events.validate_sales_invoice",
 	},
+	"Sales Order": {
+		"validate": "diva_guard.events.validate_sales_order",
+		"before_submit": "diva_guard.events.validate_sales_order",
+	},
 	"Purchase Receipt": {
 		"on_submit": "diva_guard.desk_api.auto_create_from_purchase_receipt",
 	},
+	"Purchase Invoice": {
+		"before_validate": "diva_guard.events.prepare_purchase_invoice",
+	},
 	"Item": {
+		"before_naming": "diva_guard.item_ids.assign_internal_item_id",
+		"before_validate": "diva_guard.events.guard_stock_uom_change",
 		"validate": "diva_guard.events.apply_quick_barcode",
 		"after_insert": [
 			"diva_guard.events.sync_quick_price",
@@ -340,3 +350,9 @@ doc_events = {
 # Desk search (Ctrl+K). The framework calls each method with the typed text and
 # merges the results into the search bar (DEC-87 search requirement).
 awesomebar_search = ["diva_guard.desk_api.awesomebar_search"]
+
+# DEC-154: default the mandatory company filter for the item-wise history
+# reports instead of crashing when it arrives empty (no core edits).
+override_doctype_class = {
+	"Report": "diva_guard.report_override.DivaReport",
+}

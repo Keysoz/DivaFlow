@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Vendor-only license generator for Diva Store (TASK-LIC-01).
+"""Vendor-only license generator for Dukkan (TASK-LIC-01).
 
 This file is **not** shipped to customers. It runs on the vendor's machine with
 the Ed25519 private key, which must stay outside this repository (for example
-``C:\\DivaStore\\license-private-key.pem``). The site only carries the public key.
+``C:\\Dukkan\\license-private-key.pem``). The site only carries the public key.
 
 Examples
 --------
 Create the keypair once::
 
     python scripts/diva-license.py generate-keypair \
-        --private-key C:\\DivaStore\\license-private-key.pem
+        --private-key C:\\Dukkan\\license-private-key.pem
 
 Issue an annual Pro key bound to one installation::
 
     python scripts/diva-license.py issue \
-        --private-key C:\\DivaStore\\license-private-key.pem \
+        --private-key C:\\Dukkan\\license-private-key.pem \
         --customer "شركة النور للتجارة" \
         --installation-id 4f2c... \
         --edition pro --until 2027-12-04 --out DIVA-EG-2027-0001.key
@@ -75,7 +75,7 @@ def _ensure_outside_repo(path: Path) -> None:
         return
     raise SystemExit(
         "Refusing to write a private key inside the repository. "
-        "Choose a path outside the repo, for example C:\\DivaStore\\license-private-key.pem."
+        "Choose a path outside the repo, for example C:\\Dukkan\\license-private-key.pem."
     )
 
 
@@ -172,9 +172,7 @@ def command_verify(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Diva Store offline license generator (vendor only)."
-    )
+    parser = argparse.ArgumentParser(description="Dukkan offline license generator (vendor only).")
     sub = parser.add_subparsers(dest="command", required=True)
 
     generate = sub.add_parser("generate-keypair", help="create the Ed25519 private/public pair")

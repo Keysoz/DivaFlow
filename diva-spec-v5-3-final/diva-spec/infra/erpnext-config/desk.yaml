@@ -15,7 +15,7 @@ dashboard_charts:
   timespan: Last Year
   time_interval: Monthly
   type: Line
-  color: '#2f9e44'
+  color: '#14804d'
   show_values_over_chart: 1
   is_public: 1
   is_standard: 0
@@ -63,7 +63,7 @@ dashboard_charts:
   aggregate_function_based_on: amount
   number_of_groups: 4
   type: Bar
-  color: '#1971c2'
+  color: '#077ddf'
   is_public: 1
   is_standard: 0
   module: Custom Reports
@@ -112,7 +112,7 @@ dashboard_charts:
   aggregate_function_based_on: base_grand_total
   number_of_groups: 3
   type: Donut
-  color: '#7048e8'
+  color: '#8e49ca'
   is_public: 1
   is_standard: 0
   module: Custom Reports
@@ -135,7 +135,7 @@ dashboard_charts:
   aggregate_function_based_on: base_grand_total
   number_of_groups: 2
   type: Donut
-  color: '#e8590c'
+  color: '#d35a09'
   is_public: 1
   is_standard: 0
   module: Custom Reports
@@ -229,8 +229,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Custom Reports
-  color: '#2b8a3e'
-  background_color: '#ebfbee'
+  color: '#14804d'
+  background_color: '#f0faf3'
   currency: EGP
 - name: Diva Month Sales
   label: This Month
@@ -256,8 +256,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Custom Reports
-  color: '#2b8a3e'
-  background_color: '#ebfbee'
+  color: '#14804d'
+  background_color: '#f0faf3'
   currency: EGP
 - name: Diva Receivables
   label: Receivables
@@ -282,8 +282,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Custom Reports
-  color: '#d9480f'
-  background_color: '#fff4e6'
+  color: '#d35a09'
+  background_color: '#fff4ed'
   currency: EGP
 - name: Diva Stock Value
   label: Stock Value
@@ -297,8 +297,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Custom Reports
-  color: '#1971c2'
-  background_color: '#e7f5ff'
+  color: '#077ddf'
+  background_color: '#f1f8fe'
   currency: EGP
 - name: Diva Active Customers
   label: Active Customers
@@ -315,8 +315,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Custom Reports
-  color: '#6741d9'
-  background_color: '#f3f0ff'
+  color: '#8e49ca'
+  background_color: '#f8f3fb'
   currency: ''
 - name: Diva Payables
   label: Payables
@@ -341,7 +341,7 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Custom Reports
-  color: '#c92a2a'
+  color: '#ce2c2c'
   background_color: '#fff5f5'
   currency: EGP
 - name: Diva Pending Approvals
@@ -358,8 +358,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Diva Guard
-  color: '#c2255c'
-  background_color: '#fff0f6'
+  color: '#cf3a96'
+  background_color: '#fff7fc'
   currency: ''
 - name: Diva Overrides This Month
   label: Overrides (Month)
@@ -376,8 +376,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Diva Guard
-  color: '#a61e4d'
-  background_color: '#fff0f6'
+  color: '#9c2671'
+  background_color: '#fff7fc'
   currency: ''
 - name: Diva Active Product Rules
   label: Active Rules
@@ -393,8 +393,8 @@ number_cards:
   is_public: 1
   is_standard: 0
   module: Diva Guard
-  color: '#1971c2'
-  background_color: '#e7f5ff'
+  color: '#077ddf'
+  background_color: '#f1f8fe'
   currency: ''
 workspaces:
 - name: Diva Store

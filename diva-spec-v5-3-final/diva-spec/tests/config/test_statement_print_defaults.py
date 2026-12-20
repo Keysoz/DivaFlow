@@ -44,6 +44,94 @@ def test_diva_statement_templates_are_js_report_templates() -> None:
         assert "var meta = rows.length ? rows[0] : {};" in html
 
 
+def test_customer_statement_uses_the_gl_ledger_design() -> None:
+    """DEC-91 (amended): the customer format is the GL-style ledger design.
+
+    Opening/period/closing debit-credit summary cards, a chronological
+    ledger with running debit/credit balances, and a final balance panel,
+    all fed by the GL-reconciled report rows in base currency.
+    """
+    html = (FORMAT_DIR / "diva_customer_statement.html").read_text(encoding="utf-8")
+    for marker in (
+        "TOTAL DEBIT",
+        "TOTAL CREDIT",
+        "PERIOD TOTAL",
+        "FINAL BALANCE SUMMARY",
+        "row.base_total",
+        "direction_code",
+        "t.debit_balance",
+        "opening_balance",
+    ):
+        assert marker in html, marker
+
+
+def test_supplier_statement_uses_the_same_gl_ledger_design() -> None:
+    """DEC-91 (amended): the supplier format mirrors the customer GL design.
+
+    Same ledger layout with supplier information instead of customer
+    information, GL signs inverted for the credit-normal Payable account
+    (invoices credit, payments debit), and the WhatsApp card retained.
+    """
+    html = (FORMAT_DIR / "diva_supplier_statement.html").read_text(encoding="utf-8")
+    for marker in (
+        "SUPPLIER STATEMENT",
+        "كشف حساب مورد",
+        "TOTAL DEBIT",
+        "PERIOD TOTAL",
+        "FINAL BALANCE SUMMARY",
+        "Purchase Invoice",
+        "direction_code",
+        "t.debit_balance",
+        "qr-card",
+    ):
+        assert marker in html, marker
+    assert "كشف حساب عميل" not in html
+    assert "CUSTOMER STATEMENT" not in html
+
+
+def test_combined_statement_carries_both_party_infos() -> None:
+    """DEC-91 (amended): same-name parties share one document per print.
+
+    The server merges the counterpart's meta as counterparty_* fields and
+    both templates branch on row.party_side, showing the customer and
+    supplier info cards together when meta.combined.
+    """
+    server = (
+        ROOT
+        / "apps/custom_reports/custom_reports/custom_reports/report/party_statement"
+        / "party_statement.py"
+    ).read_text(encoding="utf-8")
+    assert "counterparty_meta = _party_meta(other_type, party)" in server
+    assert '"counterparty_name": counterparty_meta.get("party_name") or party' in server
+    for filename in TEMPLATES.values():
+        html = (FORMAT_DIR / filename).read_text(encoding="utf-8")
+        assert "party_side" in html, filename
+        assert "counterparty_name" in html, filename
+        assert "information--triple" in html, filename
+
+
+def test_statement_rows_sort_by_date_then_creation() -> None:
+    """DEC-91 (amended): prints follow the order of operations.
+
+    The report rows carry each document's creation timestamp, the combined
+    merge sorts by (posting_date, creation, document), and both Diva
+    templates sort their ledger by (date, creation) so same-day documents
+    print in the order they were actually created.
+    """
+    server = (
+        ROOT
+        / "apps/custom_reports/custom_reports/custom_reports/report/party_statement"
+        / "party_statement.py"
+    ).read_text(encoding="utf-8")
+    assert '"creation": str(invoice.creation or "")' in server
+    assert '"creation": str(entry.creation or "")' in server
+    assert 'str(row.get("creation") or "")' in server
+    for filename in TEMPLATES.values():
+        html = (FORMAT_DIR / filename).read_text(encoding="utf-8")
+        assert "creation: row.creation" in html, filename
+        assert "a.creation < b.creation" in html, filename
+
+
 def test_install_syncs_both_diva_statement_formats() -> None:
     source = INSTALL_PY.read_text(encoding="utf-8")
     for name, filename in TEMPLATES.items():
@@ -57,8 +145,9 @@ def test_party_statement_defaults_follow_party_type() -> None:
     source = REPORT_JS.read_text(encoding="utf-8")
     assert 'const CUSTOMER_STATEMENT_FORMAT = "Diva Customer Statement";' in source
     assert 'const SUPPLIER_STATEMENT_FORMAT = "Diva Supplier Statement";' in source
-    # Combined same-name statements keep the combined format.
-    assert "rows[0].combined" in source
+    # Combined same-name statements print with the party-type Diva doc
+    # (both infos + merged ledger); Party Statement Print is manual only.
+    assert "rows[0].combined" not in source
     assert 'values.party_type === "Supplier" ? SUPPLIER_STATEMENT_FORMAT' in source
     # The Print Statement button resolves the format at click time.
     assert "const printFormat = statementPrintFormat(report);" in source

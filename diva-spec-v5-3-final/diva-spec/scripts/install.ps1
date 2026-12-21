@@ -453,7 +453,7 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "age", "age-recipient", "backup-sync.ps1", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "cloud-sync.sh", "age", "rclone", "age-recipient", "backup-sync.ps1", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
@@ -694,6 +694,28 @@ function Enable-PersistentStartup {
         Write-Step "Warning: could not create the backup sync task: $($_.Exception.Message)"
     }
 
+    # TASK-E-17 Phase 4: per-store Google Drive sync at 02:30. Opt-in inside
+    # the distro (DIVA_CLOUD_ENABLED=1 after the admin's own rclone OAuth);
+    # unconfigured stores report not_configured and the task still succeeds.
+    try {
+        $cloudAction = New-ScheduledTaskAction `
+            -Execute (Join-Path $env:SystemRoot "System32\wsl.exe") `
+            -Argument "-d $script:Distro -u root -- /opt/diva/cloud-sync.sh"
+        $cloudTrigger = New-ScheduledTaskTrigger -Daily -At "02:30"
+        $cloudSettings = New-ScheduledTaskSettingsSet `
+            -AllowStartIfOnBatteries `
+            -DontStopIfGoingOnBatteries `
+            -MultipleInstances IgnoreNew `
+            -ExecutionTimeLimit (New-TimeSpan -Hours 1) `
+            -StartWhenAvailable
+        $cloudTask = New-ScheduledTask -Action $cloudAction -Trigger $cloudTrigger -Settings $cloudSettings `
+            -Description "Upload Dukkan encrypted backups to this store's Google Drive (opt-in)"
+        Register-ScheduledTask -TaskName "Dukkan Cloud Sync" -InputObject $cloudTask -Force | Out-Null
+        Write-Ok "Cloud sync task 'Dukkan Cloud Sync' created (daily 02:30, opt-in)."
+    } catch {
+        Write-Step "Warning: could not create the cloud sync task: $($_.Exception.Message)"
+    }
+
     # Default external-folder config (owner edits ExternalRoot to the real
     # external drive, e.g. D:\DukkanBackups). Never overwritten afterwards.
     $syncConfig = Join-Path $InstallDir "backup-sync.json"
@@ -720,6 +742,7 @@ function Remove-PersistentStartup {
     Unregister-ScheduledTask -TaskName "Dukkan" -Confirm:$false -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName "Dukkan Backup" -Confirm:$false -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName "Dukkan Backup Sync" -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "Dukkan Cloud Sync" -Confirm:$false -ErrorAction SilentlyContinue
     $shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Dukkan.lnk"
     Remove-Item -Path $shortcutPath -Force -ErrorAction SilentlyContinue
     Remove-LegacyArtifacts
@@ -735,12 +758,14 @@ function Copy-ComposeIntoDistro {
     $wslBackup = ConvertTo-WslPath (Join-Path $script:Payload "backup.sh")
     $wslBackupJob = ConvertTo-WslPath (Join-Path $script:Payload "backup-job.sh")
     $wslRestoreTest = ConvertTo-WslPath (Join-Path $script:Payload "restore-test.sh")
+    $wslCloudSync = ConvertTo-WslPath (Join-Path $script:Payload "cloud-sync.sh")
+    $wslRclone = ConvertTo-WslPath (Join-Path $script:Payload "rclone")
     $wslAge = ConvertTo-WslPath (Join-Path $script:Payload "age")
     $wslRecipient = ConvertTo-WslPath (Join-Path $script:Payload "age-recipient")
     Write-Step "Installing compose file, start script and secrets into the distro..."
     # start.sh is copied on upgrade too because an existing distro keeps its
     # old rootfs; strip CR defensively and keep LF for bash.
-    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && cp '$wslStart' /opt/diva/start.sh && sed -i 's/\r$//' /opt/diva/start.sh && chmod 600 /opt/diva/.env && chmod 755 /opt/diva/start.sh && cp '$wslBackupLib' /opt/diva/backup-lib.sh && cp '$wslBackup' /opt/diva/backup.sh && cp '$wslBackupJob' /opt/diva/backup-job.sh && cp '$wslRestoreTest' /opt/diva/restore-test.sh && cp '$wslAge' /opt/diva/age && mkdir -p /etc/diva-backup /srv/diva-backups/work /srv/diva-backups/daily /srv/diva-backups/manifests /srv/diva-backups/status /var/log/diva-backup && cp '$wslRecipient' /etc/diva-backup/age-recipient && (test -f /etc/diva-backup/config.env || printf '# Dukkan backup defaults (TASK-E-17).\nDIVA_LOCAL_DAILY=14\nDIVA_LOCAL_WEEKLY=8\nDIVA_LOCAL_MONTHLY=12\n' > /etc/diva-backup/config.env) && sed -i 's/\r$//' /opt/diva/backup.sh /opt/diva/backup-lib.sh /opt/diva/backup-job.sh /opt/diva/restore-test.sh && chmod 755 /opt/diva/backup.sh /opt/diva/backup-lib.sh /opt/diva/backup-job.sh /opt/diva/restore-test.sh /opt/diva/age && chmod 644 /etc/diva-backup/age-recipient && if [ -f /etc/systemd/system/diva-store.service ]; then sed 's/Description=Diva Store/Description=Dukkan/' /etc/systemd/system/diva-store.service > /etc/systemd/system/dukkan.service && rm -f /etc/systemd/system/diva-store.service /etc/systemd/system/multi-user.target.wants/diva-store.service && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service; fi"
+    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && cp '$wslStart' /opt/diva/start.sh && sed -i 's/\r$//' /opt/diva/start.sh && chmod 600 /opt/diva/.env && chmod 755 /opt/diva/start.sh && cp '$wslBackupLib' /opt/diva/backup-lib.sh && cp '$wslBackup' /opt/diva/backup.sh && cp '$wslBackupJob' /opt/diva/backup-job.sh && cp '$wslRestoreTest' /opt/diva/restore-test.sh && cp '$wslCloudSync' /opt/diva/cloud-sync.sh && cp '$wslAge' /opt/diva/age && cp '$wslRclone' /opt/diva/rclone && mkdir -p /etc/diva-backup /srv/diva-backups/work /srv/diva-backups/daily /srv/diva-backups/manifests /srv/diva-backups/status /var/log/diva-backup && cp '$wslRecipient' /etc/diva-backup/age-recipient && (test -f /etc/diva-backup/config.env || printf '# Dukkan backup defaults (TASK-E-17). Cloud is per-store opt-in: run rclone config (own Google account), then set DIVA_CLOUD_ENABLED=1.\nDIVA_LOCAL_DAILY=14\nDIVA_LOCAL_WEEKLY=8\nDIVA_LOCAL_MONTHLY=12\nDIVA_CLOUD_ENABLED=0\nDIVA_CLOUD_DAILY=7\nDIVA_CLOUD_WEEKLY=4\nDIVA_CLOUD_MONTHLY=3\n' > /etc/diva-backup/config.env) && sed -i 's/\r$//' /opt/diva/backup.sh /opt/diva/backup-lib.sh /opt/diva/backup-job.sh /opt/diva/cloud-sync.sh /opt/diva/restore-test.sh && chmod 755 /opt/diva/backup.sh /opt/diva/backup-lib.sh /opt/diva/backup-job.sh /opt/diva/cloud-sync.sh /opt/diva/restore-test.sh /opt/diva/age /opt/diva/rclone && chmod 644 /etc/diva-backup/age-recipient && if [ -f /etc/systemd/system/diva-store.service ]; then sed 's/Description=Diva Store/Description=Dukkan/' /etc/systemd/system/diva-store.service > /etc/systemd/system/dukkan.service && rm -f /etc/systemd/system/diva-store.service /etc/systemd/system/multi-user.target.wants/diva-store.service && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service; fi"
     Write-Ok "Configuration copied."
 }
 

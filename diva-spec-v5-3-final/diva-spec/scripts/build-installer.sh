@@ -115,14 +115,17 @@ cp "$ROOT/scripts/wsl/backup.sh" "$PAYLOAD/backup.sh"
 cp "$ROOT/scripts/wsl/backup-job.sh" "$PAYLOAD/backup-job.sh"
 cp "$ROOT/scripts/wsl/restore-test.sh" "$PAYLOAD/restore-test.sh"
 cp "$ROOT/scripts/backup-sync.ps1" "$PAYLOAD/backup-sync.ps1"
+cp "$ROOT/scripts/wsl/cloud-sync.sh" "$PAYLOAD/cloud-sync.sh"
 docker run --rm --entrypoint cat diva-wsl-rootfs:latest /usr/bin/age > "$PAYLOAD/age"
+docker run --rm --entrypoint cat diva-wsl-rootfs:latest /usr/bin/rclone > "$PAYLOAD/rclone"
+chmod 755 "$PAYLOAD/rclone"
 chmod 755 "$PAYLOAD/age"
 grep -oE 'age1[0-9a-z]{58}' "$ROOT/infra/images/wsl/Dockerfile" | head -1 > "$PAYLOAD/age-recipient"
 
 EXPECTED_PAYLOAD=(
     install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
     build-assets.sh diva-setup.html start.sh rootfs.tar images.tar
-    backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient backup-sync.ps1
+    backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1
 )
 
 echo "==> Checking the payload before compressing"
@@ -136,7 +139,7 @@ tar -tf "$PAYLOAD/rootfs.tar" opt/diva/start.sh >/dev/null 2>&1 || {
     echo "rootfs.tar does not contain opt/diva/start.sh" >&2
     exit 1
 }
-for f in opt/diva/backup.sh opt/diva/backup-job.sh opt/diva/restore-test.sh; do
+for f in opt/diva/backup.sh opt/diva/backup-job.sh opt/diva/cloud-sync.sh opt/diva/restore-test.sh; do
     tar -tf "$PAYLOAD/rootfs.tar" "$f" >/dev/null 2>&1 || {
         echo "rootfs.tar does not contain $f" >&2
         exit 1
@@ -147,7 +150,7 @@ done
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
         build-assets.sh diva-setup.html start.sh rootfs.tar images.tar \
-        backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient backup-sync.ps1 > SHA256SUMS
+        backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 > SHA256SUMS
     sha256sum -c SHA256SUMS >/dev/null
 )
 

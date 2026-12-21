@@ -174,3 +174,40 @@ def test_build_installer_ships_backup_sync() -> None:
     build = _read("scripts/build-installer.sh")
     assert 'cp "$ROOT/scripts/backup-sync.ps1" "$PAYLOAD/backup-sync.ps1"' in build
     assert "backup-sync.ps1" in build[build.index("sha256sum install.ps1") :]
+
+
+def test_cloud_sync_is_per_store_opt_in_and_never_holds_credentials() -> None:
+    src = _read("scripts/wsl/cloud-sync.sh")
+    assert 'CLOUD_ENABLED="${DIVA_CLOUD_ENABLED:-0}"' in src  # disabled by default
+    assert (
+        '"cloud_status":"not_configured"' in src
+        or '"cloud_status": "not_configured"' in src
+        or "not_configured" in src
+    )
+    assert "rclone config" in src  # admin-run OAuth instructions, never a token here
+    assert "AGE-SECRET" not in src and "client_secret" not in src.lower()
+
+
+def test_cloud_sync_quota_first_copy_never_sync_and_retention_guards() -> None:
+    src = _read("scripts/wsl/cloud-sync.sh")
+    assert 'about "$CLOUD_REMOTE:"' in src  # quota via rclone about
+    assert "insufficient_quota" in src
+    assert "rclone_cmd copy" in src
+    assert "rclone_cmd sync" not in src and "rclone_cmd move" not in src
+    assert "gfs_select_keep" in src
+    assert '"$id" = "$NEWEST_ID"' in src  # never delete newest cloud copy
+    assert "CLOUD_DAILY:-7" in src and "CLOUD_WEEKLY:-4" in src and "CLOUD_MONTHLY:-3" in src
+
+
+def test_installer_registers_cloud_task_and_ships_rclone() -> None:
+    text = _read("scripts/install.ps1")
+    assert 'Register-ScheduledTask -TaskName "Dukkan Cloud Sync"' in text
+    assert "/opt/diva/cloud-sync.sh" in text
+    assert "DIVA_CLOUD_ENABLED=0" in text  # opt-in default in seeded config.env
+    removal = text[text.index("function Remove-PersistentStartup") :]
+    assert 'Unregister-ScheduledTask -TaskName "Dukkan Cloud Sync"' in removal[:1200]
+    build = _read("scripts/build-installer.sh")
+    assert "cloud-sync.sh" in build[build.index("sha256sum install.ps1") :]
+    assert "/usr/bin/rclone" in build  # extracted from rootfs for older distros
+    dockerfile = _read("infra/images/wsl/Dockerfile")
+    assert "rclone \\" in dockerfile

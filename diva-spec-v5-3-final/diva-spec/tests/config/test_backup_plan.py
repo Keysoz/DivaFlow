@@ -96,6 +96,40 @@ def test_restore_test_targets_isolated_site_and_drops_it() -> None:
     assert 'DB_ROOT_PASSWORD="$(grep' in src
     assert "DB_ROOT_PASSWORD=root" not in src
     assert 'ADMIN_PASSWORD="$(grep' in src
+    # Safety: never drop an existing/production site. Validate the target name,
+    # refuse an existing site, and only mark CREATED after new-site succeeds.
+    assert '[[ "$TARGET_SITE" =~ ^[a-z0-9][a-z0-9-]*$ ]]' in src
+    assert '[ "$TARGET_SITE" != "$SOURCE_SITE" ]' in src
+    assert 'test -e "/home/frappe/frappe-bench/sites/$TARGET_SITE"' in src
+    assert src.index("bench new-site") < src.index("\nCREATED=1")
+    assert "CREATED=1\n" not in src[: src.index("bench new-site")]
+
+
+def test_backup_script_writes_status_before_import_and_prunes_statuses() -> None:
+    src = _read("scripts/wsl/backup.sh")
+    status_write = src.index('status/${BACKUP_ID}.local.json"')
+    manifest_import = src.index('import_to_center "$MANIFEST_FILE"')
+    assert status_write < manifest_import
+    assert "status/*.cloud.json" in src and "status/*.windows.json" in src
+    assert "jq -cn --arg p" in src  # no string-interpolated kwargs JSON
+    assert "compose images -q backend" in src  # real image id, not a placeholder
+    assert "status/${id}.cloud.json" in src  # retention prunes status files too
+
+
+def test_cloud_sync_hardening_contracts() -> None:
+    src = _read("scripts/wsl/cloud-sync.sh")
+    assert "flock -n 8" in src
+    assert "publish_status" in src and "write_status" in src and "import_status_to_center" in src
+    # Status is written BEFORE it is imported, and failures are published too.
+    assert src.index('write_status "$backup_id" "$fields"') < src.index(
+        'import_status_to_center "$backup_id"'
+    )
+    assert src.count('publish_status "$backup_id" \'{"cloud_status":"failed"') >= 3
+    assert "remote_hash SHA256" in src and "remote_hash MD5" in src
+    assert "grep -E '^diva-backup-[0-9]{8}T[0-9]{6}Z\\.tar\\.age$'" in src
+    assert '[[ "$QUOTA_FREE" =~ ^[0-9]+$ ]]' in src
+    assert "sort -r" in src and "gfs_select_keep" in src
+    assert '"${#KEEP_IDS[@]}" -gt 0' in src
 
 
 def test_backup_job_ensures_stack_and_propagates_failure() -> None:
@@ -149,15 +183,22 @@ def test_build_installer_ships_backup_payload_and_checks_rootfs() -> None:
 
 def test_backup_sync_verifies_before_counting_and_never_fakes_success() -> None:
     src = _read("scripts/backup-sync.ps1")
-    assert "Get-FileHash $localArchive -Algorithm SHA256" in src
+    assert "Get-FileHash -LiteralPath $localArchive -Algorithm SHA256" in src
     assert "checksum_mismatch" in src
     assert "exit 4" in src and "exit 2" in src and "exit 3" in src
     # Retention only ever runs over the verified set and spares the newest.
     assert "$verified" in src
     assert "$id -eq $newest" in src
     assert "RetentionDaily = 14" in src
-    # Distro copy-back of the Windows status for the Backup Center.
+    # Distro copy-back of the Windows status for the Backup Center, for both
+    # verified and failure statuses, and written without a BOM for Python.
     assert "windows.json" in src and "/srv/diva-backups/status/" in src
+    assert "UTF8Encoding($false)" in src and "WriteAllText" in src
+    assert "Record-Status" in src and "Copy-StatusToDistro" in src
+    assert "checksum_mismatch" in src and "sync_error" in src
+    # Manifest names/archive names are validated before being passed to WSL.
+    assert "ManifestNamePattern" in src and "ArchiveNamePattern" in src
+    assert "ConvertTo-WslQuoted" in src
 
 
 def test_installer_registers_and_removes_backup_sync_task() -> None:

@@ -92,7 +92,12 @@ MANIFEST_FILE="$BACKUP_ROOT/manifests/diva-backup-${BACKUP_ID}.manifest.json"
 [ ! -e "$FINAL_ARCHIVE" ] || die "archive already exists: $FINAL_ARCHIVE"
 
 STAGING="$(mktemp -d "$BACKUP_ROOT/work/${BACKUP_ID}.XXXXXX")"
-cleanup() { rm -rf "$STAGING"; }
+TMP_ARCHIVE=""
+cleanup() {
+	rm -rf "$STAGING"
+	[ -n "$TMP_ARCHIVE" ] && rm -f "$TMP_ARCHIVE"
+	return 0
+}
 trap cleanup EXIT
 
 log "backup $BACKUP_ID started for site $SITE"
@@ -119,7 +124,8 @@ compose exec -T backend bench --site "$SITE" version >"$STAGING/versions.txt" 2>
 	|| die "could not read app versions"
 compose cp "backend:/home/frappe/frappe-bench/sites/apps.txt" "$STAGING/apps.txt" >/dev/null \
 	|| die "could not copy apps.txt"
-IMAGE_ID="$(compose exec -T backend sh -c 'cat /etc/hostname >/dev/null; echo unknown' | tr -d '\r\n')"
+IMAGE_ID="$(compose images -q backend 2>/dev/null | head -1 | tr -d '\r\n' || true)"
+[ -n "$IMAGE_ID" ] || IMAGE_ID="unknown"
 
 CREATED_UTC="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 CREATED_LOCAL="$(TZ="$BACKUP_TZ" date +%Y-%m-%dT%H:%M:%S%:z)"
@@ -129,7 +135,7 @@ APPS_JSON="$(jq -R -s 'split("\n") | map(select(length > 0))' "$STAGING/apps.txt
 jq -n \
 	--arg backup_id "$BACKUP_ID" --arg site "$SITE" \
 	--arg created_utc "$CREATED_UTC" --arg created_local "$CREATED_LOCAL" \
-	--arg timezone "$BACKUP_TZ" --arg recipient "$RECIPIENT" \
+	--arg timezone "$BACKUP_TZ" --arg recipient "$RECIPIENT" --arg image_id "$IMAGE_ID" \
 	--argjson versions "$VERSIONS_JSON" --argjson apps "$APPS_JSON" \
 	'{
 		schema: 1, backup_id: $backup_id, site: $site,
@@ -137,7 +143,7 @@ jq -n \
 		type: "full", encryption: "age", age_recipient: $recipient,
 		database_included: true, public_files_included: true,
 		private_files_included: true, recovery_metadata_included: true,
-		versions: {apps: $apps, image_id: "see manifest"}, version_lines: $versions,
+		versions: {apps: $apps, image_id: $image_id}, version_lines: $versions,
 		status: "ok"
 	}' >"$STAGING/backup-info.json"
 
@@ -158,8 +164,8 @@ MANIFEST_JSON="$(jq -n \
 	--arg created_utc "$CREATED_UTC" --arg created_local "$CREATED_LOCAL" \
 	--arg timezone "$BACKUP_TZ" --arg archive "$ARCHIVE_NAME" \
 	--argjson size_bytes "$SIZE_BYTES" --arg sha256 "$SHA256" \
-	--arg recipient "$RECIPIENT" --argjson versions "$VERSIONS_JSON" \
-	--argjson apps "$APPS_JSON" \
+	--arg recipient "$RECIPIENT" --arg image_id "$IMAGE_ID" \
+	--argjson versions "$VERSIONS_JSON" --argjson apps "$APPS_JSON" \
 	'{
 		schema: 1, backup_id: $backup_id, site: $site,
 		created_utc: $created_utc, created_local: $created_local, timezone: $timezone,
@@ -167,27 +173,41 @@ MANIFEST_JSON="$(jq -n \
 		encryption: "age", age_recipient: $recipient,
 		database_included: true, public_files_included: true,
 		private_files_included: true, recovery_metadata_included: true,
-		versions: {apps: $apps, version_lines: $versions},
+		versions: {apps: $apps, image_id: $image_id, version_lines: $versions},
 		status: "ok"
 	}')"
 
 printf '%s\n' "$MANIFEST_JSON" >"$BACKUP_ROOT/manifests/.diva-backup-${BACKUP_ID}.manifest.json.tmp"
 mv "$BACKUP_ROOT/manifests/.diva-backup-${BACKUP_ID}.manifest.json.tmp" "$MANIFEST_FILE"
 
-# Best-effort import into the Backup Center (Phase 5). The manifest file on
-# disk is the source of truth; a failed import (e.g. site down) only logs.
+# Local status file is written BEFORE any Backup Center import so the
+# importer never reads a missing/stale file.
+printf '%s\n' "$MANIFEST_JSON" >"$BACKUP_ROOT/status/.tmp-${BACKUP_ID}.local.json"
+mv "$BACKUP_ROOT/status/.tmp-${BACKUP_ID}.local.json" "$BACKUP_ROOT/status/${BACKUP_ID}.local.json"
+
+# Best-effort import into the Backup Center (Phase 5). The files on disk are
+# the source of truth; a failed import (e.g. site down) only logs.
 import_to_center() {
-	local src_file="$1" fn="$2" base="x"
+	local src_file="$1" fn="$2" base
 	base="$(basename "$src_file")"
+	[[ "$base" =~ ^[A-Za-z0-9._-]+$ ]] || {
+		log "WARNING: skipping Backup Center import for unsafe filename $base"
+		return 0
+	}
 	if compose cp "$src_file" "backend:/tmp/${base}" >/dev/null 2>&1; then
 		compose exec -T backend bench --site "$SITE" execute "$fn" \
-			--kwargs "{\"path\": \"/tmp/${base}\"}" >/dev/null 2>&1 \
+			--kwargs "$(jq -cn --arg p "/tmp/${base}" '{path: $p}')" >/dev/null 2>&1 \
 			|| log "WARNING: Backup Center import failed for $base (will retry next run)"
 	fi
+	return 0
 }
 import_to_center "$MANIFEST_FILE" diva_guard.backup_center.import_manifest_file
-for win_status in "$BACKUP_ROOT"/status/*.windows.json; do
-	[ -e "$win_status" ] && import_to_center "$win_status" diva_guard.backup_center.import_status_file
+# The manifest import already records local_status; cloud/windows status files
+# update their runs idempotently (Status IDs include "cloud"/"none" globals).
+for status_file in "$BACKUP_ROOT"/status/*.cloud.json "$BACKUP_ROOT"/status/*.windows.json; do
+	if [ -e "$status_file" ]; then
+		import_to_center "$status_file" diva_guard.backup_center.import_status_file
+	fi
 done
 
 # 5. Local GFS retention (public phase-1 function). Never delete the newest
@@ -211,11 +231,13 @@ if [ "${#ALL_IDS[@]}" -gt 0 ]; then
 			[ -f "$BACKUP_ROOT/manifests/diva-backup-${NEWEST}.manifest.json" ] || continue
 			log "retention: deleting $id"
 			rm -f "$BACKUP_ROOT/daily/diva-backup-${id}.tar.age" \
-				"$BACKUP_ROOT/manifests/diva-backup-${id}.manifest.json"
+				"$BACKUP_ROOT/manifests/diva-backup-${id}.manifest.json" \
+				"$BACKUP_ROOT/status/${id}.local.json" \
+				"$BACKUP_ROOT/status/${id}.windows.json" \
+				"$BACKUP_ROOT/status/${id}.cloud.json"
 		done
 	fi
 fi
 
-printf '%s\n' "$MANIFEST_JSON" >"$BACKUP_ROOT/status/${BACKUP_ID}.local.json"
 log "backup $BACKUP_ID complete"
 printf '%s\n' "$FINAL_ARCHIVE"

@@ -5685,6 +5685,27 @@ records:
     match: { language: ar, source_text: "Applied unallocated payments: {0} {1} for {2} by {3}" }
     set: { translated_text: "تم تطبيق دفعات غير موزعة: {0} {1} لصالح {2} بواسطة {3}" }
   - doctype: Translation
+    match: { language: ar, source_text: "Cloud sync reported {0}." }
+    set: { translated_text: "أبلغت مزامنة السحابة عن {0}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "External backup sync reported {0}." }
+    set: { translated_text: "أبلغت مزامنة النسخ الخارجي عن {0}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "External copy of backup {0} reported {1}." }
+    set: { translated_text: "أبلغت النسخة الخارجية للنسخة {0} عن {1}." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Invalid JSON in backup file: {0}" }
+    set: { translated_text: "ملف JSON غير صالح في ملف النسخة الاحتياطية: {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Invalid backup status value" }
+    set: { translated_text: "قيمة حالة النسخة الاحتياطية غير صالحة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Invalid size in manifest" }
+    set: { translated_text: "الحجم غير صالح في البيان" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Unexpected status path" }
+    set: { translated_text: "مسار حالة غير متوقع" }
+  - doctype: Translation
     match: { language: ar, source_text: "Purchasing" }
     set: { translated_text: "المشتريات" }
   - doctype: Translation

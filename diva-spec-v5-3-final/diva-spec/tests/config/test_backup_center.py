@@ -97,3 +97,23 @@ def test_scripts_import_best_effort_without_failing_the_backup() -> None:
     assert 'BACKUP_ROOT"/status/*.windows.json' in backup or "status/*.windows.json" in backup
     cloud = _read(ROOT / "scripts/wsl/cloud-sync.sh")
     assert "import_status_file" in cloud
+
+
+def test_review_hardening_contracts_in_backup_center() -> None:
+    src = _read(BC)
+    # Windows BOM tolerance + strict staged-path/file-name validation.
+    assert 'encoding="utf-8-sig"' in src
+    assert "_MANIFEST_FILE_RE" in src and "_STATUS_FILE_RE" in src
+    assert '_STAGING_DIR = Path("/tmp")' in src
+    assert "Unexpected status path" in src
+    # Alert coverage for all failure statuses, global failures and config errors.
+    assert "CLOUD_FAILURE_STATUSES" in src and "WINDOWS_FAILURE_STATUSES" in src
+    assert '"config_error"' in src
+    assert '"sync_error"' in src and '"disk_unavailable"' in src
+    assert "External backup sync reported {0}." in src
+    assert "if latest is None:" in src  # alert even when no run was ever imported
+    # The dashboard payload returns a dict for last_restore_test (the JS reads
+    # .test_date / .overall_result, not a positional list).
+    assert "def _row_dict" in src
+    assert '"last_restore_test": last_restore_test' in src
+    assert "last_restore_test = _row_dict(" in src

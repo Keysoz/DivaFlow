@@ -11,6 +11,7 @@ set -euo pipefail
 ARCHIVE="${1:?usage: restore-test.sh <archive.tar.age> <age-private-key> [target-site]}"
 PRIVATE_KEY="${2:?usage: restore-test.sh <archive.tar.age> <age-private-key> [target-site]}"
 TARGET_SITE="${3:-restore-test}"
+SOURCE_SITE="${DIVA_SITE:-diva.local}"
 
 BACKUP_TZ="${DIVA_BACKUP_TZ:-Africa/Cairo}"
 COMPOSE_DIR="${DIVA_COMPOSE_DIR:-/opt/diva}"
@@ -34,6 +35,9 @@ export DB_ROOT_PASSWORD ADMIN_PASSWORD
 [ -s "$ARCHIVE" ] || die "archive not found or empty: $ARCHIVE"
 [ -s "$PRIVATE_KEY" ] || die "age private key file not found: $PRIVATE_KEY"
 command -v "$AGE_BIN" >/dev/null 2>&1 || die "age binary not found (AGE_BIN=$AGE_BIN)"
+[[ "$TARGET_SITE" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "invalid target site name: $TARGET_SITE (lowercase letters, digits, dashes only)"
+[ "$TARGET_SITE" != "$SOURCE_SITE" ] || die "target site must not be the production site ($SOURCE_SITE)"
+[ "$TARGET_SITE" != "diva.local" ] || die "target site must not be diva.local"
 
 STAGING="$(mktemp -d)"
 CREATED=0
@@ -61,14 +65,19 @@ PRIVATE="$(ls "$STAGING"/*-private-files.tar 2>/dev/null | head -1 || true)"
 
 BACKEND_ID="$(compose ps -q backend)"
 [ -n "$BACKEND_ID" ] || die "backend container not running"
+# Never create over (or later drop) an existing site: the target must be new.
+if compose exec -T backend test -e "/home/frappe/frappe-bench/sites/$TARGET_SITE" 2>/dev/null; then
+	die "target site already exists in the backend: $TARGET_SITE (pick a fresh name)"
+fi
 docker exec "$BACKEND_ID" mkdir -p /tmp/diva-restore-test
 docker cp "$STAGING/." "$BACKEND_ID:/tmp/diva-restore-test/"
 
 printf 'creating isolated site %s ...\n' "$TARGET_SITE"
-CREATED=1
 compose exec -T -e DB_ROOT_PASSWORD -e ADMIN_PASSWORD backend bash -lc \
 	"cd /home/frappe/frappe-bench && bench new-site '$TARGET_SITE' --db-root-username root --db-root-password \"\$DB_ROOT_PASSWORD\" --admin-password \"\$ADMIN_PASSWORD\"" \
 	|| die "bench new-site $TARGET_SITE failed"
+# Only now is the site ours to drop on cleanup (never an existing site).
+CREATED=1
 
 DB_NAME="$(basename "$DB")"
 FILES_NAME="$(basename "$FILES")"
@@ -90,10 +99,10 @@ cur = conn.cursor(); cur.execute('SELECT COUNT(*) FROM ' + chr(96) + table + chr
 " "$1" "$2" 2>/dev/null | tail -1
 }
 
-printf 'verifying restored site against %s ...\n' "${DIVA_SITE:-diva.local}"
+printf 'verifying restored site against %s ...\n' "$SOURCE_SITE"
 FAILED=0
 for doctype in Item Customer Company Warehouse; do
-	SRC_COUNT="$(count_for "${DIVA_SITE:-diva.local}" "tab$doctype" || true)"
+	SRC_COUNT="$(count_for "$SOURCE_SITE" "tab$doctype" || true)"
 	DST_COUNT="$(count_for "$TARGET_SITE" "tab$doctype" || true)"
 	if [ -z "$SRC_COUNT" ] || [ -z "$DST_COUNT" ] || [ "$SRC_COUNT" != "$DST_COUNT" ]; then
 		printf 'FAIL count %s: source=%s restored=%s\n' "$doctype" "$SRC_COUNT" "$DST_COUNT"

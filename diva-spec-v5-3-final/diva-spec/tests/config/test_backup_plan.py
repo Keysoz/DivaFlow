@@ -1,0 +1,98 @@
+"""TASK-E-17 Phase 1 (DEC-177): encrypted backup + GFS retention contracts."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+OWNER_RECIPIENT = "age1dj4jqwfsy8ud399uhn7ekndf73tmk970pj4es2v2jygy3xweruyq64f5q6"
+
+
+def _read(rel: str) -> str:
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def _gfs(ids: list[str], daily: int, weekly: int, monthly: int) -> list[str]:
+    script = (
+        f'source "{ROOT}/scripts/wsl/backup-lib.sh"; '
+        f'printf "%s\\n" {" ".join(ids)} | gfs_select_keep {daily} {weekly} {monthly}'
+    )
+    proc = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, timeout=60, check=False
+    )
+    assert proc.returncode == 0, proc.stderr
+    return [line for line in proc.stdout.splitlines() if line.strip()]
+
+
+def test_gfs_union_keeps_daily_weekly_monthly_without_duplicates() -> None:
+    ids = [
+        "20261221T020000Z",  # Mon, newest
+        "20261220T020000Z",
+        "20261219T020000Z",
+        "20261214T020000Z",  # previous ISO week
+        "20261207T020000Z",  # week before
+        "20261130T020000Z",  # previous month
+        "20261102T020000Z",
+        "20261015T020000Z",
+    ]
+    # ISO weeks: 2026-12-21 is Monday of week 52; 12-14..12-20 are week 51.
+    keep = _gfs(ids, daily=2, weekly=2, monthly=2)
+    assert keep[0] == ids[0]  # newest always kept
+    assert "20261220T020000Z" in keep  # second daily + newest of week 51
+    assert "20261214T020000Z" not in keep  # same ISO week as 12-20, not daily
+    assert "20261130T020000Z" in keep  # newest of previous month
+    assert "20261015T020000Z" not in keep  # outside every window
+    assert len(keep) == len(set(keep))  # union, no duplicates
+
+
+def test_gfs_never_drops_everything() -> None:
+    keep = _gfs(["20261221T020000Z", "20260101T020000Z"], daily=1, weekly=0, monthly=0)
+    assert keep == ["20261221T020000Z"]
+
+
+def test_backup_script_encrypts_atomically_and_manifests_last() -> None:
+    src = _read("scripts/wsl/backup.sh")
+    assert 'bench --site "$SITE" backup --with-files' in src
+    assert '"$AGE_BIN" -r "$RECIPIENT"' in src
+    assert "sha256sum" in src
+    assert "flock -n 9" in src
+    # Archive is renamed into place before the manifest is written.
+    assert src.index('mv "$TMP_ARCHIVE" "$FINAL_ARCHIVE"') < src.index(".manifest.json.tmp")
+    # Retention uses the shared GFS helper and spares the newest archive.
+    assert "gfs_select_keep" in src
+    assert '"$id" = "$NEWEST"' in src
+    # The recipient must be a well-formed age public key.
+    assert "^age1[0-9a-z]{58}$" in src
+
+
+def test_no_private_key_or_secrets_in_backup_scripts() -> None:
+    for rel in (
+        "scripts/wsl/backup.sh",
+        "scripts/wsl/backup-lib.sh",
+        "scripts/wsl/restore-test.sh",
+        "infra/images/wsl/Dockerfile",
+    ):
+        src = _read(rel)
+        assert "AGE-SECRET-KEY" not in src, rel
+        assert "age-private" not in src or "restore-test" in rel, rel
+
+
+def test_rootfs_ships_age_and_owner_public_recipient_only() -> None:
+    dockerfile = _read("infra/images/wsl/Dockerfile")
+    assert "age \\" in dockerfile or "\nage " in dockerfile or "        age \\" in dockerfile
+    assert OWNER_RECIPIENT in dockerfile
+    assert "backup.sh" in dockerfile and "restore-test.sh" in dockerfile
+    assert "/srv/diva-backups" in dockerfile
+
+
+def test_restore_test_targets_isolated_site_and_drops_it() -> None:
+    src = _read("scripts/wsl/restore-test.sh")
+    assert '"$AGE_BIN" -d -i "$PRIVATE_KEY"' in src
+    assert "bench new-site" in src
+    assert "bench drop-site" in src
+    assert "--with-public-files" in src and "--with-private-files" in src
+    # Passwords are read from the env file at runtime, never literals.
+    assert 'DB_ROOT_PASSWORD="$(grep' in src
+    assert "DB_ROOT_PASSWORD=root" not in src
+    assert 'ADMIN_PASSWORD="$(grep' in src

@@ -1,0 +1,103 @@
+#!/bin/bash
+# Decrypt a Dukkan backup archive and restore it to an ISOLATED test site,
+# verify it, then drop the test site (TASK-E-17 Phase 1, DEC-177).
+#
+# Usage: restore-test.sh <archive.tar.age> <age-private-key-file> [target-site]
+# The private key is read from the operator's file only; it is never copied
+# into the repo, the container or a log. Production is never touched: the
+# target is a fresh site inside the backend container, dropped afterwards.
+set -euo pipefail
+
+ARCHIVE="${1:?usage: restore-test.sh <archive.tar.age> <age-private-key> [target-site]}"
+PRIVATE_KEY="${2:?usage: restore-test.sh <archive.tar.age> <age-private-key> [target-site]}"
+TARGET_SITE="${3:-restore-test}"
+
+BACKUP_TZ="${DIVA_BACKUP_TZ:-Africa/Cairo}"
+COMPOSE_DIR="${DIVA_COMPOSE_DIR:-/opt/diva}"
+COMPOSE_FILE="${DIVA_COMPOSE_FILE:-$COMPOSE_DIR/store.prod.yml}"
+ENV_FILE="${DIVA_ENV_FILE:-$COMPOSE_DIR/.env}"
+AGE_BIN="${AGE_BIN:-age}"
+
+compose() {
+	docker compose --project-directory "$COMPOSE_DIR" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+}
+die() {
+	printf 'ERROR: %s\n' "$*" >&2
+	exit 1
+}
+
+DB_ROOT_PASSWORD="$(grep -E '^DB_ROOT_PASSWORD=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+ADMIN_PASSWORD="$(grep -E '^ADMIN_PASSWORD=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true)"
+export DB_ROOT_PASSWORD ADMIN_PASSWORD
+[ -n "$DB_ROOT_PASSWORD" ] && [ -n "$ADMIN_PASSWORD" ] || die "DB_ROOT_PASSWORD/ADMIN_PASSWORD missing in $ENV_FILE"
+
+[ -s "$ARCHIVE" ] || die "archive not found or empty: $ARCHIVE"
+[ -s "$PRIVATE_KEY" ] || die "age private key file not found: $PRIVATE_KEY"
+command -v "$AGE_BIN" >/dev/null 2>&1 || die "age binary not found (AGE_BIN=$AGE_BIN)"
+
+STAGING="$(mktemp -d)"
+CREATED=0
+cleanup() {
+	if [ "$CREATED" = "1" ]; then
+		compose exec -T -e DB_ROOT_PASSWORD -e ADMIN_PASSWORD backend bash -lc \
+			"cd /home/frappe/frappe-bench && bench drop-site '$TARGET_SITE' --db-root-username root --db-root-password \"\$DB_ROOT_PASSWORD\" --no-backup --force" \
+			>/dev/null 2>&1 || true
+	fi
+	BACKEND_ID="$(compose ps -q backend 2>/dev/null || true)"
+	[ -n "$BACKEND_ID" ] && docker exec "$BACKEND_ID" rm -rf /tmp/diva-restore-test >/dev/null 2>&1 || true
+	rm -rf "$STAGING"
+}
+trap cleanup EXIT
+
+printf 'decrypting %s ...\n' "$ARCHIVE"
+"$AGE_BIN" -d -i "$PRIVATE_KEY" "$ARCHIVE" | tar -x -C "$STAGING" \
+	|| die "age decryption failed (wrong key or corrupt archive)"
+
+DB="$(ls "$STAGING"/*-database.sql.gz 2>/dev/null | head -1 || true)"
+FILES="$(ls "$STAGING"/*-files.tar 2>/dev/null | head -1 || true)"
+PRIVATE="$(ls "$STAGING"/*-private-files.tar 2>/dev/null | head -1 || true)"
+[ -n "$DB" ] && [ -n "$FILES" ] && [ -n "$PRIVATE" ] \
+	|| die "archive does not contain the bench backup set"
+
+BACKEND_ID="$(compose ps -q backend)"
+[ -n "$BACKEND_ID" ] || die "backend container not running"
+docker exec "$BACKEND_ID" mkdir -p /tmp/diva-restore-test
+docker cp "$STAGING/." "$BACKEND_ID:/tmp/diva-restore-test/"
+
+printf 'creating isolated site %s ...\n' "$TARGET_SITE"
+CREATED=1
+compose exec -T -e DB_ROOT_PASSWORD -e ADMIN_PASSWORD backend bash -lc \
+	"cd /home/frappe/frappe-bench && bench new-site '$TARGET_SITE' --db-root-username root --db-root-password \"\$DB_ROOT_PASSWORD\" --admin-password \"\$ADMIN_PASSWORD\"" \
+	|| die "bench new-site $TARGET_SITE failed"
+
+DB_NAME="$(basename "$DB")"
+FILES_NAME="$(basename "$FILES")"
+PRIVATE_NAME="$(basename "$PRIVATE")"
+printf 'restoring into %s ...\n' "$TARGET_SITE"
+compose exec -T -e DB_ROOT_PASSWORD -e ADMIN_PASSWORD backend bash -lc \
+	"cd /home/frappe/frappe-bench && bench --site '$TARGET_SITE' --force restore \"/tmp/diva-restore-test/$DB_NAME\" --db-root-username root --db-root-password \"\$DB_ROOT_PASSWORD\" --with-public-files \"/tmp/diva-restore-test/$FILES_NAME\" --with-private-files \"/tmp/diva-restore-test/$PRIVATE_NAME\"" \
+	|| die "bench restore into $TARGET_SITE failed"
+
+count_for() {
+	compose exec -T backend bench --site "$1" execute frappe.db.count \
+		--kwargs "{\"doctype\":\"$2\"}" 2>/dev/null | grep -Eo '[0-9]+' | tail -1
+}
+
+printf 'verifying restored site against %s ...\n' "${DIVA_SITE:-diva.local}"
+FAILED=0
+for doctype in Item Customer Company Warehouse; do
+	SRC_COUNT="$(count_for "${DIVA_SITE:-diva.local}" "$doctype" || true)"
+	DST_COUNT="$(count_for "$TARGET_SITE" "$doctype" || true)"
+	if [ -z "$SRC_COUNT" ] || [ -z "$DST_COUNT" ] || [ "$SRC_COUNT" != "$DST_COUNT" ]; then
+		printf 'FAIL count %s: source=%s restored=%s\n' "$doctype" "$SRC_COUNT" "$DST_COUNT"
+		FAILED=1
+	else
+		printf 'OK count %s: %s\n' "$doctype" "$DST_COUNT"
+	fi
+done
+
+compose exec -T backend bench --site "$TARGET_SITE" version >/dev/null 2>&1 \
+	&& printf 'OK restored site reports versions\n' || { printf 'FAIL version check\n'; FAILED=1; }
+
+[ "$FAILED" = "0" ] || die "restore verification failed"
+printf 'PASS: archive decrypted and restored to isolated site %s\n' "$TARGET_SITE"

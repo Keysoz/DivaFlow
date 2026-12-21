@@ -37,6 +37,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xz-utils \
         jq \
         rsync \
+        age \
     && install -m 0755 -d /etc/apt/keyrings \
     && curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc \
     && chmod a+r /etc/apt/keyrings/docker.asc \
@@ -81,9 +82,21 @@ COPY --chown=root:root infra/compose/.env.prod.example /opt/diva/.env.example
 COPY --chown=root:root scripts/wsl/boot.sh /opt/diva/boot.sh
 COPY --chown=root:root scripts/wsl/start.sh /opt/diva/start.sh
 COPY --chown=root:root scripts/wsl/restore.sh /opt/diva/restore.sh
+COPY --chown=root:root scripts/wsl/backup-lib.sh /opt/diva/backup-lib.sh
+COPY --chown=root:root scripts/wsl/backup.sh /opt/diva/backup.sh
+COPY --chown=root:root scripts/wsl/restore-test.sh /opt/diva/restore-test.sh
 COPY --chown=root:root scripts/wsl/dukkan.service /etc/systemd/system/dukkan.service
 
+# TASK-E-17 Phase 1 (DEC-177): encrypted backups. Only the owner's age
+# PUBLIC recipient ships in the image; the private key stays offline.
+RUN mkdir -p /etc/diva-backup /srv/diva-backups/work /srv/diva-backups/daily \
+        /srv/diva-backups/manifests /srv/diva-backups/status /var/log/diva-backup \
+    && printf '%s\n' 'age1dj4jqwfsy8ud399uhn7ekndf73tmk970pj4es2v2jygy3xweruyq64f5q6' \
+        > /etc/diva-backup/age-recipient \
+    && chmod 644 /etc/diva-backup/age-recipient
+
 RUN chmod +x /opt/diva/boot.sh /opt/diva/start.sh /opt/diva/restore.sh \
+        /opt/diva/backup.sh /opt/diva/restore-test.sh \
     && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service
 
 # Keep the image lean and reproducible.

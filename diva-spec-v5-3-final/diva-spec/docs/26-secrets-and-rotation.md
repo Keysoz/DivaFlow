@@ -33,7 +33,7 @@ Decided 2026-10-27 (DEC-69): **Bitwarden** is the secrets manager.
 | Database passwords (cloud and store) | compose, CI | `POSTGRES_PASSWORD`, `DB_PASSWORD` | Owner | 90 days |
 | Cloudflare R2 / Backblaze B2 keys (media, backups) | cloud-api, infra | `S3_*` | Owner | 90 days |
 | WireGuard private keys | infra | `WG_PRIVATE_KEY` | Owner | 180 days, and on device change |
-| Backup encryption key | infra | `BACKUP_ENCRYPTION_KEY` | Owner | Yearly, or on exposure |
+| Store backup age keypair (DEC-177): private key offline with owner (2 copies, never on the store box/repo); only the public recipient `age1dj4j…` ships in the WSL rootfs (`/etc/diva-backup/age-recipient`). A lost private key makes backups unrestorable — test decryption quarterly | infra (WSL backup) | `age-private.key` (owner custody) | Owner | Yearly (new keypair; old backups keep the old key), or on exposure |
 | GitHub deploy key / token | CI | GitHub repository secret | Owner | 90 days; prefer OIDC over long-lived tokens |
 | Admin tooling: n8n login/API key, GlitchTip DSN/token, Uptime Kuma token | infra, cloud-api | provider-specific env names | Owner | 90 days |
 | VM SSH keys and the OpenCode Go key on the dev VM | infra, agent host | SSH agent, OpenCode `/connect` | Owner | 180 days, and on device change |

@@ -48,3 +48,13 @@ Environment: site `frontend` on erpnext 16.52.1 / frappe 16.53.0 with pos_next 1
 
 - TASK-E-17: scheduled backups, off-site encrypted copy, restore test on the store VM, downtime runbook, retention policy.
 - Owner: the separate VM for the P0-09 proof, and the three datasets.
+
+## 5. TASK-E-17 Phase 1 rehearsal (2026-12-21, DEC-177)
+
+Encrypted local backup proven end-to-end on the dev stack (`dukkan`, site `diva.local`):
+
+1. `scripts/wsl/backup.sh` (with a throwaway **dev** age recipient for the proof; the production recipient is the owner's public key baked into the WSL rootfs) ran `bench --site diva.local backup --with-files`, copied the four bench files out of the backend container, added `versions.txt`/`apps.txt`/`backup-info.json`, tarred and encrypted with age, then atomically renamed to `diva-backup-20261221T133127Z.tar.age` (4,056,216 bytes, sha256 `c4a6335621d2ef9e7092d3ce0ff2957e0d29fad273add6b15d01b7dc66b9dae2`) and wrote the manifest last.
+2. `scripts/wsl/restore-test.sh <archive> <dev-private-key> restore-test` decrypted the archive, ran `bench new-site restore-test` and `bench restore … --with-public-files … --with-private-files …` inside the backend container, and verified: Item 1 = 1, Customer 1 = 1, Company 1 = 1, Warehouse 1 = 1 (source = restored), versions report OK. The test site was then dropped by the script's cleanup trap; `diva.local` still answers `/api/method/ping`.
+3. Gotcha found and fixed on dev: the MariaDB root password in `infra/compose/.env` had drifted from the `db_data` volume (site logins were unaffected because the site has its own DB user). Root was reset to match `DB_ROOT_PASSWORD` via a one-off `--skip-grant-tables` container; `bench new-site`/`restore`/`drop-site` then work with the documented `--db-root-*` flags. On a fresh store install the root password comes from the installer's `.env` at first init, so this drift should not exist; the runbook (Phase 6) includes the check.
+
+`s​ite_config_backup.json` (db password + Frappe `encryption_key`) exists only inside the encrypted archive — never in staging leftovers, logs or manifests. If the owner's age private key is lost, these backups cannot be decrypted by design; keep at least two offline copies.

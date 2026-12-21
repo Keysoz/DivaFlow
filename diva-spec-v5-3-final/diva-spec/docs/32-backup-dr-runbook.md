@@ -12,6 +12,8 @@ Targets (not guarantees): **RPO 24 hours** (lose at most one day), **RTO 4–8 h
 
 Retention (GFS union, each archive kept once): local 14 daily / 8 weekly / 12 monthly; external 14/8/12; cloud 7/4/3. The newest verified archive is never deleted. Configuration: `/etc/diva-backup/config.env` (0600, root).
 
+**Same-disk warning:** the fallback external folder (`C:\Dukkan\external-backups`) lives on the Windows system drive, so losing that disk loses the local and external copies together (cloud copies remain if enabled). Before relying on external backups for disaster recovery, set a real external/USB drive in `C:\Dukkan\backup-sync.json` (`{"ExternalRoot": "D:\\DukkanBackups"}`); `backup-sync.ps1` warns when the configured root is on the system drive.
+
 ## 2. Scenarios and first actions
 
 1. **ERPNext app failure:** check `/desk/diva-backup-center` and `docker compose -f /opt/diva/store.prod.yml ps/logs backend`. Restore only if the site/DB is actually damaged (see §3).
@@ -52,6 +54,7 @@ bench drop-site restore-test --db-root-username root --db-root-password "$DB_ROO
 ```
 
 Gotchas (all hit during rehearsals, see `appendix-backup-restore.md`):
+- `restore-test.sh` only accepts a fresh lowercase target name and refuses `diva.local`, the source site or a site that already exists; it drops only a site it created itself (`CREATED=1` set after `bench new-site` succeeds), so a typo can never drop production. Pick a new target name if a previous run was interrupted and left `restore-test` behind.
 - Always pass `--db-root-username/--db-root-password` explicitly; without them `new-site`/`restore` prompt and silently do nothing in a non-interactive shell.
 - The DB root password must match the **volume's** initialized password (the one in the store `.env` from install time). If it drifted, root login fails while the site still works (site has its own DB user) — reset root via a one-off `--skip-grant-tables` container as done on dev (2026-12-21).
 - `site_config_backup.json` inside the archive carries `db_password` and the Frappe `encryption_key`; `bench restore` uses it to rebuild the site config. Treat the decrypted folder like a secret: restore, verify, delete.
@@ -91,3 +94,10 @@ This stops the app services, restores into `diva.local` via `/opt/diva/restore.s
 | 2026-12-21 | fresh containers, no original stack state | external-folder copy | pass — counts identical (48/7/1/9/20), posa_* fields present | ~105 s site+restore+verify (dev-sized) |
 
 Monthly: full restore to an isolated site from the newest archive. Quarterly: encryption-key recovery drill + this runbook review. Record every drill as a `Diva Backup Restore Test`.
+
+## 8. Review hardening notes (2026-12-21, critical self-review)
+
+- `restore-test.sh` target safety as above; backup and status files are written atomically and statuses are published before Backup Center import (including failure statuses), so a stale or missing file is never imported.
+- `cloud-sync.sh` takes a non-blocking `flock`, accepts only a positive integer free-quota figure, requires SHA-256 with MD5 fallback for both existing and newly uploaded objects (size alone is never accepted), validates manifest/archive IDs, and only deletes valid remote archive names when the GFS keep-list is non-empty. `backup-sync.ps1` writes UTF-8 without BOM, copies failure statuses (`checksum_mismatch`, `sync_error`, `disk_unavailable`, `distro_unavailable`, `no_backups`) back to `/srv/diva-backups/status`, validates names before passing them to WSL, quotes paths, and rejects non-drive roots.
+- Backup Center only reads staged files from the container `/tmp` with expected manifest/status basenames, tolerates PowerShell BOMs, validates status values, raises deduplicated alerts when no run exists or a global `cloud`/`none` status fails or cloud reports `config_error`, and returns `last_restore_test` as an object for the Desk page.
+- Remaining owner gates before merge: cross-vendor review (review-by-glm unavailable at `opencode-go/glm-5.3`), Western-vendor review, Windows run of the PowerShell tasks, real per-store Google Drive OAuth, and native review of the new Arabic drafts in `infra/erpnext-config/config.yaml`.

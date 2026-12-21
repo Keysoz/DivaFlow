@@ -34,7 +34,16 @@ LOCAL_DAILY="${DIVA_LOCAL_DAILY:-14}"
 LOCAL_WEEKLY="${DIVA_LOCAL_WEEKLY:-8}"
 LOCAL_MONTHLY="${DIVA_LOCAL_MONTHLY:-12}"
 MIN_FREE_KB="${DIVA_MIN_FREE_KB:-1048576}"
-AGE_BIN="${AGE_BIN:-age}"
+AGE_BIN="${AGE_BIN:-}"
+if [ -z "$AGE_BIN" ]; then
+	if command -v age >/dev/null 2>&1; then
+		AGE_BIN="age"
+	elif [ -x /opt/diva/age ]; then
+		AGE_BIN="/opt/diva/age"
+	else
+		AGE_BIN="age"
+	fi
+fi
 LOG_FILE="${DIVA_BACKUP_LOG:-/var/log/diva-backup/backup.log}"
 
 log() {

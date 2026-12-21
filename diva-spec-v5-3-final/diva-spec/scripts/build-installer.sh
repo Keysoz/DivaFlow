@@ -107,10 +107,21 @@ cp "$ROOT/apps/diva_guard/diva_guard/www/diva-setup.html" "$PAYLOAD/diva-setup.h
 # Debian/Windows 10 systemd-free start path, copied into an existing distro on
 # upgrade because WSL import does not replace an already-imported distro.
 cp "$ROOT/scripts/wsl/start.sh" "$PAYLOAD/start.sh"
+# TASK-E-17: encrypted-backup scripts are copied into an existing distro on
+# upgrade (no re-import), and the standalone age binary extracted from the
+# rootfs image lets older distros encrypt without apt access.
+cp "$ROOT/scripts/wsl/backup-lib.sh" "$PAYLOAD/backup-lib.sh"
+cp "$ROOT/scripts/wsl/backup.sh" "$PAYLOAD/backup.sh"
+cp "$ROOT/scripts/wsl/backup-job.sh" "$PAYLOAD/backup-job.sh"
+cp "$ROOT/scripts/wsl/restore-test.sh" "$PAYLOAD/restore-test.sh"
+docker run --rm --entrypoint cat diva-wsl-rootfs:latest /usr/bin/age > "$PAYLOAD/age"
+chmod 755 "$PAYLOAD/age"
+grep -oE 'age1[0-9a-z]{58}' "$ROOT/infra/images/wsl/Dockerfile" | head -1 > "$PAYLOAD/age-recipient"
 
 EXPECTED_PAYLOAD=(
     install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
     build-assets.sh diva-setup.html start.sh rootfs.tar images.tar
+    backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient
 )
 
 echo "==> Checking the payload before compressing"
@@ -124,11 +135,18 @@ tar -tf "$PAYLOAD/rootfs.tar" opt/diva/start.sh >/dev/null 2>&1 || {
     echo "rootfs.tar does not contain opt/diva/start.sh" >&2
     exit 1
 }
+for f in opt/diva/backup.sh opt/diva/backup-job.sh opt/diva/restore-test.sh; do
+    tar -tf "$PAYLOAD/rootfs.tar" "$f" >/dev/null 2>&1 || {
+        echo "rootfs.tar does not contain $f" >&2
+        exit 1
+    }
+done
 
 (
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
-        build-assets.sh diva-setup.html start.sh rootfs.tar images.tar > SHA256SUMS
+        build-assets.sh diva-setup.html start.sh rootfs.tar images.tar \
+        backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient > SHA256SUMS
     sha256sum -c SHA256SUMS >/dev/null
 )
 

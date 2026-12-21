@@ -96,3 +96,52 @@ def test_restore_test_targets_isolated_site_and_drops_it() -> None:
     assert 'DB_ROOT_PASSWORD="$(grep' in src
     assert "DB_ROOT_PASSWORD=root" not in src
     assert 'ADMIN_PASSWORD="$(grep' in src
+
+
+def test_backup_job_ensures_stack_and_propagates_failure() -> None:
+    src = _read("scripts/wsl/backup-job.sh")
+    assert "start.sh" in src
+    assert '"$BACKUP_SCRIPT"' in src
+    assert 'exit "$code"' in src  # failures are never reported as success
+    # Lock conflict: backup.sh takes a non-blocking flock and dies visibly.
+    backup = _read("scripts/wsl/backup.sh")
+    assert "flock -n 9" in backup
+    assert "another backup is already running" in backup
+
+
+def test_installer_registers_daily_backup_task() -> None:
+    text = _read("scripts/install.ps1")
+    seg = text[text.index('"Dukkan Backup"') - 2000 : text.index('"Dukkan Backup"') + 200]
+    assert '-Argument "-d $script:Distro -u root -- /opt/diva/backup-job.sh"' in text
+    assert '-TaskName "Dukkan Backup"' in text
+    assert "-StartWhenAvailable" in seg  # missed runs catch up (Phase 2)
+    assert "-Daily" in text and '"02:00"' in text
+    assert "IgnoreNew" in text  # no overlapping runs
+    # Uninstall removes the backup task as well.
+    removal = text[text.index("function Remove-PersistentStartup") :]
+    assert 'Unregister-ScheduledTask -TaskName "Dukkan Backup"' in removal[:600]
+
+
+def test_installer_copies_backup_scripts_and_age_into_distro() -> None:
+    text = _read("scripts/install.ps1")
+    for name in (
+        "backup-lib.sh",
+        "backup.sh",
+        "backup-job.sh",
+        "restore-test.sh",
+        "age",
+        "age-recipient",
+    ):
+        assert f'Join-Path $script:Payload "{name}"' in text, name
+    assert "/etc/diva-backup/config.env" in text
+    # -Action Backup prefers the encrypted job when present.
+    backup = text[text.index("function Backup-Diva") :]
+    assert "test -x /opt/diva/backup-job.sh" in backup[:1200]
+    assert "/opt/diva/backup-job.sh" in backup[:1200]
+
+
+def test_build_installer_ships_backup_payload_and_checks_rootfs() -> None:
+    build = _read("scripts/build-installer.sh")
+    assert 'cp "$ROOT/scripts/wsl/backup-job.sh" "$PAYLOAD/backup-job.sh"' in build
+    assert "backup-job.sh" in build[build.index("sha256sum install.ps1") :]
+    assert "opt/diva/backup-job.sh" in build  # rootfs content check

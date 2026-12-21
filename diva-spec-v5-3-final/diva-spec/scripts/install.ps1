@@ -453,7 +453,7 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "age", "age-recipient", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
@@ -647,6 +647,31 @@ function Enable-PersistentStartup {
         Write-Step "Warning: could not create the startup task: $($_.Exception.Message)"
     }
 
+    # TASK-E-17 Phase 2: nightly encrypted backup at 02:00 local time.
+    # StartWhenAvailable runs a missed backup at the next opportunity (after a
+    # shutdown or reboot); backup-job.sh itself takes a lock and brings the
+    # stack up, so one mechanism works on Windows 10 (no systemd) and 11.
+    try {
+        $backupAction = New-ScheduledTaskAction `
+            -Execute (Join-Path $env:SystemRoot "System32\wsl.exe") `
+            -Argument "-d $script:Distro -u root -- /opt/diva/backup-job.sh"
+        $backupTrigger = New-ScheduledTaskTrigger -Daily -At "02:00"
+        $backupSettings = New-ScheduledTaskSettingsSet `
+            -AllowStartIfOnBatteries `
+            -DontStopIfGoingOnBatteries `
+            -MultipleInstances IgnoreNew `
+            -ExecutionTimeLimit (New-TimeSpan -Hours 2) `
+            -RestartCount 2 `
+            -RestartInterval (New-TimeSpan -Minutes 10) `
+            -StartWhenAvailable
+        $backupTask = New-ScheduledTask -Action $backupAction -Trigger $backupTrigger -Settings $backupSettings `
+            -Description "Dukkan nightly encrypted backup (age, manifest, GFS retention)"
+        Register-ScheduledTask -TaskName "Dukkan Backup" -InputObject $backupTask -Force | Out-Null
+        Write-Ok "Backup task 'Dukkan Backup' created (daily 02:00)."
+    } catch {
+        Write-Step "Warning: could not create the backup task: $($_.Exception.Message)"
+    }
+
     # The rootfs enables this unit at build time; re-assert it after an import
     # when systemd is available so an older image cannot leave the store down
     # after a reboot. On Windows 10 inbox WSL2 systemd is unavailable and the
@@ -663,6 +688,7 @@ function Enable-PersistentStartup {
 
 function Remove-PersistentStartup {
     Unregister-ScheduledTask -TaskName "Dukkan" -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "Dukkan Backup" -Confirm:$false -ErrorAction SilentlyContinue
     $shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Dukkan.lnk"
     Remove-Item -Path $shortcutPath -Force -ErrorAction SilentlyContinue
     Remove-LegacyArtifacts
@@ -674,10 +700,16 @@ function Copy-ComposeIntoDistro {
     $wslEnv = ConvertTo-WslPath $script:EnvFile
     $wslReadme = ConvertTo-WslPath (Join-Path $script:Payload "README.txt")
     $wslStart = ConvertTo-WslPath (Join-Path $script:Payload "start.sh")
+    $wslBackupLib = ConvertTo-WslPath (Join-Path $script:Payload "backup-lib.sh")
+    $wslBackup = ConvertTo-WslPath (Join-Path $script:Payload "backup.sh")
+    $wslBackupJob = ConvertTo-WslPath (Join-Path $script:Payload "backup-job.sh")
+    $wslRestoreTest = ConvertTo-WslPath (Join-Path $script:Payload "restore-test.sh")
+    $wslAge = ConvertTo-WslPath (Join-Path $script:Payload "age")
+    $wslRecipient = ConvertTo-WslPath (Join-Path $script:Payload "age-recipient")
     Write-Step "Installing compose file, start script and secrets into the distro..."
     # start.sh is copied on upgrade too because an existing distro keeps its
     # old rootfs; strip CR defensively and keep LF for bash.
-    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && cp '$wslStart' /opt/diva/start.sh && sed -i 's/\r$//' /opt/diva/start.sh && chmod 600 /opt/diva/.env && chmod 755 /opt/diva/start.sh && if [ -f /etc/systemd/system/diva-store.service ]; then sed 's/Description=Diva Store/Description=Dukkan/' /etc/systemd/system/diva-store.service > /etc/systemd/system/dukkan.service && rm -f /etc/systemd/system/diva-store.service /etc/systemd/system/multi-user.target.wants/diva-store.service && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service; fi"
+    Invoke-WslChecked "mkdir -p /opt/diva && cp '$wslCompose' /opt/diva/store.prod.yml && cp '$wslEnv' /opt/diva/.env && cp '$wslReadme' /opt/diva/README.txt && cp '$wslStart' /opt/diva/start.sh && sed -i 's/\r$//' /opt/diva/start.sh && chmod 600 /opt/diva/.env && chmod 755 /opt/diva/start.sh && cp '$wslBackupLib' /opt/diva/backup-lib.sh && cp '$wslBackup' /opt/diva/backup.sh && cp '$wslBackupJob' /opt/diva/backup-job.sh && cp '$wslRestoreTest' /opt/diva/restore-test.sh && cp '$wslAge' /opt/diva/age && mkdir -p /etc/diva-backup /srv/diva-backups/work /srv/diva-backups/daily /srv/diva-backups/manifests /srv/diva-backups/status /var/log/diva-backup && cp '$wslRecipient' /etc/diva-backup/age-recipient && (test -f /etc/diva-backup/config.env || printf '# Dukkan backup defaults (TASK-E-17).\nDIVA_LOCAL_DAILY=14\nDIVA_LOCAL_WEEKLY=8\nDIVA_LOCAL_MONTHLY=12\n' > /etc/diva-backup/config.env) && sed -i 's/\r$//' /opt/diva/backup.sh /opt/diva/backup-lib.sh /opt/diva/backup-job.sh /opt/diva/restore-test.sh && chmod 755 /opt/diva/backup.sh /opt/diva/backup-lib.sh /opt/diva/backup-job.sh /opt/diva/restore-test.sh /opt/diva/age && chmod 644 /etc/diva-backup/age-recipient && if [ -f /etc/systemd/system/diva-store.service ]; then sed 's/Description=Diva Store/Description=Dukkan/' /etc/systemd/system/diva-store.service > /etc/systemd/system/dukkan.service && rm -f /etc/systemd/system/diva-store.service /etc/systemd/system/multi-user.target.wants/diva-store.service && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service; fi"
     Write-Ok "Configuration copied."
 }
 
@@ -915,10 +947,17 @@ function Backup-Diva {
     $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
     $target = Join-Path (Join-Path $InstallDir "backups") $stamp
     New-Item -ItemType Directory -Force -Path $target | Out-Null
-    Write-Step "Running a database and files backup..."
-    Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site diva.local backup --with-files"
     $wslTarget = ConvertTo-WslPath $target
-    Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml cp backend:/home/frappe/frappe-bench/sites/diva.local/private/backups/. '$wslTarget/'"
+    if ((Invoke-Wsl "test -x /opt/diva/backup-job.sh" -Quiet) -eq 0) {
+        # TASK-E-17: encrypted archive + manifest inside the distro.
+        Write-Step "Running the encrypted backup job..."
+        Invoke-WslChecked "/opt/diva/backup-job.sh"
+        Invoke-WslChecked "cp `$(ls -t /srv/diva-backups/daily/*.tar.age | head -1) '$wslTarget/' && cp `$(ls -t /srv/diva-backups/manifests/*.manifest.json | head -1) '$wslTarget/'"
+    } else {
+        Write-Step "Running a database and files backup (legacy path)..."
+        Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site diva.local backup --with-files"
+        Invoke-WslChecked "cd /opt/diva && docker compose --env-file .env -f store.prod.yml cp backend:/home/frappe/frappe-bench/sites/diva.local/private/backups/. '$wslTarget/'"
+    }
     Write-Ok "Backup saved to $target"
 }
 
@@ -972,6 +1011,13 @@ function Show-Status {
         Write-Host "  Service: $($task.State)"
     } else {
         Write-Host "  Service: not registered"
+    }
+    $backupTask = Get-ScheduledTask -TaskName "Dukkan Backup" -ErrorAction SilentlyContinue
+    if ($backupTask) {
+        $info = Get-ScheduledTaskInfo -TaskName "Dukkan Backup" -ErrorAction SilentlyContinue
+        Write-Host "  Backup task: $($backupTask.State) (last run $($info.LastRunTime), result $($info.LastTaskResult))"
+    } else {
+        Write-Host "  Backup task: not registered"
     }
     if ((Invoke-Wsl "/opt/diva/start.sh --daemon-only" -Quiet) -ne 0) {
         Write-Host "  Docker: not running"

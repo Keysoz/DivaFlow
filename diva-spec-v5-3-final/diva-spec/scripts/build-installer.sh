@@ -114,6 +114,7 @@ cp "$ROOT/scripts/wsl/backup-lib.sh" "$PAYLOAD/backup-lib.sh"
 cp "$ROOT/scripts/wsl/backup.sh" "$PAYLOAD/backup.sh"
 cp "$ROOT/scripts/wsl/backup-job.sh" "$PAYLOAD/backup-job.sh"
 cp "$ROOT/scripts/wsl/restore-test.sh" "$PAYLOAD/restore-test.sh"
+cp "$ROOT/scripts/backup-sync.ps1" "$PAYLOAD/backup-sync.ps1"
 docker run --rm --entrypoint cat diva-wsl-rootfs:latest /usr/bin/age > "$PAYLOAD/age"
 chmod 755 "$PAYLOAD/age"
 grep -oE 'age1[0-9a-z]{58}' "$ROOT/infra/images/wsl/Dockerfile" | head -1 > "$PAYLOAD/age-recipient"
@@ -121,7 +122,7 @@ grep -oE 'age1[0-9a-z]{58}' "$ROOT/infra/images/wsl/Dockerfile" | head -1 > "$PA
 EXPECTED_PAYLOAD=(
     install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
     build-assets.sh diva-setup.html start.sh rootfs.tar images.tar
-    backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient
+    backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient backup-sync.ps1
 )
 
 echo "==> Checking the payload before compressing"
@@ -146,7 +147,7 @@ done
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
         build-assets.sh diva-setup.html start.sh rootfs.tar images.tar \
-        backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient > SHA256SUMS
+        backup-lib.sh backup.sh backup-job.sh restore-test.sh age age-recipient backup-sync.ps1 > SHA256SUMS
     sha256sum -c SHA256SUMS >/dev/null
 )
 

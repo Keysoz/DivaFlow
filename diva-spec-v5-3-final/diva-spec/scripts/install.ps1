@@ -453,7 +453,7 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "age", "age-recipient", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "diva-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "age", "age-recipient", "backup-sync.ps1", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
@@ -672,6 +672,36 @@ function Enable-PersistentStartup {
         Write-Step "Warning: could not create the backup task: $($_.Exception.Message)"
     }
 
+    # TASK-E-17 Phase 3: copy the completed encrypted archive to the external
+    # disk folder (configurable in backup-sync.json next to the installer).
+    # Runs an hour after the backup; StartWhenAvailable catches missed runs.
+    try {
+        $syncAction = New-ScheduledTaskAction `
+            -Execute (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\powershell.exe") `
+            -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$($script:Payload)\backup-sync.ps1`""
+        $syncTrigger = New-ScheduledTaskTrigger -Daily -At "03:00"
+        $syncSettings = New-ScheduledTaskSettingsSet `
+            -AllowStartIfOnBatteries `
+            -DontStopIfGoingOnBatteries `
+            -MultipleInstances IgnoreNew `
+            -ExecutionTimeLimit (New-TimeSpan -Hours 1) `
+            -StartWhenAvailable
+        $syncTask = New-ScheduledTask -Action $syncAction -Trigger $syncTrigger -Settings $syncSettings `
+            -Description "Copy Dukkan encrypted backups to the external disk and verify checksums"
+        Register-ScheduledTask -TaskName "Dukkan Backup Sync" -InputObject $syncTask -Force | Out-Null
+        Write-Ok "Backup sync task 'Dukkan Backup Sync' created (daily 03:00)."
+    } catch {
+        Write-Step "Warning: could not create the backup sync task: $($_.Exception.Message)"
+    }
+
+    # Default external-folder config (owner edits ExternalRoot to the real
+    # external drive, e.g. D:\DukkanBackups). Never overwritten afterwards.
+    $syncConfig = Join-Path $InstallDir "backup-sync.json"
+    if (-not (Test-Path $syncConfig)) {
+        @{ ExternalRoot = (Join-Path $InstallDir "external-backups") } | ConvertTo-Json |
+            Set-Content -Path $syncConfig -Encoding UTF8
+    }
+
     # The rootfs enables this unit at build time; re-assert it after an import
     # when systemd is available so an older image cannot leave the store down
     # after a reboot. On Windows 10 inbox WSL2 systemd is unavailable and the
@@ -689,6 +719,7 @@ function Enable-PersistentStartup {
 function Remove-PersistentStartup {
     Unregister-ScheduledTask -TaskName "Dukkan" -Confirm:$false -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName "Dukkan Backup" -Confirm:$false -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName "Dukkan Backup Sync" -Confirm:$false -ErrorAction SilentlyContinue
     $shortcutPath = Join-Path ([Environment]::GetFolderPath("Startup")) "Dukkan.lnk"
     Remove-Item -Path $shortcutPath -Force -ErrorAction SilentlyContinue
     Remove-LegacyArtifacts
@@ -1018,6 +1049,11 @@ function Show-Status {
         Write-Host "  Backup task: $($backupTask.State) (last run $($info.LastRunTime), result $($info.LastTaskResult))"
     } else {
         Write-Host "  Backup task: not registered"
+    }
+    $syncTask = Get-ScheduledTask -TaskName "Dukkan Backup Sync" -ErrorAction SilentlyContinue
+    if ($syncTask) {
+        $syncInfo = Get-ScheduledTaskInfo -TaskName "Dukkan Backup Sync" -ErrorAction SilentlyContinue
+        Write-Host "  Backup sync task: $($syncTask.State) (last run $($syncInfo.LastRunTime), result $($syncInfo.LastTaskResult))"
     }
     if ((Invoke-Wsl "/opt/diva/start.sh --daemon-only" -Quiet) -ne 0) {
         Write-Host "  Docker: not running"

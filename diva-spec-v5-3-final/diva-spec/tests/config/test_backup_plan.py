@@ -145,3 +145,32 @@ def test_build_installer_ships_backup_payload_and_checks_rootfs() -> None:
     assert 'cp "$ROOT/scripts/wsl/backup-job.sh" "$PAYLOAD/backup-job.sh"' in build
     assert "backup-job.sh" in build[build.index("sha256sum install.ps1") :]
     assert "opt/diva/backup-job.sh" in build  # rootfs content check
+
+
+def test_backup_sync_verifies_before_counting_and_never_fakes_success() -> None:
+    src = _read("scripts/backup-sync.ps1")
+    assert "Get-FileHash $localArchive -Algorithm SHA256" in src
+    assert "checksum_mismatch" in src
+    assert "exit 4" in src and "exit 2" in src and "exit 3" in src
+    # Retention only ever runs over the verified set and spares the newest.
+    assert "$verified" in src
+    assert "$id -eq $newest" in src
+    assert "RetentionDaily = 14" in src
+    # Distro copy-back of the Windows status for the Backup Center.
+    assert "windows.json" in src and "/srv/diva-backups/status/" in src
+
+
+def test_installer_registers_and_removes_backup_sync_task() -> None:
+    text = _read("scripts/install.ps1")
+    assert 'Register-ScheduledTask -TaskName "Dukkan Backup Sync"' in text
+    assert '-Daily -At "03:00"' in text
+    assert "backup-sync.ps1" in text
+    assert "backup-sync.json" in text
+    removal = text[text.index("function Remove-PersistentStartup") :]
+    assert 'Unregister-ScheduledTask -TaskName "Dukkan Backup Sync"' in removal[:900]
+
+
+def test_build_installer_ships_backup_sync() -> None:
+    build = _read("scripts/build-installer.sh")
+    assert 'cp "$ROOT/scripts/backup-sync.ps1" "$PAYLOAD/backup-sync.ps1"' in build
+    assert "backup-sync.ps1" in build[build.index("sha256sum install.ps1") :]

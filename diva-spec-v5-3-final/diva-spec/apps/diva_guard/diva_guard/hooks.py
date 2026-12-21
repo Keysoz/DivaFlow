@@ -54,7 +54,8 @@ app_include_js = ["/assets/diva_guard/js/license_banner.js"]
 boot_session = ["diva_guard.desk_api.boot_session"]
 before_request = ["diva_guard.licensing.enforce_before_request"]
 scheduler_events = {
-	"daily": ["diva_guard.licensing.daily"],
+	# DEC-176: keep the durable idempotency table bounded (30-day retention).
+	"daily": ["diva_guard.licensing.daily", "diva_guard.idempotency.purge_expired"],
 	# TASK-E-17 Phase 5: deduplicated backup health alerts.
 	"hourly": ["diva_guard.backup_center.check_health"],
 }

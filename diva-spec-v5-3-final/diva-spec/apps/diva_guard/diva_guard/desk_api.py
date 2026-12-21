@@ -822,26 +822,25 @@ def pay_party(
 	"""
 	_invoice_doctype, _party_field, payment_type = _party_map(party_type, party)
 	_require_payment_permission(submit=True)
-
-	payable, _skipped, by_name, _credit_count, _credit_total = _party_invoices(party_type, party)
-	resolved_company, scoped = _resolve_party_company(payable, by_name, company or "")
-	_advance_rows, unallocated_total = _unallocated_payments(
-		party_type, party, resolved_company, payment_type
-	)
-	gross_total = _scoped_total(scoped)
-	net_total = max(gross_total - unallocated_total, to_decimal(0))
-	amount_value = quantize_money(to_decimal(str(amount or 0)))
-	if amount_value < 0 or amount_value > net_total:
-		frappe.throw(_("Amount must be between 0 and {0}").format(net_total))
-	if amount_value == 0 and unallocated_total <= 0:
-		frappe.throw(_("Amount must be between 0 and {0}").format(net_total))
-
 	token = (request_token or "").strip()
 	if not token:
 		frappe.throw(_("A payment request token is required"))
 	with IdempotencyGuard("pay_party", request_token) as guard:
 		if guard.replay:
 			return guard.replay
+
+		payable, _skipped, by_name, _credit_count, _credit_total = _party_invoices(party_type, party)
+		resolved_company, scoped = _resolve_party_company(payable, by_name, company or "")
+		_advance_rows, unallocated_total = _unallocated_payments(
+			party_type, party, resolved_company, payment_type
+		)
+		gross_total = _scoped_total(scoped)
+		net_total = max(gross_total - unallocated_total, to_decimal(0))
+		amount_value = quantize_money(to_decimal(str(amount or 0)))
+		if amount_value < 0 or amount_value > net_total:
+			frappe.throw(_("Amount must be between 0 and {0}").format(net_total))
+		if amount_value == 0 and unallocated_total <= 0:
+			frappe.throw(_("Amount must be between 0 and {0}").format(net_total))
 
 		currency = str(frappe.get_cached_value("Company", resolved_company, "default_currency"))
 		advance_applications = _apply_unallocated_advances(

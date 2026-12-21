@@ -11,14 +11,14 @@ attempt never burns the token:
 
 Lifecycle for one write:
 
-1. ``acquire(action, token)`` validates the token and takes the Redis lock.
-   A lock already held means the same token is in flight -> raise.
+1. ``IdempotencyGuard(action, token)`` validates the token and takes the Redis
+   lock. A lock already held means the same token is in flight -> raise.
 2. The durable row is inserted with ``status="processing"`` and a unique
    ``token_hash``. A second insert with the same hash hits the unique index
    and is treated as a duplicate: if the existing row is ``success`` the
    stored result is replayed; if it is still ``processing`` the earlier
-   request is in flight (or its server died before the request committed, in
-   which case the transaction rolled back and the claim disappears).
+   request is in flight (or its server died after a mid-request commit), in
+   which case the claim is reclaimed once it is older than the lock TTL.
 3. The caller performs the operation inside ``with IdempotencyGuard(...)``.
 4. ``guard.commit(result)`` marks the row ``success`` and stores the result
    JSON. Because the write is inside the same request transaction as the
@@ -26,7 +26,10 @@ Lifecycle for one write:
    an intermediate ``frappe.db.commit``), a failed operation rolls the claim
    back with it: the token is never consumed by a failure. ``guard.rollback``
    deletes the claim explicitly for defensive non-request context.
-5. ``guard.release()`` always releases the Redis lock.
+5. ``guard.release()`` releases the Redis lock. Inside an HTTP request the
+   release is deferred to ``frappe.db.after_commit`` / ``after_rollback`` so
+   the lock is held until the transaction actually ends; outside a request
+   it releases immediately.
 
 The durable row is written only after a successful operation, so a server
 restart between claim and commit leaves no ``success`` row -> the retry
@@ -34,13 +37,14 @@ re-runs. A crash mid-transaction leaves no row at all (rolled back).
 
 Tokens are validated (non-empty) and keyed by user + action + token, so two
 users never collide and the same token for a different action is a distinct
-record.
+record. Old records are purged by the daily scheduler job ``purge_expired``.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+from datetime import timedelta
 from typing import Any
 
 import frappe
@@ -49,6 +53,8 @@ from frappe import _
 IDEMPOTENCY_DOCTYPE = "Diva Idempotency Record"
 # The Redis lock lifetime: long enough for any single request to finish.
 LOCK_TTL_SECONDS = 120
+# Records older than this are no longer useful for a client retry.
+PURGE_AFTER_DAYS = 30
 
 
 class IdempotencyError(frappe.ValidationError):
@@ -68,7 +74,7 @@ def _row_for(token_hash: str) -> dict[str, Any] | None:
 	row = frappe.db.get_value(
 		IDEMPOTENCY_DOCTYPE,
 		{"token_hash": token_hash},
-		["name", "status", "result"],
+		["name", "status", "result", "creation"],
 		as_dict=True,
 	)
 	return dict(row) if row else None
@@ -100,6 +106,7 @@ class IdempotencyGuard:
 		)
 		self.replay: dict[str, Any] | None = None
 		self._committed = False
+		self._released = False
 		if not self._lock.acquire(blocking=False):
 			frappe.throw(
 				_("This operation is already in progress. Wait a moment and try again."),
@@ -121,12 +128,17 @@ class IdempotencyGuard:
 			if existing["status"] == "success":
 				self.replay = self._decode(existing["result"])
 				return
-			# status == "processing": another request (or an in-flight retry)
-			# owns this token.
-			frappe.throw(
-				_("This operation is already in progress. Wait a moment and try again."),
-				IdempotencyInProgress,
-			)
+			if self._is_stale(existing):
+				# A row left in "processing" after a mid-request commit (the
+				# process died before finishing) is reclaimed once the lock TTL
+				# has passed, so the token is never wedged forever.
+				frappe.db.delete(IDEMPOTENCY_DOCTYPE, {"name": existing["name"], "status": "processing"})
+			else:
+				# status == "processing": another request owns this token.
+				frappe.throw(
+					_("This operation is already in progress. Wait a moment and try again."),
+					IdempotencyInProgress,
+				)
 		try:
 			frappe.get_doc(
 				{
@@ -137,12 +149,30 @@ class IdempotencyGuard:
 					"status": "processing",
 				}
 			).insert(ignore_permissions=True)
-		except frappe.DuplicateEntryError:
-			# A concurrent request won the insert race.
+		except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
+			# A concurrent request won the insert race. Frappe raises
+			# UniqueValidationError for a unique field and DuplicateEntryError
+			# for a primary-key collision; both mean "already claimed".
 			frappe.throw(
 				_("This operation is already in progress. Wait a moment and try again."),
 				IdempotencyInProgress,
 			)
+
+	def _is_stale(self, row: dict[str, Any]) -> bool:
+		created = row.get("creation")
+		if not created:
+			return False
+		try:
+			created_dt = frappe.utils.get_datetime(created)
+			now = frappe.utils.now_datetime()
+			if created_dt.tzinfo is not None and now.tzinfo is None:
+				created_dt = created_dt.replace(tzinfo=None)
+			elif created_dt.tzinfo is None and now.tzinfo is not None:
+				now = now.replace(tzinfo=None)
+			age = (now - created_dt).total_seconds()
+		except (TypeError, ValueError):
+			return False
+		return age > max(self.ttl, 1)
 
 	def commit(self, result: dict[str, Any]) -> None:
 		"""Mark the operation successful and store its result for replay."""
@@ -159,6 +189,9 @@ class IdempotencyGuard:
 			frappe.db.delete(IDEMPOTENCY_DOCTYPE, {"token_hash": self.token_hash, "status": "processing"})
 
 	def release(self) -> None:
+		if self._released:
+			return
+		self._released = True
 		try:
 			self._lock.release()
 		except Exception:
@@ -168,7 +201,19 @@ class IdempotencyGuard:
 	def __exit__(self, exc_type, exc_value, traceback) -> None:
 		if exc_type is not None and not self._committed:
 			self.rollback()
-		self.release()
+			self.release()
+			return
+		if not self._committed and self.replay is None:
+			# The caller returned without committing a result; leave the token
+			# reusable rather than leaving a processing row behind.
+			self.rollback()
+		if getattr(getattr(frappe, "local", None), "request", None) is not None:
+			# The request transaction has not committed yet: hold the lock
+			# until after_commit / after_rollback so a retry cannot race it.
+			frappe.db.after_commit.add(self.release)
+			frappe.db.after_rollback.add(self.release)
+		else:
+			self.release()
 
 	@staticmethod
 	def _decode(raw: str | None) -> dict[str, Any]:
@@ -179,3 +224,18 @@ class IdempotencyGuard:
 		except (TypeError, ValueError):
 			return {}
 		return parsed if isinstance(parsed, dict) else {}
+
+
+def purge_expired(days: int = PURGE_AFTER_DAYS) -> int:
+	"""Delete old idempotency records so the table stays bounded (daily job)."""
+	cutoff = frappe.utils.now_datetime() - timedelta(days=max(int(days), 1))
+	names = frappe.get_all(
+		IDEMPOTENCY_DOCTYPE,
+		filters={"creation": ["<", cutoff]},
+		pluck="name",
+		limit_page_length=5000,
+	)
+	if not names:
+		return 0
+	frappe.db.delete(IDEMPOTENCY_DOCTYPE, {"name": ["in", names]})
+	return len(names)

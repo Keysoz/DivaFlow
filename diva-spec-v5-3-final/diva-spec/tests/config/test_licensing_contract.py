@@ -110,7 +110,8 @@ def test_verification_module_uses_the_embedded_public_key_and_rules_engine() -> 
 def test_hooks_gate_requests_and_record_a_daily_heartbeat() -> None:
     text = HOOKS.read_text(encoding="utf-8")
     assert 'before_request = ["diva_guard.licensing.enforce_before_request"]' in text
-    assert '"daily": ["diva_guard.licensing.daily"]' in text
+    assert '"diva_guard.licensing.daily"' in text
+    assert '"daily": [' in text
     assert '"/assets/diva_guard/js/license_banner.js"' in text
 
 

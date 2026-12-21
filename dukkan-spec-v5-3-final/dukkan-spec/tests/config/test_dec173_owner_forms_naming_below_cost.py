@@ -72,7 +72,18 @@ def test_selling_and_buying_settings_singles_and_backfill_sweeps() -> None:
     assert singles[("Buying Settings", "supplier_group")] == "محلي"
     assert str(singles[("Print Settings", "with_letterhead")]) == "0"
     sweeps = {(s["doctype"]): s for s in config.get("record_sweeps", [])}
+    # DEC-180: the default letter head is unset before the disable sweep,
+    # because ERPNext refuses to disable a head still marked default.
+    letter_head_sweeps = [
+        s for s in config.get("record_sweeps", []) if s["doctype"] == "Letter Head"
+    ]
+    assert [s["set"] for s in letter_head_sweeps] == [{"is_default": 0}, {"disabled": 1}]
     assert sweeps["Letter Head"]["set"] == {"disabled": 1}
+    # DEC-180: time_zone must be the first System Settings single — a bare
+    # site has none and every System Settings PUT without it is invalid.
+    assert singles[("System Settings", "time_zone")] == "Africa/Cairo"
+    ss_fields = [s["field"] for s in config["singles"] if s["doctype"] == "System Settings"]
+    assert ss_fields[0] == "time_zone"
     assert sweeps["Customer"]["set"] == {
         "default_currency": "EGP",
         "so_required": 1,

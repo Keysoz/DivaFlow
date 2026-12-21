@@ -4276,6 +4276,12 @@ singles:
     value: 0
 
   # DEC-172: owner System Settings batch.
+  # DEC-180: time_zone first — a bare site has none, and every System Settings
+  # PUT without it fails mandatory validation, so this single must apply
+  # before language/currency_precision below on a fresh install.
+  - doctype: System Settings
+    field: time_zone
+    value: Africa/Cairo
   - doctype: System Settings
     field: language
     value: ar
@@ -7472,6 +7478,12 @@ record_sweeps:
     set: { enabled: 0 }
     keep: [Dozen, Nos]
   # DEC-173: disable every Letter Head (1.1); backfill party billing currency and allow-SO/DN flags (2.1/3.1).
+  # DEC-180: unset the default first — ERPNext refuses to disable the letter
+  # head that is still marked default, so on a fresh site (Grey is default)
+  # the disable sweep below would fail with a validation error.
+  - doctype: Letter Head
+    match: { is_default: 1 }
+    set: { is_default: 0 }
   - doctype: Letter Head
     match: { disabled: 0 }
     set: { disabled: 1 }

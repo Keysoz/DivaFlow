@@ -72,6 +72,10 @@ This stops the app services, restores into `dukkan.local` via `/opt/dukkan/resto
 
 ## 5. Enabling Google Drive (per store admin, ~10 minutes)
 
+**From the app (DEC-181, preferred):** open **Backup Center** (`/desk/dukkan-backup-center`) as System Manager and use the **Google Drive cloud backup** panel: Connect Google Drive → sign in with the store's Google account in the browser (paste-code fallback is shown if the browser callback cannot reach the distro) → enable cloud sync, set the Drive folder and retention → Save → Test connection → Run cloud sync now. The host Backup Agent executes allowlisted actions only; the token stays in `/root/.config/rclone/rclone.conf` on the store host and never enters Frappe.
+
+Manual equivalent (recovery / headless):
+
 1. Use a Google account the store controls (dedicated backup account recommended), 2-step verification on. The vendor never sees these credentials.
 2. In the distro: `wsl -d dukkan -u root` then `rclone config` → new remote `gdrive` → Google Drive → browser sign-in (token stays in `/root/.config/rclone/rclone.conf`).
 3. In `/etc/dukkan-backup/config.env` set `DUKKAN_CLOUD_ENABLED=1`, then run `/opt/dukkan/cloud-sync.sh` once manually and confirm `verified` in `/srv/dukkan-backups/status/<id>.cloud.json` and the Backup Center.

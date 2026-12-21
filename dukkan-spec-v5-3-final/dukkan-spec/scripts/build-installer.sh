@@ -116,6 +116,8 @@ cp "$ROOT/scripts/wsl/backup-job.sh" "$PAYLOAD/backup-job.sh"
 cp "$ROOT/scripts/wsl/restore-test.sh" "$PAYLOAD/restore-test.sh"
 cp "$ROOT/scripts/backup-sync.ps1" "$PAYLOAD/backup-sync.ps1"
 cp "$ROOT/scripts/wsl/cloud-sync.sh" "$PAYLOAD/cloud-sync.sh"
+cp "$ROOT/scripts/wsl/backup-agent.sh" "$PAYLOAD/backup-agent.sh"
+cp "$ROOT/scripts/wsl/dukkan-backup-agent.service" "$PAYLOAD/dukkan-backup-agent.service"
 docker run --rm --entrypoint cat dukkan-wsl-rootfs:latest /usr/bin/age > "$PAYLOAD/age"
 docker run --rm --entrypoint cat dukkan-wsl-rootfs:latest /usr/bin/rclone > "$PAYLOAD/rclone"
 chmod 755 "$PAYLOAD/rclone"
@@ -125,7 +127,7 @@ grep -oE 'age1[0-9a-z]{58}' "$ROOT/infra/images/wsl/Dockerfile" | head -1 > "$PA
 EXPECTED_PAYLOAD=(
     install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
     build-assets.sh dukkan-setup.html start.sh rootfs.tar images.tar
-    backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1
+    backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service
 )
 
 echo "==> Checking the payload before compressing"
@@ -139,7 +141,7 @@ tar -tf "$PAYLOAD/rootfs.tar" opt/dukkan/start.sh >/dev/null 2>&1 || {
     echo "rootfs.tar does not contain opt/dukkan/start.sh" >&2
     exit 1
 }
-for f in opt/dukkan/backup.sh opt/dukkan/backup-job.sh opt/dukkan/cloud-sync.sh opt/dukkan/restore-test.sh; do
+for f in opt/dukkan/backup.sh opt/dukkan/backup-job.sh opt/dukkan/cloud-sync.sh opt/dukkan/restore-test.sh opt/dukkan/backup-agent.sh; do
     tar -tf "$PAYLOAD/rootfs.tar" "$f" >/dev/null 2>&1 || {
         echo "rootfs.tar does not contain $f" >&2
         exit 1
@@ -150,7 +152,7 @@ done
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
         build-assets.sh dukkan-setup.html start.sh rootfs.tar images.tar \
-        backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 > SHA256SUMS
+        backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service > SHA256SUMS
     sha256sum -c SHA256SUMS >/dev/null
 )
 

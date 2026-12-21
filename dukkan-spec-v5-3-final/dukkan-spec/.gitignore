@@ -28,3 +28,6 @@ licenses/
 .dukkan-vendor/
 vendor/console/*.db
 vendor/console/backups/
+
+# Local Backup Center GUI bridge dir (host agent <-> backend container)
+infra/compose/backup-control/

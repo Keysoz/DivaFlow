@@ -453,7 +453,7 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "dukkan-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "cloud-sync.sh", "age", "rclone", "age-recipient", "backup-sync.ps1", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "dukkan-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "cloud-sync.sh", "age", "rclone", "age-recipient", "backup-sync.ps1", "backup-agent.sh", "dukkan-backup-agent.service", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
@@ -716,6 +716,30 @@ function Enable-PersistentStartup {
         Write-Step "Warning: could not create the cloud sync task: $($_.Exception.Message)"
     }
 
+    # DEC-181: Backup Center GUI bridge agent. The agent single-instances
+    # itself with flock, so running it here alongside the systemd unit (on
+    # systemd distros) is harmless. Unlimited execution time: it is a daemon.
+    try {
+        $agentAction = New-ScheduledTaskAction `
+            -Execute (Join-Path $env:SystemRoot "System32\wsl.exe") `
+            -Argument "-d $script:Distro -u root -- /opt/dukkan/backup-agent.sh"
+        $agentTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepetitionDuration (New-TimeSpan -Days 3650)
+        $agentSettings = New-ScheduledTaskSettingsSet `
+            -AllowStartIfOnBatteries `
+            -DontStopIfGoingOnBatteries `
+            -MultipleInstances IgnoreNew `
+            -ExecutionTimeLimit ([TimeSpan]::Zero) `
+            -RestartCount 3 `
+            -RestartInterval (New-TimeSpan -Minutes 1) `
+            -StartWhenAvailable
+        $agentTask = New-ScheduledTask -Action $agentAction -Trigger $agentTrigger -Settings $agentSettings `
+            -Description "Dukkan Backup Agent: Backup Center GUI bridge (allowlisted host actions only)"
+        Register-ScheduledTask -TaskName "Dukkan Backup Agent" -InputObject $agentTask -Force | Out-Null
+        Write-Ok "Backup agent task 'Dukkan Backup Agent' created."
+    } catch {
+        Write-Step "Warning: could not create the backup agent task: $($_.Exception.Message)"
+    }
+
     # Default external-folder config (owner edits ExternalRoot to the real
     # external drive, e.g. D:\DukkanBackups). Never overwritten afterwards.
     $syncConfig = Join-Path $InstallDir "backup-sync.json"
@@ -759,13 +783,15 @@ function Copy-ComposeIntoDistro {
     $wslBackupJob = ConvertTo-WslPath (Join-Path $script:Payload "backup-job.sh")
     $wslRestoreTest = ConvertTo-WslPath (Join-Path $script:Payload "restore-test.sh")
     $wslCloudSync = ConvertTo-WslPath (Join-Path $script:Payload "cloud-sync.sh")
+    $wslBackupAgent = ConvertTo-WslPath (Join-Path $script:Payload "backup-agent.sh")
+    $wslAgentUnit = ConvertTo-WslPath (Join-Path $script:Payload "dukkan-backup-agent.service")
     $wslRclone = ConvertTo-WslPath (Join-Path $script:Payload "rclone")
     $wslAge = ConvertTo-WslPath (Join-Path $script:Payload "age")
     $wslRecipient = ConvertTo-WslPath (Join-Path $script:Payload "age-recipient")
     Write-Step "Installing compose file, start script and secrets into the distro..."
     # start.sh is copied on upgrade too because an existing distro keeps its
     # old rootfs; strip CR defensively and keep LF for bash.
-    Invoke-WslChecked "mkdir -p /opt/dukkan && cp '$wslCompose' /opt/dukkan/store.prod.yml && cp '$wslEnv' /opt/dukkan/.env && cp '$wslReadme' /opt/dukkan/README.txt && cp '$wslStart' /opt/dukkan/start.sh && sed -i 's/\r$//' /opt/dukkan/start.sh && chmod 600 /opt/dukkan/.env && chmod 755 /opt/dukkan/start.sh && cp '$wslBackupLib' /opt/dukkan/backup-lib.sh && cp '$wslBackup' /opt/dukkan/backup.sh && cp '$wslBackupJob' /opt/dukkan/backup-job.sh && cp '$wslRestoreTest' /opt/dukkan/restore-test.sh && cp '$wslCloudSync' /opt/dukkan/cloud-sync.sh && cp '$wslAge' /opt/dukkan/age && cp '$wslRclone' /opt/dukkan/rclone && mkdir -p /etc/dukkan-backup /srv/dukkan-backups/work /srv/dukkan-backups/daily /srv/dukkan-backups/manifests /srv/dukkan-backups/status /var/log/dukkan-backup && cp '$wslRecipient' /etc/dukkan-backup/age-recipient && (test -f /etc/dukkan-backup/config.env || printf '# Dukkan backup defaults (TASK-E-17). Cloud is per-store opt-in: run rclone config (own Google account), then set DUKKAN_CLOUD_ENABLED=1.\nDUKKAN_LOCAL_DAILY=14\nDUKKAN_LOCAL_WEEKLY=8\nDUKKAN_LOCAL_MONTHLY=12\nDUKKAN_CLOUD_ENABLED=0\nDUKKAN_CLOUD_DAILY=7\nDUKKAN_CLOUD_WEEKLY=4\nDUKKAN_CLOUD_MONTHLY=3\n' > /etc/dukkan-backup/config.env) && sed -i 's/\r$//' /opt/dukkan/backup.sh /opt/dukkan/backup-lib.sh /opt/dukkan/backup-job.sh /opt/dukkan/cloud-sync.sh /opt/dukkan/restore-test.sh && chmod 755 /opt/dukkan/backup.sh /opt/dukkan/backup-lib.sh /opt/dukkan/backup-job.sh /opt/dukkan/cloud-sync.sh /opt/dukkan/restore-test.sh /opt/dukkan/age /opt/dukkan/rclone && chmod 644 /etc/dukkan-backup/age-recipient && if [ -f /etc/systemd/system/dukkan-store.service ]; then sed 's/Description=Dukkan Store/Description=Dukkan/' /etc/systemd/system/dukkan-store.service > /etc/systemd/system/dukkan.service && rm -f /etc/systemd/system/dukkan-store.service /etc/systemd/system/multi-user.target.wants/dukkan-store.service && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service; fi"
+    Invoke-WslChecked "mkdir -p /opt/dukkan && cp '$wslCompose' /opt/dukkan/store.prod.yml && cp '$wslEnv' /opt/dukkan/.env && cp '$wslReadme' /opt/dukkan/README.txt && cp '$wslStart' /opt/dukkan/start.sh && sed -i 's/\r$//' /opt/dukkan/start.sh && chmod 600 /opt/dukkan/.env && chmod 755 /opt/dukkan/start.sh && cp '$wslBackupLib' /opt/dukkan/backup-lib.sh && cp '$wslBackup' /opt/dukkan/backup.sh && cp '$wslBackupJob' /opt/dukkan/backup-job.sh && cp '$wslRestoreTest' /opt/dukkan/restore-test.sh && cp '$wslCloudSync' /opt/dukkan/cloud-sync.sh && cp '$wslBackupAgent' /opt/dukkan/backup-agent.sh && cp '$wslAgentUnit' /etc/systemd/system/dukkan-backup-agent.service && ln -sf /etc/systemd/system/dukkan-backup-agent.service /etc/systemd/system/multi-user.target.wants/dukkan-backup-agent.service && cp '$wslAge' /opt/dukkan/age && cp '$wslRclone' /opt/dukkan/rclone && mkdir -p /opt/dukkan/backup-control/requests /opt/dukkan/backup-control/responses /var/lib/dukkan-backup-agent && mkdir -p /etc/dukkan-backup /srv/dukkan-backups/work /srv/dukkan-backups/daily /srv/dukkan-backups/manifests /srv/dukkan-backups/status /var/log/dukkan-backup && cp '$wslRecipient' /etc/dukkan-backup/age-recipient && (test -f /etc/dukkan-backup/config.env || printf '# Dukkan backup defaults (TASK-E-17). Cloud is per-store opt-in: run rclone config (own Google account), then set DUKKAN_CLOUD_ENABLED=1.\nDUKKAN_LOCAL_DAILY=14\nDUKKAN_LOCAL_WEEKLY=8\nDUKKAN_LOCAL_MONTHLY=12\nDUKKAN_CLOUD_ENABLED=0\nDUKKAN_CLOUD_DAILY=7\nDUKKAN_CLOUD_WEEKLY=4\nDUKKAN_CLOUD_MONTHLY=3\n' > /etc/dukkan-backup/config.env) && sed -i 's/\r$//' /opt/dukkan/backup.sh /opt/dukkan/backup-lib.sh /opt/dukkan/backup-job.sh /opt/dukkan/cloud-sync.sh /opt/dukkan/restore-test.sh /opt/dukkan/backup-agent.sh && chmod 755 /opt/dukkan/backup.sh /opt/dukkan/backup-lib.sh /opt/dukkan/backup-job.sh /opt/dukkan/cloud-sync.sh /opt/dukkan/restore-test.sh /opt/dukkan/backup-agent.sh /opt/dukkan/age /opt/dukkan/rclone && chmod 644 /etc/dukkan-backup/age-recipient && if [ -f /etc/systemd/system/dukkan-store.service ]; then sed 's/Description=Dukkan Store/Description=Dukkan/' /etc/systemd/system/dukkan-store.service > /etc/systemd/system/dukkan.service && rm -f /etc/systemd/system/dukkan-store.service /etc/systemd/system/multi-user.target.wants/dukkan-store.service && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service; fi"
     Write-Ok "Configuration copied."
 }
 

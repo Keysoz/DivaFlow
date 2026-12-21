@@ -5544,6 +5544,138 @@ records:
     match: { language: ar, source_text: "Backup Center" }
     set: { translated_text: "مركز النسخ الاحتياطي" }
   - doctype: Translation
+    match: { language: ar, source_text: 'Back up now' }
+    set: { translated_text: 'إجراء نسخة احتياطية الآن' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Backup agent is not reachable yet. The Dukkan Backup Agent service must be running on the store host.' }
+    set: { translated_text: 'لم يتم الوصول إلى وكيل النسخ الاحتياطي بعد. يجب تشغيل خدمة وكيل النسخ الاحتياطي على جهاز المتجر.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Backup agent did not respond in time. Try again or check the Backup Agent service.' }
+    set: { translated_text: 'لم يستجب وكيل النسخ الاحتياطي في الوقت المناسب. حاول مرة أخرى أو تحقق من خدمة وكيل النسخ الاحتياطي.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Backup agent status is invalid.' }
+    set: { translated_text: 'حالة وكيل النسخ الاحتياطي غير صالحة.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Cloud settings saved.' }
+    set: { translated_text: 'تم حفظ إعدادات السحابة.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Cloud sync disabled' }
+    set: { translated_text: 'المزامنة السحابية معطلة' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Cloud sync is per store: connect your own Google account below; the token stays on the store host' }
+    set: { translated_text: 'المزامنة السحابية لكل متجر: وصّل حساب Google الخاص بمتجرك أدناه؛ يبقى الرمز المميز على جهاز المتجر' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Connect Google Drive' }
+    set: { translated_text: 'توصيل Google Drive' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Connected' }
+    set: { translated_text: 'متصل' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Connection failed. Start again.' }
+    set: { translated_text: 'فشل الاتصال. ابدأ من جديد.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Connection works.' }
+    set: { translated_text: 'الاتصال يعمل.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Daily retention' }
+    set: { translated_text: 'الاحتفاظ اليومي' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Disconnect' }
+    set: { translated_text: 'قطع الاتصال' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Disconnect Google Drive on this store? Cloud sync will be disabled.' }
+    set: { translated_text: 'قطع اتصال Google Drive على هذا المتجر؟ ستتعطل المزامنة السحابية.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Done' }
+    set: { translated_text: 'تم' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Drive folder' }
+    set: { translated_text: 'مجلد Drive' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Dukkan backup GUI action: {0} by {1}' }
+    set: { translated_text: 'إجراء واجهة النسخ الاحتياطي: {0} بواسطة {1}' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Enable cloud sync' }
+    set: { translated_text: 'تفعيل المزامنة السحابية' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Free' }
+    set: { translated_text: 'المتاح' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Google Drive cloud backup' }
+    set: { translated_text: 'النسخ الاحتياطي السحابي على Google Drive' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Google Drive connected.' }
+    set: { translated_text: 'تم توصيل Google Drive.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid Drive folder name' }
+    set: { translated_text: 'اسم مجلد Drive غير صالح' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid Drive scope' }
+    set: { translated_text: 'نطاق Drive غير صالح' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid backup job' }
+    set: { translated_text: 'مهمة نسخ احتياطي غير صالحة' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid backup request payload' }
+    set: { translated_text: 'طلب نسخ احتياطي غير صالح' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid cloud enabled value' }
+    set: { translated_text: 'قيمة تفعيل السحابة غير صالحة' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid remote name' }
+    set: { translated_text: 'اسم الموقع البعيد غير صالح' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid response from the backup agent' }
+    set: { translated_text: 'استجابة غير صالحة من وكيل النسخ الاحتياطي' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Local retention' }
+    set: { translated_text: 'الاحتفاظ المحلي' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Monthly retention' }
+    set: { translated_text: 'الاحتفاظ الشهري' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Not connected' }
+    set: { translated_text: 'غير متصل' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Open the link, sign in with the store Google account, then wait here.' }
+    set: { translated_text: 'افتح الرابط وسجّل الدخول بحساب Google الخاص بالمتجر، ثم انتظر هنا.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Paste the code from the Google redirect page' }
+    set: { translated_text: 'الصق الرمز من صفحة إعادة توجيه Google' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Remote name' }
+    set: { translated_text: 'اسم الموقع البعيد' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Request failed.' }
+    set: { translated_text: 'فشل الطلب.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Retention values must be whole numbers between 0 and 365' }
+    set: { translated_text: 'يجب أن تكون قيم الاحتفاظ أعدادًا صحيحة بين 0 و365' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Run cloud sync now' }
+    set: { translated_text: 'تشغيل المزامنة السحابية الآن' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Running' }
+    set: { translated_text: 'قيد التشغيل' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Save cloud settings' }
+    set: { translated_text: 'حفظ إعدادات السحابة' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Sign in with Google' }
+    set: { translated_text: 'تسجيل الدخول عبر Google' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Test connection' }
+    set: { translated_text: 'اختبار الاتصال' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Unknown backup action' }
+    set: { translated_text: 'إجراء نسخ احتياطي غير معروف' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Use this code' }
+    set: { translated_text: 'استخدام هذا الرمز' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Weekly retention' }
+    set: { translated_text: 'الاحتفاظ الأسبوعي' }
+  - doctype: Translation
     match: { language: ar, source_text: "Backup ID" }
     set: { translated_text: "رقم النسخة الاحتياطية" }
   - doctype: Translation
@@ -5603,9 +5735,6 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Cloud sync for backup {0} reported {1}." }
     set: { translated_text: "أبلغت مزامنة السحابة للنسخة {0} عن {1}." }
-  - doctype: Translation
-    match: { language: ar, source_text: "Cloud sync is per store: run rclone config with your own Google account, then set DUKKAN_CLOUD_ENABLED=1" }
-    set: { translated_text: "المزامنة السحابية لكل متجر على حدة: شغّل rclone config بحساب جوجل الخاص بك ثم عيّن DUKKAN_CLOUD_ENABLED=1" }
   - doctype: Translation
     match: { language: ar, source_text: "Dukkan backup alert: {0}" }
     set: { translated_text: "تنبيه نسخ احتياطي من دكان: {0}" }

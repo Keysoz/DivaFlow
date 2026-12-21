@@ -89,18 +89,24 @@ COPY --chown=root:root scripts/wsl/backup-job.sh /opt/dukkan/backup-job.sh
 COPY --chown=root:root scripts/wsl/cloud-sync.sh /opt/dukkan/cloud-sync.sh
 COPY --chown=root:root scripts/wsl/restore-test.sh /opt/dukkan/restore-test.sh
 COPY --chown=root:root scripts/wsl/dukkan.service /etc/systemd/system/dukkan.service
+COPY --chown=root:root scripts/wsl/backup-agent.sh /opt/dukkan/backup-agent.sh
+COPY --chown=root:root scripts/wsl/dukkan-backup-agent.service /etc/systemd/system/dukkan-backup-agent.service
 
 # TASK-E-17 Phase 1 (DEC-177): encrypted backups. Only the owner's age
 # PUBLIC recipient ships in the image; the private key stays offline.
 RUN mkdir -p /etc/dukkan-backup /srv/dukkan-backups/work /srv/dukkan-backups/daily \
         /srv/dukkan-backups/manifests /srv/dukkan-backups/status /var/log/dukkan-backup \
+        /opt/dukkan/backup-control/requests /opt/dukkan/backup-control/responses \
+        /var/lib/dukkan-backup-agent \
     && printf '%s\n' 'age1dj4jqwfsy8ud399uhn7ekndf73tmk970pj4es2v2jygy3xweruyq64f5q6' \
         > /etc/dukkan-backup/age-recipient \
     && chmod 644 /etc/dukkan-backup/age-recipient
 
 RUN chmod +x /opt/dukkan/boot.sh /opt/dukkan/start.sh /opt/dukkan/restore.sh \
         /opt/dukkan/backup.sh /opt/dukkan/backup-job.sh /opt/dukkan/cloud-sync.sh /opt/dukkan/restore-test.sh \
-    && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service
+        /opt/dukkan/backup-agent.sh \
+    && ln -sf /etc/systemd/system/dukkan.service /etc/systemd/system/multi-user.target.wants/dukkan.service \
+    && ln -sf /etc/systemd/system/dukkan-backup-agent.service /etc/systemd/system/multi-user.target.wants/dukkan-backup-agent.service
 
 # Keep the image lean and reproducible.
 RUN rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*

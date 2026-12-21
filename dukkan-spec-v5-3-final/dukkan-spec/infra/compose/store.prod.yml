@@ -121,6 +121,12 @@ services:
     # Use the image's gunicorn entrypoint, not `bench serve`: the latter starts
     # Flask's development server with the interactive debugger enabled.
     command: ["start.sh"]
+    # DEC-181: shared with the host backup agent (Backup Center GUI bridge).
+    # Relative to the compose project directory (/opt/dukkan on a store).
+    volumes:
+      - sites:/home/frappe/frappe-bench/sites
+      - logs:/home/frappe/frappe-bench/logs
+      - ./backup-control:/opt/dukkan-backup-control
     depends_on:
       create-site:
         condition: service_completed_successfully

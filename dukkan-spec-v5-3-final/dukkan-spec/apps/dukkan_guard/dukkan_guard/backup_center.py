@@ -12,7 +12,10 @@ paths, passwords or tokens by construction (see scripts/wsl/backup.sh).
 from __future__ import annotations
 
 import json
+import os
 import re
+import time
+import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -406,6 +409,291 @@ def _row_dict(row: Any, fields: list[str]) -> dict[str, Any] | None:
 	return dict(zip(fields, row, strict=False))
 
 
+# --- Backup GUI host bridge (DEC-181) ---------------------------------------
+# The Backup Center GUI talks to a root agent on the store host through a
+# shared control directory. Requests are allowlisted JSON files; the agent
+# executes and answers with response files + status.json. No shell command,
+# path, or secret ever crosses this bridge: the Google token stays in
+# rclone's host config, and this module only forwards validated fields.
+_CONTROL_DIR_ENV = "DUKKAN_BACKUP_CONTROL_DIR"
+CLOUD_ACTIONS = frozenset(
+	{
+		"cloud_connect_start",
+		"cloud_connect_poll",
+		"cloud_connect_paste",
+		"cloud_disconnect",
+		"cloud_save_settings",
+		"cloud_test",
+		"cloud_sync_now",
+		"backup_now",
+		"cloud_job_poll",
+		"get_status",
+	}
+)
+_MUTATING_ACTIONS = CLOUD_ACTIONS - {"cloud_job_poll", "get_status", "cloud_test", "cloud_connect_poll"}
+_REMOTE_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+_FOLDER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$")
+_REQUEST_MAX_BYTES = 16384
+_STATUS_MAX_BYTES = 65536
+
+
+def _control_dir() -> Path:
+	return Path(os.environ.get(_CONTROL_DIR_ENV) or "/opt/dukkan-backup-control")
+
+
+def _audit_backup_action(action: str) -> None:
+	frappe.get_doc(
+		{
+			"doctype": "Activity Log",
+			"subject": _("Dukkan backup GUI action: {0} by {1}").format(action, frappe.session.user),
+			"user": frappe.session.user,
+			"full_name": frappe.session.user,
+			"status": "Success",
+		}
+	).insert(ignore_permissions=True)
+
+
+def _validate_cloud_payload(action: str, payload: Any) -> dict[str, Any]:
+	if not isinstance(payload, dict):
+		frappe.throw(_("Invalid backup request payload"))
+	cleaned: dict[str, Any] = {}
+	if action == "cloud_save_settings":
+		if "enabled" in payload:
+			if not isinstance(payload["enabled"], bool):
+				frappe.throw(_("Invalid cloud enabled value"))
+			cleaned["enabled"] = payload["enabled"]
+		folder = payload.get("folder")
+		if folder:
+			if not isinstance(folder, str) or not _FOLDER_RE.match(folder) or ".." in folder:
+				frappe.throw(_("Invalid Drive folder name"))
+			cleaned["folder"] = folder
+		remote = payload.get("remote")
+		if remote:
+			if not isinstance(remote, str) or not _REMOTE_RE.match(remote):
+				frappe.throw(_("Invalid remote name"))
+			cleaned["remote"] = remote
+		for key in ("daily", "weekly", "monthly"):
+			if key in payload and payload[key] is not None and payload[key] != "":
+				value = payload[key]
+				if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 365:
+					frappe.throw(_("Retention values must be whole numbers between 0 and 365"))
+				cleaned[key] = value
+	elif action in ("cloud_connect_start", "cloud_connect_paste"):
+		scope = payload.get("scope") or "drive.file"
+		if scope not in ("drive.file", "drive"):
+			frappe.throw(_("Invalid Drive scope"))
+		cleaned["scope"] = scope
+		remote = payload.get("remote")
+		if remote:
+			if not isinstance(remote, str) or not _REMOTE_RE.match(remote):
+				frappe.throw(_("Invalid remote name"))
+			cleaned["remote"] = remote
+		if action == "cloud_connect_paste":
+			token = payload.get("token")
+			if not isinstance(token, str) or not token.strip() or len(token) > 4096:
+				frappe.throw(_("Paste the code from the Google redirect page"))
+			cleaned["token"] = token.strip()
+	elif action == "cloud_job_poll":
+		job = payload.get("job") or "cloud_sync"
+		if job not in ("cloud_sync", "backup"):
+			frappe.throw(_("Invalid backup job"))
+		cleaned["job"] = job
+	return cleaned
+
+
+def _control_request(action: str, payload: dict[str, Any], timeout: float = 25) -> dict[str, Any]:
+	control = _control_dir()
+	requests_dir = control / "requests"
+	responses_dir = control / "responses"
+	if not requests_dir.is_dir():
+		return {
+			"ok": False,
+			"state": "agent_unavailable",
+			"message": _(
+				"Backup agent is not reachable yet. The Dukkan Backup Agent service must be running on the store host."
+			),
+		}
+	request_id = uuid.uuid4().hex
+	body = json.dumps({"action": action, "payload": payload})
+	tmp_path = requests_dir / f".tmp-{request_id}.json"
+	final_path = requests_dir / f"{request_id}.json"
+	tmp_path.write_text(body, encoding="utf-8")
+	tmp_path.replace(final_path)
+	response_path = responses_dir / f"{request_id}.json"
+	deadline = time.time() + timeout
+	while time.time() < deadline:
+		if response_path.is_file():
+			raw = response_path.read_bytes()[:_STATUS_MAX_BYTES]
+			response_path.unlink(missing_ok=True)
+			try:
+				data = json.loads(raw.decode("utf-8"))
+			except (UnicodeDecodeError, ValueError):
+				return {"ok": False, "state": "error", "message": _("Invalid response from the backup agent")}
+			if (
+				not isinstance(data, dict)
+				or data.get("schema") != 1
+				or data.get("id") != request_id
+				or data.get("action") != action
+			):
+				return {"ok": False, "state": "error", "message": _("Invalid response from the backup agent")}
+			return data
+		time.sleep(0.5)
+	return {
+		"ok": False,
+		"state": "timeout",
+		"message": _("Backup agent did not respond in time. Try again or check the Backup Agent service."),
+	}
+
+
+def _mirror_cloud_settings(values: dict[str, Any]) -> None:
+	"""Best-effort mirror of host cloud settings onto the settings single."""
+	try:
+		settings = _settings()
+		changed = False
+		mapping = {
+			"enabled": "cloud_enabled",
+			"remote": "cloud_remote",
+			"folder": "cloud_folder",
+			"daily": "cloud_daily",
+			"weekly": "cloud_weekly",
+			"monthly": "cloud_monthly",
+			"connected": "cloud_connected",
+		}
+		for source, field in mapping.items():
+			if source in values and values[source] is not None:
+				new_value = (
+					int(values[source]) if field in ("cloud_enabled", "cloud_connected") else values[source]
+				)
+				if getattr(settings, field, None) != new_value:
+					setattr(settings, field, new_value)
+					changed = True
+		if changed:
+			settings.save(ignore_permissions=True)
+	except Exception:  # mirror only; the host agent remains authoritative
+		frappe.log_error(title="Backup cloud settings mirror", message="Failed to mirror cloud settings")
+
+
+def _sanitize_cloud_status(data: Any) -> dict[str, Any] | None:
+	if not isinstance(data, dict) or data.get("schema") != 1:
+		return None
+	cloud = data.get("cloud") if isinstance(data.get("cloud"), dict) else {}
+	connect = cloud.get("connect") if isinstance(cloud.get("connect"), dict) else {}
+	auth_url = connect.get("auth_url")
+	if not (isinstance(auth_url, str) and auth_url.startswith("https://accounts.google.com/")):
+		auth_url = None
+	quota_raw = cloud.get("quota") if isinstance(cloud.get("quota"), dict) else None
+	quota = None
+	if quota_raw:
+		quota = {
+			key: (int(quota_raw[key]) if isinstance(quota_raw.get(key), int) else None)
+			for key in ("free_bytes", "total_bytes", "used_bytes")
+		}
+	jobs_raw = data.get("jobs") if isinstance(data.get("jobs"), dict) else {}
+
+	def _job(name: str) -> dict[str, Any]:
+		job = jobs_raw.get(name) if isinstance(jobs_raw.get(name), dict) else {}
+		state = job.get("state") if job.get("state") in ("idle", "running", "done", "failed") else "idle"
+		return {
+			"state": state,
+			"id": str(job.get("id") or "")[:64],
+			"started_at": str(job.get("started_at") or "")[:32],
+			"message": str(job.get("message") or "")[:300],
+		}
+
+	def _int(value: Any, default: int) -> int:
+		return int(value) if isinstance(value, int) and not isinstance(value, bool) else default
+
+	local = data.get("local") if isinstance(data.get("local"), dict) else {}
+	return {
+		"updated_at_utc": str(data.get("updated_at_utc") or "")[:32],
+		"cloud": {
+			"enabled": bool(cloud.get("enabled")),
+			"remote": str(cloud.get("remote") or "gdrive")[:32],
+			"folder": str(cloud.get("folder") or "")[:64],
+			"daily": _int(cloud.get("daily"), 7),
+			"weekly": _int(cloud.get("weekly"), 4),
+			"monthly": _int(cloud.get("monthly"), 3),
+			"connected": bool(cloud.get("connected")),
+			"connect": {
+				"state": connect.get("state")
+				if connect.get("state") in ("none", "pending", "failed", "timeout")
+				else "none",
+				"auth_url": auth_url,
+				"message": str(connect.get("message") or "")[:300],
+				"started_at": str(connect.get("started_at") or "")[:32],
+			},
+			"quota": quota,
+		},
+		"local": {
+			"daily": _int(local.get("daily"), 14),
+			"weekly": _int(local.get("weekly"), 8),
+			"monthly": _int(local.get("monthly"), 12),
+		},
+		"jobs": {"cloud_sync": _job("cloud_sync"), "backup": _job("backup")},
+	}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def get_backup_cloud_status() -> dict[str, Any]:
+	"""Host-agent cloud status for the Backup Center GUI (System Manager only)."""
+	_manager_only()
+	status_path = _control_dir() / "status.json"
+	if not status_path.is_file():
+		return {
+			"agent_available": False,
+			"message": _(
+				"Backup agent is not reachable yet. The Dukkan Backup Agent service must be running on the store host."
+			),
+		}
+	try:
+		data = json.loads(status_path.read_bytes()[:_STATUS_MAX_BYTES].decode("utf-8"))
+	except (OSError, UnicodeDecodeError, ValueError):
+		return {"agent_available": False, "message": _("Backup agent status is invalid.")}
+	cleaned = _sanitize_cloud_status(data)
+	if cleaned is None:
+		return {"agent_available": False, "message": _("Backup agent status is invalid.")}
+	return {"agent_available": True, **cleaned}
+
+
+@frappe.whitelist()  # type: ignore[untyped-decorator]
+def request_backup_cloud_action(action: str, payload: str | dict[str, Any] = "{}") -> dict[str, Any]:
+	"""Run one allowlisted host-agent action (System Manager only)."""
+	_manager_only()
+	if action not in CLOUD_ACTIONS:
+		frappe.throw(_("Unknown backup action"))
+	if isinstance(payload, str):
+		if len(payload) > _REQUEST_MAX_BYTES:
+			frappe.throw(_("Invalid backup request payload"))
+		try:
+			parsed = json.loads(payload or "{}")
+		except ValueError:
+			frappe.throw(_("Invalid backup request payload"))
+	else:
+		parsed = payload
+	cleaned = _validate_cloud_payload(action, parsed)
+	timeout = 35 if action == "cloud_connect_start" else 10 if action == "cloud_connect_paste" else 25
+	result = _control_request(action, cleaned, timeout=timeout)
+	if action in _MUTATING_ACTIONS:
+		_audit_backup_action(action)
+	if result.get("ok"):
+		if action == "cloud_save_settings":
+			_mirror_cloud_settings(
+				{
+					"enabled": result.get("enabled"),
+					"remote": result.get("remote"),
+					"folder": result.get("folder"),
+					"daily": result.get("daily"),
+					"weekly": result.get("weekly"),
+					"monthly": result.get("monthly"),
+				}
+			)
+		elif action == "cloud_disconnect":
+			_mirror_cloud_settings({"enabled": False, "connected": False})
+		elif action == "cloud_connect_poll" and result.get("state") == "connected":
+			_mirror_cloud_settings({"connected": True})
+	return result
+
+
 @frappe.whitelist()  # type: ignore[untyped-decorator]
 def get_backup_center_data() -> dict[str, Any]:
 	"""Dashboard payload for the Backup Center page (System Manager only)."""
@@ -463,8 +751,17 @@ def get_backup_center_data() -> dict[str, Any]:
 		"rpo_threshold_hours": int(settings.rpo_threshold_hours or 24),
 		"restore_test_due_days": int(settings.restore_test_due_days or 30),
 		"cloud_configured_hint": _(
-			"Cloud sync is per store: run rclone config with your own Google account, then set DUKKAN_CLOUD_ENABLED=1"
+			"Cloud sync is per store: connect your own Google account below; the token stays on the store host"
 		),
+		"cloud_settings": {
+			"enabled": bool(int(getattr(settings, "cloud_enabled", 0) or 0)),
+			"connected": bool(int(getattr(settings, "cloud_connected", 0) or 0)),
+			"remote": getattr(settings, "cloud_remote", None) or "gdrive",
+			"folder": getattr(settings, "cloud_folder", None) or "DukkanStore-Backups",
+			"daily": int(getattr(settings, "cloud_daily", None) or 7),
+			"weekly": int(getattr(settings, "cloud_weekly", None) or 4),
+			"monthly": int(getattr(settings, "cloud_monthly", None) or 3),
+		},
 		"counts": {
 			"runs": _count({}),
 			"local_ok": _count({"local_status": "ok"}),

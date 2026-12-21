@@ -1,0 +1,14 @@
+[Unit]
+Description=Dukkan Backup Agent (Backup Center GUI bridge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/dukkan/backup-agent.sh
+Restart=on-failure
+RestartSec=5
+User=root
+
+[Install]
+WantedBy=multi-user.target

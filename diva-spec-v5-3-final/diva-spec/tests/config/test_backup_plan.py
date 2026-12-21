@@ -211,3 +211,10 @@ def test_installer_registers_cloud_task_and_ships_rclone() -> None:
     assert "/usr/bin/rclone" in build  # extracted from rootfs for older distros
     dockerfile = _read("infra/images/wsl/Dockerfile")
     assert "rclone \\" in dockerfile
+
+
+def test_restore_test_counts_rows_via_sql_not_frappe_db_count() -> None:
+    src = _read("scripts/wsl/restore-test.sh")
+    assert "execute frappe.db.count" not in src  # bogus-constant bug found in Phase 6
+    assert "SELECT COUNT(*)" in src
+    assert "chr(96)" in src  # backtick-safe identifier quoting inside double quotes

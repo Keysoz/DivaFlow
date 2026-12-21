@@ -79,15 +79,22 @@ compose exec -T -e DB_ROOT_PASSWORD -e ADMIN_PASSWORD backend bash -lc \
 	|| die "bench restore into $TARGET_SITE failed"
 
 count_for() {
-	compose exec -T backend bench --site "$1" execute frappe.db.count \
-		--kwargs "{\"doctype\":\"$2\"}" 2>/dev/null | grep -Eo '[0-9]+' | tail -1
+	# SQL count via the site's own DB credentials (frappe.db.count's signature
+	# differs across versions and once returned a bogus constant here).
+	compose exec -T backend /home/frappe/frappe-bench/env/bin/python -c "
+import json, sys, MySQLdb
+site = sys.argv[1]; table = sys.argv[2]
+cfg = json.load(open(f'/home/frappe/frappe-bench/sites/{site}/site_config.json'))
+conn = MySQLdb.connect(host='db', user=cfg['db_user'], password=cfg['db_password'], database=cfg['db_name'])
+cur = conn.cursor(); cur.execute('SELECT COUNT(*) FROM ' + chr(96) + table + chr(96)); print(cur.fetchone()[0])
+" "$1" "$2" 2>/dev/null | tail -1
 }
 
 printf 'verifying restored site against %s ...\n' "${DIVA_SITE:-diva.local}"
 FAILED=0
 for doctype in Item Customer Company Warehouse; do
-	SRC_COUNT="$(count_for "${DIVA_SITE:-diva.local}" "$doctype" || true)"
-	DST_COUNT="$(count_for "$TARGET_SITE" "$doctype" || true)"
+	SRC_COUNT="$(count_for "${DIVA_SITE:-diva.local}" "tab$doctype" || true)"
+	DST_COUNT="$(count_for "$TARGET_SITE" "tab$doctype" || true)"
 	if [ -z "$SRC_COUNT" ] || [ -z "$DST_COUNT" ] || [ "$SRC_COUNT" != "$DST_COUNT" ]; then
 		printf 'FAIL count %s: source=%s restored=%s\n' "$doctype" "$SRC_COUNT" "$DST_COUNT"
 		FAILED=1

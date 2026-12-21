@@ -1,3 +1,7 @@
+# Build from the REPOSITORY ROOT so the uv-workspace packages land in the
+# image (local-api depends on rules-engine and erpnext-adapter, which are
+# not published to PyPI):
+#   docker build -f apps/local-api/Dockerfile -t dukkan-local-api:latest .
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -5,9 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml ./
-COPY src ./src
-RUN pip install --no-cache-dir .
+COPY packages/rules-engine /packages/rules-engine
+COPY packages/erpnext-adapter /packages/erpnext-adapter
+COPY apps/local-api/pyproject.toml ./
+COPY apps/local-api/src ./src
+RUN pip install --no-cache-dir /packages/rules-engine /packages/erpnext-adapter .
 
 RUN useradd --create-home --uid 10001 app
 USER app

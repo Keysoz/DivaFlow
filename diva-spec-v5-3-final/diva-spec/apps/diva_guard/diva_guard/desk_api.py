@@ -29,6 +29,8 @@ from rules_engine import (
 	to_decimal,
 )
 
+from diva_guard.idempotency import IdempotencyGuard
+
 # DEC-170: operational record names are Arabic. The code resolves the live
 # warehouse (Arabic first, legacy English while an upgrade is pending).
 WAREHOUSE_TARGET_BASE = WAREHOUSE_STORES
@@ -837,152 +839,154 @@ def pay_party(
 	token = (request_token or "").strip()
 	if not token:
 		frappe.throw(_("A payment request token is required"))
-	cache_key = f"diva_party_pay:{frappe.session.user}:{token}"
-	if frappe.cache().get_value(cache_key):
-		frappe.throw(_("This payment was already submitted. Refresh the page."))
-	frappe.cache().set_value(cache_key, 1, expires_in_sec=600)
+	with IdempotencyGuard("pay_party", request_token) as guard:
+		if guard.replay:
+			return guard.replay
 
-	currency = str(frappe.get_cached_value("Company", resolved_company, "default_currency"))
-	advance_applications = _apply_unallocated_advances(
-		party_type, party, resolved_company, payment_type, scoped, by_name
-	)
-	unallocated_applied = quantize_money(
-		to_decimal(
-			str(
-				sum(
-					(to_decimal(a["allocated_amount"]) for a in advance_applications),
-					to_decimal(0),
+		currency = str(frappe.get_cached_value("Company", resolved_company, "default_currency"))
+		advance_applications = _apply_unallocated_advances(
+			party_type, party, resolved_company, payment_type, scoped, by_name
+		)
+		unallocated_applied = quantize_money(
+			to_decimal(
+				str(
+					sum(
+						(to_decimal(a["allocated_amount"]) for a in advance_applications),
+						to_decimal(0),
+					)
 				)
 			)
 		)
-	)
-	if unallocated_applied > 0:
-		_audit_party_payment(
-			_("Applied unallocated payments: {0} {1} for {2} by {3}").format(
-				unallocated_applied, currency, party, frappe.session.user
+		if unallocated_applied > 0:
+			_audit_party_payment(
+				_("Applied unallocated payments: {0} {1} for {2} by {3}").format(
+					unallocated_applied, currency, party, frappe.session.user
+				)
 			)
-		)
 
-	# Re-read after reconciliation: outstanding amounts now reflect advances.
-	payable2, _skipped2, by_name2, _credit2, _credit_total2 = _party_invoices(party_type, party)
-	scoped2 = [inv for inv in payable2 if str(by_name2[inv.name]["company"]) == resolved_company]
-	_rows2, unallocated_left = _unallocated_payments(party_type, party, resolved_company, payment_type)
-	remaining_total = max(_scoped_total(scoped2) - unallocated_left, to_decimal(0))
+		# Re-read after reconciliation: outstanding amounts now reflect advances.
+		payable2, _skipped2, by_name2, _credit2, _credit_total2 = _party_invoices(party_type, party)
+		scoped2 = [inv for inv in payable2 if str(by_name2[inv.name]["company"]) == resolved_company]
+		_rows2, unallocated_left = _unallocated_payments(party_type, party, resolved_company, payment_type)
+		remaining_total = max(_scoped_total(scoped2) - unallocated_left, to_decimal(0))
 
-	result = None
-	if amount_value > 0:
-		try:
-			result = allocate_payment(amount_value, scoped2)
-		except AllocationError:
-			frappe.throw(_("Amount must be between 0 and {0}").format(remaining_total))
-		remaining_total = max(remaining_total - amount_value, to_decimal(0))
+		result = None
+		if amount_value > 0:
+			try:
+				result = allocate_payment(amount_value, scoped2)
+			except AllocationError:
+				frappe.throw(_("Amount must be between 0 and {0}").format(remaining_total))
+			remaining_total = max(remaining_total - amount_value, to_decimal(0))
 
-	payment_name = ""
-	allocations_out: list[dict[str, Any]] = []
-	if result is not None:
-		invoice_doctype = PARTY_INVOICE_TYPES[party_type][0]
-		mode_of_payment = (mode_of_payment or DEFAULT_MODE_OF_PAYMENT).strip()
-		mode_account = _mode_account(mode_of_payment, resolved_company)
-		if payment_type == "Receive":
-			paid_from = _party_account(party_type, party, resolved_company, "default_receivable_account")
-			paid_to = mode_account
-		else:
-			paid_from = mode_account
-			paid_to = _party_account(party_type, party, resolved_company, "default_payable_account")
-		posting_date = str(getdate(reference_date or today()))
-		reference_no = (reference_no or "").strip()
-		if not reference_no:
-			suffix = "".join(ch for ch in token if ch.isalnum())[-12:]
-			reference_no = f"DIVA-PAY-{suffix or now_datetime().strftime('%Y%m%d%H%M%S')}"
+		payment_name = ""
+		allocations_out: list[dict[str, Any]] = []
+		if result is not None:
+			invoice_doctype = PARTY_INVOICE_TYPES[party_type][0]
+			mode_of_payment = (mode_of_payment or DEFAULT_MODE_OF_PAYMENT).strip()
+			mode_account = _mode_account(mode_of_payment, resolved_company)
+			if payment_type == "Receive":
+				paid_from = _party_account(party_type, party, resolved_company, "default_receivable_account")
+				paid_to = mode_account
+			else:
+				paid_from = mode_account
+				paid_to = _party_account(party_type, party, resolved_company, "default_payable_account")
+			posting_date = str(getdate(reference_date or today()))
+			reference_no = (reference_no or "").strip()
+			if not reference_no:
+				suffix = "".join(ch for ch in token if ch.isalnum())[-12:]
+				reference_no = f"DIVA-PAY-{suffix or now_datetime().strftime('%Y%m%d%H%M%S')}"
 
-		references = []
-		for allocation in result.allocations:
-			if allocation.allocated <= 0:
-				continue
-			source = by_name2[allocation.name]
-			references.append(
+			references = []
+			for allocation in result.allocations:
+				if allocation.allocated <= 0:
+					continue
+				source = by_name2[allocation.name]
+				references.append(
+					{
+						"reference_doctype": invoice_doctype,
+						"reference_name": allocation.name,
+						"due_date": str(source.get("due_date") or posting_date),
+						"total_amount": quantize_money(to_decimal(str(source["grand_total"]))),
+						"outstanding_amount": allocation.outstanding,
+						"allocated_amount": allocation.allocated,
+					}
+				)
+
+			payment = frappe.get_doc(
 				{
-					"reference_doctype": invoice_doctype,
-					"reference_name": allocation.name,
-					"due_date": str(source.get("due_date") or posting_date),
-					"total_amount": quantize_money(to_decimal(str(source["grand_total"]))),
-					"outstanding_amount": allocation.outstanding,
-					"allocated_amount": allocation.allocated,
+					"doctype": "Payment Entry",
+					"payment_type": payment_type,
+					"party_type": party_type,
+					"party": party,
+					"company": resolved_company,
+					"posting_date": posting_date,
+					"mode_of_payment": mode_of_payment,
+					"paid_from": paid_from,
+					"paid_to": paid_to,
+					"paid_from_account_currency": currency,
+					"paid_to_account_currency": currency,
+					"paid_amount": amount_value,
+					"received_amount": amount_value,
+					"source_exchange_rate": 1,
+					"target_exchange_rate": 1,
+					"reference_no": reference_no,
+					"reference_date": posting_date,
+					"references": references,
 				}
 			)
+			payment.insert(ignore_permissions=True)
+			payment.submit()
+			payment_name = payment.name
 
-		payment = frappe.get_doc(
-			{
-				"doctype": "Payment Entry",
-				"payment_type": payment_type,
-				"party_type": party_type,
-				"party": party,
-				"company": resolved_company,
-				"posting_date": posting_date,
-				"mode_of_payment": mode_of_payment,
-				"paid_from": paid_from,
-				"paid_to": paid_to,
-				"paid_from_account_currency": currency,
-				"paid_to_account_currency": currency,
-				"paid_amount": amount_value,
-				"received_amount": amount_value,
-				"source_exchange_rate": 1,
-				"target_exchange_rate": 1,
-				"reference_no": reference_no,
-				"reference_date": posting_date,
-				"references": references,
-			}
-		)
-		payment.insert(ignore_permissions=True)
-		payment.submit()
-		payment_name = payment.name
+			for allocation in result.allocations:
+				if allocation.allocated <= 0:
+					continue
+				frappe.get_doc(
+					{
+						"doctype": "Comment",
+						"comment_type": "Info",
+						"reference_doctype": invoice_doctype,
+						"reference_name": allocation.name,
+						"content": _("Payment {0} created from the party Pay button by {1}").format(
+							payment.name, frappe.session.user
+						),
+					}
+				).insert(ignore_permissions=True)
+				allocations_out.append(
+					{
+						"invoice": allocation.name,
+						"allocated_amount": str(allocation.allocated),
+						"outstanding_before": str(allocation.outstanding),
+						"outstanding_after": str(allocation.remaining_after),
+					}
+				)
 
-		for allocation in result.allocations:
-			if allocation.allocated <= 0:
-				continue
-			frappe.get_doc(
-				{
-					"doctype": "Comment",
-					"comment_type": "Info",
-					"reference_doctype": invoice_doctype,
-					"reference_name": allocation.name,
-					"content": _("Payment {0} created from the party Pay button by {1}").format(
-						payment.name, frappe.session.user
-					),
-				}
-			).insert(ignore_permissions=True)
-			allocations_out.append(
-				{
-					"invoice": allocation.name,
-					"allocated_amount": str(allocation.allocated),
-					"outstanding_before": str(allocation.outstanding),
-					"outstanding_after": str(allocation.remaining_after),
-				}
+			_audit_party_payment(
+				_("Party payment {0}: {1} {2} for {3} ({4}) across {5} invoice(s) by {6}").format(
+					payment.name,
+					amount_value,
+					currency,
+					party,
+					party_type,
+					len(references),
+					frappe.session.user,
+				)
 			)
 
-		_audit_party_payment(
-			_("Party payment {0}: {1} {2} for {3} ({4}) across {5} invoice(s) by {6}").format(
-				payment.name,
-				amount_value,
-				currency,
-				party,
-				party_type,
-				len(references),
-				frappe.session.user,
-			)
-		)
+		result = {
+			"payment_entry": payment_name,
+			"amount": str(amount_value),
+			"currency": currency,
+			"company": resolved_company,
+			"mode_of_payment": (mode_of_payment or DEFAULT_MODE_OF_PAYMENT).strip(),
+			"remaining_total": str(remaining_total),
+			"unallocated_applied": str(unallocated_applied),
+			"advance_allocations": advance_applications,
+			"allocations": allocations_out,
+		}
 
-	return {
-		"payment_entry": payment_name,
-		"amount": str(amount_value),
-		"currency": currency,
-		"company": resolved_company,
-		"mode_of_payment": (mode_of_payment or DEFAULT_MODE_OF_PAYMENT).strip(),
-		"remaining_total": str(remaining_total),
-		"unallocated_applied": str(unallocated_applied),
-		"advance_allocations": advance_applications,
-		"allocations": allocations_out,
-	}
+		guard.commit(result)
+		return result
 
 
 def _contact_links(like: str, doctype: str) -> list[str]:

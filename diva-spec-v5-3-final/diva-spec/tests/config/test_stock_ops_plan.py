@@ -37,12 +37,21 @@ def test_endpoints_exist_and_are_permission_gated() -> None:
 
 def test_idempotency_tokens_on_all_writes() -> None:
     src = _api()
-    for fn in ("receive_purchase", "transfer_stock", "count_stock", "create_expense"):
+    actions = {
+        "receive_purchase": "receive",
+        "transfer_stock": "transfer",
+        "count_stock": "count",
+        "create_expense": "expense",
+    }
+    for fn in actions:
         body = src[src.index(f"def {fn}(") :]
         head = body[:2500]
         assert "request_token" in head, fn
-        assert "_idem_cached(" in head, fn
-        assert "_idem_store(" in src, fn
+        # DEC-176 (M3/N4): every write runs inside a durable IdempotencyGuard
+        # that replays stored successes and releases the token on failure.
+        assert f'IdempotencyGuard("{actions[fn]}", request_token)' in body[:4000], fn
+        assert "guard.commit(result)" in body, fn
+        assert "guard.replay" in body, fn
     js = _js()
     assert "request_token: request_token()" in js
     assert js.count("request_token: request_token()") >= 3

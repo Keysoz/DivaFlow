@@ -33,6 +33,8 @@ from rules_engine import (
 from rules_engine.barcode import BarcodeError, bar_spans, barcode_modules
 from rules_engine.units import is_whole_dozen
 
+from diva_guard.idempotency import IdempotencyGuard
+
 EXPENSE_MARKER = "DIVA-EXPENSE"
 MAX_RECEIPT_BYTES = 5 * 1024 * 1024
 
@@ -78,23 +80,6 @@ def _audit(subject: str) -> None:
 			"event_time": now_datetime(),
 		}
 	).insert(ignore_permissions=True)
-
-
-def _idem_key(action: str, token: str) -> str:
-	return f"diva-ops:idem:{frappe.session.user}:{action}:{token}"
-
-
-def _idem_cached(action: str, token: str) -> dict | None:
-	"""Return the first result for a client token (OPS-06 double-submit guard)."""
-	if not (token or "").strip():
-		return None
-	cached = frappe.cache.get_value(_idem_key(action, token.strip()))
-	return dict(cached) if isinstance(cached, dict) else None
-
-
-def _idem_store(action: str, token: str, result: dict) -> None:
-	if (token or "").strip():
-		frappe.cache.set_value(_idem_key(action, token.strip()), result, expires_in_sec=600)
 
 
 def _bin_row(item_code: str, warehouse: str) -> dict[str, Any]:
@@ -262,64 +247,64 @@ def receive_purchase(
 	path; it is never auto-verified.
 	"""
 	_require("Purchase Invoice")
-	cached = _idem_cached("receive", request_token)
-	if cached is not None:
-		return cached
-	supplier = (supplier or "").strip()
-	if not supplier or not frappe.db.exists("Supplier", supplier):
-		frappe.throw(_("Supplier does not exist"))
-	if frappe.db.get_value("Supplier", supplier, "disabled"):
-		frappe.throw(_("Supplier is disabled"))
-	warehouse = (warehouse or "").strip()
-	if not warehouse or not frappe.db.exists("Warehouse", warehouse):
-		frappe.throw(_("Warehouse does not exist"))
-	lines = []
-	for raw in _parse_lines(items_json):
-		line = _resolve_line(raw)
-		if "rate" not in line:
-			frappe.throw(_("Rate is required for every received line"))
-		line["warehouse"] = warehouse
-		lines.append(line)
-	bill_no = (bill_no or "").strip()
-	if bill_no:
-		existing = frappe.db.get_value(
-			"Purchase Invoice",
-			{"supplier": supplier, "bill_no": bill_no, "docstatus": 1},
-			"name",
+	with IdempotencyGuard("receive", request_token) as guard:
+		if guard.replay:
+			return guard.replay
+		supplier = (supplier or "").strip()
+		if not supplier or not frappe.db.exists("Supplier", supplier):
+			frappe.throw(_("Supplier does not exist"))
+		if frappe.db.get_value("Supplier", supplier, "disabled"):
+			frappe.throw(_("Supplier is disabled"))
+		warehouse = (warehouse or "").strip()
+		if not warehouse or not frappe.db.exists("Warehouse", warehouse):
+			frappe.throw(_("Warehouse does not exist"))
+		lines = []
+		for raw in _parse_lines(items_json):
+			line = _resolve_line(raw)
+			if "rate" not in line:
+				frappe.throw(_("Rate is required for every received line"))
+			line["warehouse"] = warehouse
+			lines.append(line)
+		bill_no = (bill_no or "").strip()
+		if bill_no:
+			existing = frappe.db.get_value(
+				"Purchase Invoice",
+				{"supplier": supplier, "bill_no": bill_no, "docstatus": 1},
+				"name",
+			)
+			if existing:
+				frappe.throw(_("Supplier invoice {0} is already received as {1}.").format(bill_no, existing))
+		paid = _decimal(paid_amount, _("Paid Amount")) if str(paid_amount or "").strip() else Decimal(0)
+		total = sum((Decimal(str(line["qty"])) * Decimal(str(line["rate"])) for line in lines), Decimal(0))
+		if paid > total:
+			frappe.throw(_("Paid amount cannot exceed the receipt total {0}.").format(total))
+		invoice = frappe.get_doc(
+			{
+				"doctype": "Purchase Invoice",
+				"company": _company(),
+				"supplier": supplier,
+				"update_stock": 1,
+				"posting_date": frappe.utils.today(),
+				"bill_no": (bill_no or "").strip(),
+				"items": lines,
+			}
 		)
-		if existing:
-			frappe.throw(_("Supplier invoice {0} is already received as {1}.").format(bill_no, existing))
-	paid = _decimal(paid_amount, _("Paid Amount")) if str(paid_amount or "").strip() else Decimal(0)
-	total = sum((Decimal(str(line["qty"])) * Decimal(str(line["rate"])) for line in lines), Decimal(0))
-	if paid > total:
-		frappe.throw(_("Paid amount cannot exceed the receipt total {0}.").format(total))
-	invoice = frappe.get_doc(
-		{
-			"doctype": "Purchase Invoice",
-			"company": _company(),
-			"supplier": supplier,
-			"update_stock": 1,
-			"posting_date": frappe.utils.today(),
-			"bill_no": (bill_no or "").strip(),
-			"items": lines,
-		}
-	)
-	invoice.insert(ignore_permissions=True)
-	invoice.submit()
-	payment_entry = ""
-	if paid > 0:
-		from diva_guard.desk_api import pay_purchase_invoice
+		invoice.insert(ignore_permissions=True)
+		invoice.submit()
+		payment_entry = ""
+		if paid > 0:
+			from diva_guard.desk_api import pay_purchase_invoice
 
-		payment_entry = pay_purchase_invoice(
-			invoice.name,
-			float(paid),
-			mode_of_payment=(payment_mode or "").strip(),
-			reference_no=(reference_no or "").strip(),
-		)["payment_entry"]
-	_audit(f"Ops receive: {invoice.name} for supplier {supplier}")
-	result = {"purchase_invoice": invoice.name, "payment_entry": payment_entry}
-	_idem_store("receive", request_token, result)
-	return result
+			payment_entry = pay_purchase_invoice(
+				invoice.name,
+				float(paid),
+				mode_of_payment=(payment_mode or "").strip(),
+				reference_no=(reference_no or "").strip(),
+			)["payment_entry"]
+		_audit(f"Ops receive: {invoice.name} for supplier {supplier}")
+		result = {"purchase_invoice": invoice.name, "payment_entry": payment_entry}
+		guard.commit(result)
+		return result
 
 
 @frappe.whitelist()  # type: ignore[untyped-decorator]
@@ -337,83 +322,83 @@ def transfer_stock(
 	so both legs stay visible in the ledger.
 	"""
 	_require("Stock Entry")
-	cached = _idem_cached("transfer", request_token)
-	if cached is not None:
-		return cached
-	from_warehouse = (from_warehouse or "").strip()
-	to_warehouse = (to_warehouse or "").strip()
-	for warehouse in (from_warehouse, to_warehouse):
-		if not warehouse or not frappe.db.exists("Warehouse", warehouse):
-			frappe.throw(_("Warehouse {0} does not exist").format(warehouse or "?"))
-	if from_warehouse == to_warehouse:
-		frappe.throw(_("Source and destination warehouses must differ"))
-	lines = []
-	for raw in _parse_lines(items_json):
-		line = _resolve_line(raw)
-		line.pop("rate", None)
-		lines.append(line)
-	for line in lines:
-		row = _bin_row(line["item_code"], from_warehouse)
-		available = Decimal(str(row.get("actual_qty") or 0)) - Decimal(str(row.get("reserved_qty") or 0))
-		required = _stock_required(line)
-		if required > available:
-			frappe.throw(
-				_("Insufficient stock for {0}: available {1}, requested {2}.").format(
-					line["item_code"], available, required
-				)
-			)
-
-	def _entry(source_wh: str, target_wh: str) -> str:
-		entry_lines = []
+	with IdempotencyGuard("transfer", request_token) as guard:
+		if guard.replay:
+			return guard.replay
+		from_warehouse = (from_warehouse or "").strip()
+		to_warehouse = (to_warehouse or "").strip()
+		for warehouse in (from_warehouse, to_warehouse):
+			if not warehouse or not frappe.db.exists("Warehouse", warehouse):
+				frappe.throw(_("Warehouse {0} does not exist").format(warehouse or "?"))
+		if from_warehouse == to_warehouse:
+			frappe.throw(_("Source and destination warehouses must differ"))
+		lines = []
+		for raw in _parse_lines(items_json):
+			line = _resolve_line(raw)
+			line.pop("rate", None)
+			lines.append(line)
 		for line in lines:
-			entry_lines.append(
+			row = _bin_row(line["item_code"], from_warehouse)
+			available = Decimal(str(row.get("actual_qty") or 0)) - Decimal(str(row.get("reserved_qty") or 0))
+			required = _stock_required(line)
+			if required > available:
+				frappe.throw(
+					_("Insufficient stock for {0}: available {1}, requested {2}.").format(
+						line["item_code"], available, required
+					)
+				)
+
+		def _entry(source_wh: str, target_wh: str) -> str:
+			entry_lines = []
+			for line in lines:
+				entry_lines.append(
+					{
+						"item_code": line["item_code"],
+						"qty": line["qty"],
+						"uom": line["uom"],
+						"conversion_factor": line["conversion_factor"],
+						"s_warehouse": source_wh,
+						"t_warehouse": target_wh,
+					}
+				)
+			entry = frappe.get_doc(
 				{
-					"item_code": line["item_code"],
-					"qty": line["qty"],
-					"uom": line["uom"],
-					"conversion_factor": line["conversion_factor"],
-					"s_warehouse": source_wh,
-					"t_warehouse": target_wh,
+					"doctype": "Stock Entry",
+					"purpose": "Material Transfer",
+					"stock_entry_type": "Material Transfer",
+					"company": _company(),
+					"from_warehouse": source_wh,
+					"to_warehouse": target_wh,
+					"items": entry_lines,
 				}
 			)
-		entry = frappe.get_doc(
-			{
-				"doctype": "Stock Entry",
-				"purpose": "Material Transfer",
-				"stock_entry_type": "Material Transfer",
-				"company": _company(),
-				"from_warehouse": source_wh,
-				"to_warehouse": target_wh,
-				"items": entry_lines,
-			}
-		)
-		entry.insert(ignore_permissions=True)
-		entry.submit()
-		return entry.name
+			entry.insert(ignore_permissions=True)
+			entry.submit()
+			return entry.name
 
-	entries: list[str] = []
-	if flt(via_in_transit):
-		company = _company()
-		in_transit = _ops_warehouse(
-			frappe.get_all(
-				"Warehouse",
-				filters={"is_group": 0, "disabled": 0, "company": company},
-				pluck="name",
-				limit_page_length=0,
-			),
-			WAREHOUSE_IN_TRANSIT,
-			_company_abbr(company),
-		)
-		if not in_transit:
-			frappe.throw(_("No transit warehouse exists for this company"))
-		entries.append(_entry(from_warehouse, in_transit))
-		entries.append(_entry(in_transit, to_warehouse))
-	else:
-		entries.append(_entry(from_warehouse, to_warehouse))
-	_audit(f"Ops transfer: {', '.join(entries)} {from_warehouse} -> {to_warehouse}")
-	result = {"stock_entries": entries}
-	_idem_store("transfer", request_token, result)
-	return result
+		entries: list[str] = []
+		if flt(via_in_transit):
+			company = _company()
+			in_transit = _ops_warehouse(
+				frappe.get_all(
+					"Warehouse",
+					filters={"is_group": 0, "disabled": 0, "company": company},
+					pluck="name",
+					limit_page_length=0,
+				),
+				WAREHOUSE_IN_TRANSIT,
+				_company_abbr(company),
+			)
+			if not in_transit:
+				frappe.throw(_("No transit warehouse exists for this company"))
+			entries.append(_entry(from_warehouse, in_transit))
+			entries.append(_entry(in_transit, to_warehouse))
+		else:
+			entries.append(_entry(from_warehouse, to_warehouse))
+		_audit(f"Ops transfer: {', '.join(entries)} {from_warehouse} -> {to_warehouse}")
+		result = {"stock_entries": entries}
+		guard.commit(result)
+		return result
 
 
 @frappe.whitelist()  # type: ignore[untyped-decorator]
@@ -430,55 +415,55 @@ def count_stock(
 	by more than the OPS-05 threshold (rules_engine.stock_ops).
 	"""
 	_require("Stock Reconciliation")
-	cached = _idem_cached("count", request_token)
-	if cached is not None:
-		return cached
-	warehouse = (warehouse or "").strip()
-	if not warehouse or not frappe.db.exists("Warehouse", warehouse):
-		frappe.throw(_("Warehouse does not exist"))
-	lines = []
-	for raw in _parse_lines(items_json):
-		line = _resolve_line(raw)
-		line.pop("rate", None)
-		valuation = frappe.db.get_value(
-			"Bin", {"item_code": line["item_code"], "warehouse": warehouse}, "valuation_rate"
+	with IdempotencyGuard("count", request_token) as guard:
+		if guard.replay:
+			return guard.replay
+		warehouse = (warehouse or "").strip()
+		if not warehouse or not frappe.db.exists("Warehouse", warehouse):
+			frappe.throw(_("Warehouse does not exist"))
+		lines = []
+		for raw in _parse_lines(items_json):
+			line = _resolve_line(raw)
+			line.pop("rate", None)
+			valuation = frappe.db.get_value(
+				"Bin", {"item_code": line["item_code"], "warehouse": warehouse}, "valuation_rate"
+			)
+			if valuation is None:
+				valuation = frappe.db.get_value("Item", line["item_code"], "valuation_rate") or 0
+			line["warehouse"] = warehouse
+			line["valuation_rate"] = float(valuation)
+			lines.append(line)
+		for line in lines:
+			row = _bin_row(line["item_code"], warehouse)
+			system_qty = Decimal(str(row.get("actual_qty") or 0))
+			if flt(submit) and variance_needs_reason(system_qty, _stock_required(line)):
+				if not (reason or "").strip():
+					frappe.throw(
+						_(
+							"A reason is required when the counted quantity differs from the system quantity by more than the allowed variance ({0})."
+						).format(line["item_code"])
+					)
+		reconciliation = frappe.get_doc(
+			{
+				"doctype": "Stock Reconciliation",
+				"purpose": "Stock Reconciliation",
+				"company": _company(),
+				"set_warehouse": warehouse,
+				"posting_date": frappe.utils.today(),
+				"items": lines,
+			}
 		)
-		if valuation is None:
-			valuation = frappe.db.get_value("Item", line["item_code"], "valuation_rate") or 0
-		line["warehouse"] = warehouse
-		line["valuation_rate"] = float(valuation)
-		lines.append(line)
-	for line in lines:
-		row = _bin_row(line["item_code"], warehouse)
-		system_qty = Decimal(str(row.get("actual_qty") or 0))
-		if flt(submit) and variance_needs_reason(system_qty, _stock_required(line)):
-			if not (reason or "").strip():
-				frappe.throw(
-					_(
-						"A reason is required when the counted quantity differs from the system quantity by more than the allowed variance ({0})."
-					).format(line["item_code"])
-				)
-	reconciliation = frappe.get_doc(
-		{
-			"doctype": "Stock Reconciliation",
-			"purpose": "Stock Reconciliation",
-			"company": _company(),
-			"set_warehouse": warehouse,
-			"posting_date": frappe.utils.today(),
-			"items": lines,
-		}
-	)
-	reconciliation.insert(ignore_permissions=True)
-	if (reason or "").strip() and frappe.get_meta("Stock Reconciliation").has_field("remarks"):
-		reconciliation.remarks = (reason or "").strip()
-		reconciliation.save(ignore_permissions=True)
-	submitted = bool(flt(submit))
-	if submitted:
-		reconciliation.submit()
-	_audit(f"Ops count: {reconciliation.name} in {warehouse}")
-	result = {"stock_reconciliation": reconciliation.name, "submitted": submitted}
-	_idem_store("count", request_token, result)
-	return result
+		reconciliation.insert(ignore_permissions=True)
+		if (reason or "").strip() and frappe.get_meta("Stock Reconciliation").has_field("remarks"):
+			reconciliation.remarks = (reason or "").strip()
+			reconciliation.save(ignore_permissions=True)
+		submitted = bool(flt(submit))
+		if submitted:
+			reconciliation.submit()
+		_audit(f"Ops count: {reconciliation.name} in {warehouse}")
+		result = {"stock_reconciliation": reconciliation.name, "submitted": submitted}
+		guard.commit(result)
+		return result
 
 
 @frappe.whitelist()  # type: ignore[untyped-decorator]
@@ -500,60 +485,60 @@ def create_expense(
 	stored as a private File attached to the Journal Entry.
 	"""
 	_require("Journal Entry")
-	cached = _idem_cached("expense", request_token)
-	if cached is not None:
-		return cached
-	company = _company()
-	account = (account or "").strip()
-	paid_from = (paid_from or "").strip()
-	for value, label in ((account, _("Expense Account")), (paid_from, _("Paid From"))):
-		if not value or not frappe.db.exists("Account", value):
-			frappe.throw(_("{0} does not exist").format(label))
-	total = _decimal(amount, _("Amount"))
-	if total <= 0:
-		frappe.throw(_("Amount must be greater than zero"))
-	cost_center = frappe.db.get_value("Company", company, "cost_center") or ""
-	note = f"{EXPENSE_MARKER}:{(category or '').strip()} {(remark or '').strip()}".strip()
-	entry = frappe.get_doc(
-		{
-			"doctype": "Journal Entry",
-			"voucher_type": "Journal Entry",
-			"company": company,
-			"posting_date": (posting_date or "").strip() or frappe.utils.today(),
-			"user_remark": note[:140],
-			"accounts": [
-				{
-					"account": account,
-					"debit_in_account_currency": float(total),
-					"cost_center": cost_center or None,
-				},
-				{"account": paid_from, "credit_in_account_currency": float(total)},
-			],
-		}
-	)
-	entry.insert(ignore_permissions=True)
-	entry.submit()
-	receipt_attached = False
-	if receipt_b64:
-		payload = base64.b64decode(receipt_b64, validate=True)
-		if len(payload) > MAX_RECEIPT_BYTES:
-			frappe.throw(_("The receipt file is larger than 5 MB"))
-		filename = (receipt_filename or "receipt").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
-		frappe.get_doc(
+	with IdempotencyGuard("expense", request_token) as guard:
+		if guard.replay:
+			return guard.replay
+		company = _company()
+		account = (account or "").strip()
+		paid_from = (paid_from or "").strip()
+		for value, label in ((account, _("Expense Account")), (paid_from, _("Paid From"))):
+			if not value or not frappe.db.exists("Account", value):
+				frappe.throw(_("{0} does not exist").format(label))
+		total = _decimal(amount, _("Amount"))
+		if total <= 0:
+			frappe.throw(_("Amount must be greater than zero"))
+		cost_center = frappe.db.get_value("Company", company, "cost_center") or ""
+		note = f"{EXPENSE_MARKER}:{(category or '').strip()} {(remark or '').strip()}".strip()
+		entry = frappe.get_doc(
 			{
-				"doctype": "File",
-				"file_name": filename or "receipt",
-				"attached_to_doctype": "Journal Entry",
-				"attached_to_name": entry.name,
-				"content": payload,
-				"is_private": 1,
+				"doctype": "Journal Entry",
+				"voucher_type": "Journal Entry",
+				"company": company,
+				"posting_date": (posting_date or "").strip() or frappe.utils.today(),
+				"user_remark": note[:140],
+				"accounts": [
+					{
+						"account": account,
+						"debit_in_account_currency": float(total),
+						"cost_center": cost_center or None,
+					},
+					{"account": paid_from, "credit_in_account_currency": float(total)},
+				],
 			}
-		).insert(ignore_permissions=True)
-		receipt_attached = True
-	_audit(f"Ops expense: {entry.name} {account} {total} from {paid_from}")
-	result = {"journal_entry": entry.name, "receipt_attached": receipt_attached}
-	_idem_store("expense", request_token, result)
-	return result
+		)
+		entry.insert(ignore_permissions=True)
+		entry.submit()
+		receipt_attached = False
+		if receipt_b64:
+			payload = base64.b64decode(receipt_b64, validate=True)
+			if len(payload) > MAX_RECEIPT_BYTES:
+				frappe.throw(_("The receipt file is larger than 5 MB"))
+			filename = (receipt_filename or "receipt").rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+			frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": filename or "receipt",
+					"attached_to_doctype": "Journal Entry",
+					"attached_to_name": entry.name,
+					"content": payload,
+					"is_private": 1,
+				}
+			).insert(ignore_permissions=True)
+			receipt_attached = True
+		_audit(f"Ops expense: {entry.name} {account} {total} from {paid_from}")
+		result = {"journal_entry": entry.name, "receipt_attached": receipt_attached}
+		guard.commit(result)
+		return result
 
 
 @frappe.whitelist()  # type: ignore[untyped-decorator]

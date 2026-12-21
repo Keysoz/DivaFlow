@@ -5532,6 +5532,12 @@ records:
     match: { language: ar, source_text: "A payment request token is required" }
     set: { translated_text: "رمز طلب الدفع مطلوب" }
   - doctype: Translation
+    match: { language: ar, source_text: "An operation token is required" }
+    set: { translated_text: "رمز العملية مطلوب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "This operation is already in progress. Wait a moment and try again." }
+    set: { translated_text: "هذه العملية قيد التنفيذ بالفعل. انتظر لحظة وحاول مرة أخرى." }
+  - doctype: Translation
     match: { language: ar, source_text: "Company {0} has no outstanding invoices for this party" }
     set: { translated_text: "لا توجد فواتير مستحقة لدى الشركة {0} لهذا الطرف" }
   - doctype: Translation

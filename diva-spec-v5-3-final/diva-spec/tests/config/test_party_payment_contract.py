@@ -33,10 +33,14 @@ def test_party_pay_endpoints_exist_with_server_side_guards() -> None:
     # Permission gates: preview needs create, posting needs create + submit.
     assert "_require_payment_permission(submit=False)" in source
     assert "_require_payment_permission(submit=True)" in source
-    # One-time request token stops a double submit posting twice.
-    assert "diva_party_pay:" in source
-    assert "set_value(cache_key, 1, expires_in_sec=600)" in source
-    assert "This payment was already submitted. Refresh the page." in source
+    # One-time request token stops a double submit posting twice: a durable
+    # IdempotencyGuard replays stored successes and never burns a failed
+    # attempt's token (DEC-176, was a non-atomic cache get/set).
+    assert 'IdempotencyGuard("pay_party", request_token)' in source
+    assert "guard.replay" in source
+    assert "guard.commit(result)" in source
+    # The rollback/release behaviour lives in diva_guard.idempotency.
+    assert "from diva_guard.idempotency import IdempotencyGuard" in source
     # The server recomputes the ladder from live invoices via the pure rule.
     assert "result = allocate_payment(amount_value, scoped2)" in source
     assert '"outstanding_amount": [">", 0]' in source

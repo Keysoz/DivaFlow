@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>معلومات الصنف · Product Info</title>
+<style>
+	/* DEC-142: same Cairo stack as the Desk theme (bundled asset, no CDN). */
+	@font-face {
+		font-family: "Dukkan Cairo";
+		font-style: normal;
+		font-weight: 400;
+		font-display: swap;
+		src: url("/assets/custom_reports/fonts/cairo-arabic.woff2") format("woff2");
+		unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF;
+	}
+	@font-face {
+		font-family: "Dukkan Cairo";
+		font-style: normal;
+		font-weight: 500 700;
+		font-display: swap;
+		src: url("/assets/custom_reports/fonts/cairo-latin.woff2") format("woff2");
+		unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA;
+	}
+	:root {
+		color-scheme: light;
+		--canvas-start: var(--surface-blue-2, #e6f4ff);
+		--page: var(--surface-gray-1, #f8f8f8);
+		--panel: var(--surface-base, #ffffff);
+		--text: var(--text-color, #171717);
+		--muted: var(--text-muted, #525252);
+		--primary: var(--primary-color, #171717);
+		--on-primary: #ffffff;
+		--accent: var(--ink-blue-6, #0d8ef8);
+		--on-accent: #ffffff;
+		--success: var(--ink-green-6, #43ac79);
+		--border: var(--border-color, #e2e2e2);
+		--tile-blue: var(--surface-blue-1, #f1f8fe);
+		--tile-green: var(--surface-green-1, #f0faf3);
+	}
+	@media (prefers-color-scheme: dark) {
+		:root {
+			color-scheme: dark;
+			--canvas-start: #0a2e5c;
+			--page: #1f1f1f;
+			--panel: #171717;
+			--text: #f8f8f8;
+			--muted: #c7c7c7;
+			--primary: #f8f8f8;
+			--on-primary: #171717;
+			--accent: #2480cc;
+			--on-accent: #ffffff;
+			--success: #43ac79;
+			--border: #383838;
+			--tile-blue: #0f233d;
+			--tile-green: #072716;
+		}
+	}
+	* { box-sizing: border-box; }
+	body {
+		margin: 0;
+		background: linear-gradient(180deg, var(--canvas-start) 0, var(--page) 320px);
+		color: var(--text);
+		font-family: "Dukkan Cairo", "Cairo", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+		min-height: 100vh;
+	}
+	header {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 14px 20px;
+	}
+	header .brand { font-weight: 700; font-size: 18px; }
+	header .brand span { color: var(--accent); }
+	header .sub { color: var(--muted); font-size: 13px; }
+	main { max-width: 70vw; margin: 0 auto; padding: 20px; }
+	@media (max-width: 1100px) { main { max-width: none; } }
+	form {
+		display: flex;
+		gap: 10px;
+		margin-bottom: 18px;
+	}
+	input {
+		flex: 1;
+		font: inherit;
+		font-size: 20px;
+		padding: 14px 16px;
+		border-radius: 12px;
+		border: 1px solid var(--border);
+		background: var(--panel);
+		color: var(--text);
+		outline: none;
+	}
+	input:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+	button {
+		font: inherit;
+		font-size: 16px;
+		font-weight: 700;
+		padding: 0 22px;
+		border-radius: 12px;
+		border: 0;
+		background: var(--primary);
+		color: var(--on-primary);
+		cursor: pointer;
+	}
+	button.gold { background: var(--accent); color: var(--on-accent); }
+	#status { min-height: 24px; color: var(--muted); margin-bottom: 10px; }
+	#status.error { color: var(--red-600, #ce2c2c); }
+	.card {
+		display: grid;
+		grid-template-columns: 300px 1fr;
+		gap: 22px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 16px;
+		box-shadow: 0 1px 2px rgb(20 35 58 / 0.06), 0 4px 16px rgb(20 35 58 / 0.04);
+		padding: 20px;
+	}
+	@media (max-width: 760px) { .card { grid-template-columns: 1fr; } }
+	.media { display: flex; flex-direction: column; gap: 14px; align-items: center; }
+	.product {
+		width: 100%;
+		aspect-ratio: 1 / 1;
+		object-fit: contain;
+		border-radius: 12px;
+		background: var(--tile-blue);
+		border: 1px solid var(--border);
+	}
+	.product.placeholder {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 64px;
+		font-weight: 700;
+		color: var(--muted);
+	}
+	.barcode { background: #fff; padding: 8px; border-radius: 8px; border: 1px solid var(--border); max-width: 100%; }
+	.barcode svg { display: block; max-width: 100%; height: auto; }
+	.barcode .code { font-family: monospace; font-size: 13px; text-align: center; margin-top: 2px; color: var(--text-color, #171717); }
+	.details h1 { margin: 4px 0 2px; font-size: 28px; line-height: 1.25; }
+	.code { color: var(--muted); font-family: monospace; font-size: 16px; direction: ltr; text-align: right; }
+	.group { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; background: var(--tile-blue); border: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+	.prices { display: flex; gap: 14px; margin: 18px 0; flex-wrap: wrap; }
+	.price {
+		flex: 1;
+		min-width: 150px;
+		background: var(--page);
+		border: 1px solid var(--border);
+		border-radius: 12px;
+		padding: 12px 14px;
+	}
+	.price:first-child { background: var(--tile-blue); }
+	.price:last-child { background: var(--tile-green); }
+	.price span { display: block; color: var(--muted); font-size: 13px; }
+	.price strong { font-size: 22px; color: var(--success); }
+	.stock { margin-top: 10px; }
+	.stock .total { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+	.bins { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+	.bins li { display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+	.bins li:last-child { border-bottom: 0; }
+	.bins .qty { font-weight: 700; direction: ltr; }
+	.matches { display: flex; flex-direction: column; gap: 8px; }
+	.matches button {
+		text-align: right;
+		padding: 12px 14px;
+		background: var(--panel);
+		color: var(--text);
+		border: 1px solid var(--border);
+		font-weight: 400;
+	}
+	.matches button:hover { border-color: var(--accent); }
+	.open-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin-top: 16px;
+		padding: 10px 16px;
+		border-radius: 12px;
+		background: var(--accent);
+		color: var(--on-accent);
+		font-weight: 700;
+		text-decoration: none;
+	}
+	.open-item:hover { filter: brightness(0.95); }
+	.hint { color: var(--muted); font-size: 13px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+	<div class="brand">DUKKAN <span>STORE</span></div>
+	<div class="sub">معلومات الصنف · Product Info</div>
+</header>
+<main>
+	<form id="scan-form" autocomplete="off">
+		<input id="query" name="query" placeholder="امسح الباركود أو اكتب كود / اسم الصنف" autofocus autocomplete="off">
+		<button type="submit" class="gold">بحث</button>
+	</form>
+	<div id="status"></div>
+	<div id="result"></div>
+	<div class="hint">الماسح الضوئي يكتب الباركود ثم Enter. بعد كل نتيجة يعود المؤشر إلى الحقل.</div>
+</main>
+<script>
+{% raw %}
+const input = document.getElementById("query");
+const statusEl = document.getElementById("status");
+const resultEl = document.getElementById("result");
+const METHOD = "/api/method/dukkan_guard.product_info.product_info";
+
+const EAN_L = ["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
+const EAN_G = ["0100111","0110011","0011011","0100001","0011101","0111001","0000101","0010001","0001001","0010111"];
+const EAN_R = ["1110010","1100110","1101100","1000010","1011100","1001110","1010000","1000100","1001000","1110100"];
+const EAN_PARITY = ["LLLLLL","LLGLGG","LLGGLG","LLGGGL","LGLLGG","LGGLLG","LGGGLL","LGLGLG","LGLGGL","LGGLGL"];
+
+function escapeHtml(value) {
+	return String(value === null || value === undefined ? "" : value).replace(/[&<>"']/g, (c) => ({
+		"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+	}[c]));
+}
+
+function ean13Svg(code) {
+	const value = String(code || "");
+	if (!/^\d{13}$/.test(value)) return "";
+	const digits = value.split("").map(Number);
+	const parity = EAN_PARITY[digits[0]];
+	let bits = "101";
+	for (let i = 1; i <= 6; i++) bits += parity[i - 1] === "L" ? EAN_L[digits[i]] : EAN_G[digits[i]];
+	bits += "01010";
+	for (let i = 7; i <= 12; i++) bits += EAN_R[digits[i]];
+	bits += "101";
+	const module = 2, height = 62;
+	let x = 8, bars = "";
+	for (const bit of bits) {
+		if (bit === "1") bars += `<rect x="${x}" y="0" width="${module}" height="${height}" fill="#171717"/>`;
+		x += module;
+	}
+	const width = x + 8;
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height + 18}" viewBox="0 0 ${width} ${height + 18}" role="img" aria-label="${escapeHtml(value)}">
+		<rect width="100%" height="100%" fill="#fff"/>${bars}
+		<text x="${width / 2}" y="${height + 14}" font-family="monospace" font-size="11" text-anchor="middle" fill="#171717">${escapeHtml(value)}</text>
+	</svg>`;
+}
+
+function uomLabel(uom) {
+	const labels = { Nos: "قطعة", Dozen: "دستة" };
+	return labels[uom] || uom || "";
+}
+
+function money(value) {
+	if (value === null || value === undefined) return "—";
+	return "EGP " + Number(value).toLocaleString("en-EG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function card(item) {
+	const barcode = ean13Svg(item.barcode);
+	const image = item.image
+		? `<img class="product" src="${escapeHtml(item.image)}" alt="${escapeHtml(item.item_name)}">`
+		: `<div class="product placeholder">${escapeHtml((item.item_name || "?").trim().charAt(0))}</div>`;
+	const bins = (item.bins || []).length
+		? `<ul class="bins">${item.bins.map((bin) => `<li><span>${escapeHtml(bin.warehouse)}</span><span class="qty" dir="ltr">${Number(bin.qty).toLocaleString("en-EG")} ${escapeHtml(uomLabel(bin.uom))}</span></li>`).join("")}</ul>`
+		: `<div class="hint">لا يوجد مخزون متاح.</div>`;
+	return `<div class="card">
+		<div class="media">
+			${image}
+			<div class="barcode">${barcode || `<div class="code">${escapeHtml(item.barcode || "—")}</div>`}</div>
+		</div>
+		<div class="details">
+			<div class="code">${escapeHtml(item.catalog_code || item.internal_item_id || item.item_code)}</div>
+			${item.catalog_code ? `<div class="hint" dir="ltr">${escapeHtml(item.internal_item_id || item.item_code)}</div>` : ""}
+			<h1>${escapeHtml(item.item_name)}</h1>
+			<div class="group">${escapeHtml(item.item_group || "")}</div>
+			<div class="prices">
+				<div class="price"><span>سعر البيع (دستة)</span><strong>${money(item.price_dozen)}</strong></div>
+				<div class="price"><span>سعر البيع (قطعة)</span><strong>${money(item.price_nos)}</strong></div>
+			</div>
+			<div class="stock">
+				<div class="total">إجمالي المخزون: <span dir="ltr">${Number(item.total_stock || 0).toLocaleString("en-EG")} ${escapeHtml(uomLabel(item.stock_uom))}</span></div>
+				${bins}
+			</div>
+			<a class="open-item" href="/app/item/${encodeURIComponent(item.item_code)}" target="_blank" rel="noopener">الانتقال إلى الصنف · Open Item</a>
+		</div>
+	</div>`;
+}
+
+function matches(list) {
+	if (!list.length) return `<div class="hint">لا يوجد صنف مطابق. جرّب كودًا أو اسمًا آخر.</div>`;
+	const buttons = list.map((row) => {
+		const shown = row.custom_catalog_code || row.item_code;
+		const internal = row.custom_catalog_code ? ` · ${row.item_code}` : "";
+		return `<button type="button" data-code="${escapeHtml(row.item_code)}"><strong>${escapeHtml(shown)}</strong> — ${escapeHtml(row.item_name)} <span class="hint">${escapeHtml(row.item_group || "")}${escapeHtml(internal)}</span></button>`;
+	});
+	return `<div class="matches">${buttons.join("")}</div>`;
+}
+
+async function lookup(query) {
+	const q = (query || "").trim();
+	if (!q) return;
+	statusEl.className = "";
+	statusEl.textContent = "جارٍ البحث…";
+	try {
+		const response = await fetch(METHOD + "?query=" + encodeURIComponent(q), { credentials: "same-origin", headers: { Accept: "application/json" } });
+		if (!response.ok) throw new Error("HTTP " + response.status);
+		const data = await response.json();
+		const message = data.message;
+		if (message && message.matched) {
+			statusEl.textContent = "";
+			resultEl.innerHTML = card(message.item);
+		} else {
+			statusEl.textContent = "نتائج البحث:";
+			resultEl.innerHTML = matches((message && message.matches) || []);
+		}
+	} catch (error) {
+		statusEl.className = "error";
+		statusEl.textContent = "تعذر البحث: " + error.message;
+	} finally {
+		input.focus();
+	}
+}
+
+document.getElementById("scan-form").addEventListener("submit", (event) => {
+	event.preventDefault();
+	lookup(input.value);
+});
+
+resultEl.addEventListener("click", (event) => {
+	const button = event.target.closest("button[data-code]");
+	if (button) lookup(button.getAttribute("data-code"));
+});
+
+window.addEventListener("load", () => input.focus());
+{% endraw %}
+</script>
+</body>
+</html>

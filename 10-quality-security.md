@@ -48,7 +48,7 @@ Record for every test: expected result, actual result, evidence, pass or fail. N
 | TEST-41 | Media | Voice quantities need read-back confirmation before entering a cart | integration | A |
 | TEST-42 | Security | Unauthenticated calls to every endpoint are rejected | automated | all |
 | TEST-53 | Counter | A full shift sold offline in POS Next syncs after reconnection with each invoice exactly once and shift totals matching ERPNext | manual | E |
-| TEST-54 | Counter | POS Next upgrade and uninstall rehearsal on staging: no hidden records, no broken forms, `diva_guard` rules still enforced | manual | E |
+| TEST-54 | Counter | POS Next upgrade and uninstall rehearsal on staging: no hidden records, no broken forms, `dukkan_guard` rules still enforced | manual | E |
 | TEST-55 | Counter | Dozen barcode adds 1 dozen, piece barcode adds 1 piece, and a multiplier scan (if patched) adds the right quantity | integration | E |
 | TEST-56 | Counter | Every scan shows item name, code, price per dozen and stock and the quantity added; focus returns to the barcode field | e2e | E |
 | TEST-57 | Counter | The owner's key map works on the real keyboard in the standalone window: F1–F10, Ctrl+F, Ctrl+Delete, Ctrl+Z, Ctrl+R; blocked keys have a fallback | manual | E |

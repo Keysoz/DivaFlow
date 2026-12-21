@@ -1,0 +1,78 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "section_break_thresholds",
+  "rpo_threshold_hours",
+  "restore_test_due_days",
+  "section_break_notify",
+  "notify_recipients"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "section_break_thresholds",
+   "fieldtype": "Section Break",
+   "label": "Thresholds"
+  },
+  {
+   "fieldname": "rpo_threshold_hours",
+   "fieldtype": "Int",
+   "label": "Max backup age (hours)",
+   "default": "24",
+   "description": "Alert when the newest backup is older than this (RPO target)."
+  },
+  {
+   "fieldname": "restore_test_due_days",
+   "fieldtype": "Int",
+   "label": "Restore test due (days)",
+   "default": "30"
+  },
+  {
+   "fieldname": "section_break_notify",
+   "fieldtype": "Section Break",
+   "label": "Notifications"
+  },
+  {
+   "fieldname": "notify_recipients",
+   "fieldtype": "Data",
+   "label": "Notify recipients (emails, comma separated)",
+   "description": "Failure alerts are emailed here. Leave empty to only record alerts."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Diva Guard",
+ "name": "Diva Backup Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 1
+}

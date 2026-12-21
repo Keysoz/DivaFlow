@@ -1,0 +1,106 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "test_id",
+  "backup_id",
+  "test_date",
+  "target_site",
+  "database_status",
+  "public_files_status",
+  "private_files_status",
+  "app_compatibility",
+  "functional_status",
+  "overall_result",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "test_id",
+   "fieldtype": "Data",
+   "label": "Test ID",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "backup_id",
+   "fieldtype": "Data",
+   "label": "Backup ID"
+  },
+  {
+   "fieldname": "test_date",
+   "fieldtype": "Date",
+   "label": "Test Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "target_site",
+   "fieldtype": "Data",
+   "label": "Target Site"
+  },
+  {
+   "fieldname": "database_status",
+   "fieldtype": "Data",
+   "label": "Database Status"
+  },
+  {
+   "fieldname": "public_files_status",
+   "fieldtype": "Data",
+   "label": "Public Files Status"
+  },
+  {
+   "fieldname": "private_files_status",
+   "fieldtype": "Data",
+   "label": "Private Files Status"
+  },
+  {
+   "fieldname": "app_compatibility",
+   "fieldtype": "Data",
+   "label": "App Compatibility"
+  },
+  {
+   "fieldname": "functional_status",
+   "fieldtype": "Data",
+   "label": "Functional Status"
+  },
+  {
+   "fieldname": "overall_result",
+   "fieldtype": "Data",
+   "label": "Overall Result"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Diva Guard",
+ "name": "Diva Backup Restore Test",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "test_date",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 0
+}

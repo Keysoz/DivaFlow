@@ -1,0 +1,159 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "backup_id",
+  "site",
+  "created_utc",
+  "created_local",
+  "backup_type",
+  "archive",
+  "size_bytes",
+  "sha256",
+  "encryption",
+  "age_recipient",
+  "database_included",
+  "public_files_included",
+  "private_files_included",
+  "recovery_metadata_included",
+  "versions_text",
+  "local_status",
+  "cloud_status",
+  "cloud_verified_at",
+  "windows_status",
+  "error"
+ ],
+ "fields": [
+  {
+   "fieldname": "backup_id",
+   "fieldtype": "Data",
+   "label": "Backup ID",
+   "unique": 1,
+   "reqd": 1
+  },
+  {
+   "fieldname": "site",
+   "fieldtype": "Data",
+   "label": "Site"
+  },
+  {
+   "fieldname": "created_utc",
+   "fieldtype": "Datetime",
+   "label": "Created (UTC)"
+  },
+  {
+   "fieldname": "created_local",
+   "fieldtype": "Data",
+   "label": "Created (local)"
+  },
+  {
+   "fieldname": "backup_type",
+   "fieldtype": "Data",
+   "label": "Type"
+  },
+  {
+   "fieldname": "archive",
+   "fieldtype": "Data",
+   "label": "Archive"
+  },
+  {
+   "fieldname": "size_bytes",
+   "fieldtype": "Long Int",
+   "label": "Size (bytes)"
+  },
+  {
+   "fieldname": "sha256",
+   "fieldtype": "Data",
+   "label": "SHA-256"
+  },
+  {
+   "fieldname": "encryption",
+   "fieldtype": "Data",
+   "label": "Encryption"
+  },
+  {
+   "fieldname": "age_recipient",
+   "fieldtype": "Data",
+   "label": "age Recipient (public)"
+  },
+  {
+   "fieldname": "database_included",
+   "fieldtype": "Check",
+   "label": "Database included"
+  },
+  {
+   "fieldname": "public_files_included",
+   "fieldtype": "Check",
+   "label": "Public files included"
+  },
+  {
+   "fieldname": "private_files_included",
+   "fieldtype": "Check",
+   "label": "Private files included"
+  },
+  {
+   "fieldname": "recovery_metadata_included",
+   "fieldtype": "Check",
+   "label": "Recovery metadata included"
+  },
+  {
+   "fieldname": "versions_text",
+   "fieldtype": "Small Text",
+   "label": "Versions"
+  },
+  {
+   "fieldname": "local_status",
+   "fieldtype": "Data",
+   "label": "Local Status"
+  },
+  {
+   "fieldname": "cloud_status",
+   "fieldtype": "Data",
+   "label": "Cloud Status"
+  },
+  {
+   "fieldname": "cloud_verified_at",
+   "fieldtype": "Datetime",
+   "label": "Cloud Verified At"
+  },
+  {
+   "fieldname": "windows_status",
+   "fieldtype": "Data",
+   "label": "Windows Status"
+  },
+  {
+   "fieldname": "error",
+   "fieldtype": "Small Text",
+   "label": "Error"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Diva Guard",
+ "name": "Diva Backup Run",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "created_utc",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 0
+}

@@ -174,6 +174,22 @@ MANIFEST_JSON="$(jq -n \
 printf '%s\n' "$MANIFEST_JSON" >"$BACKUP_ROOT/manifests/.diva-backup-${BACKUP_ID}.manifest.json.tmp"
 mv "$BACKUP_ROOT/manifests/.diva-backup-${BACKUP_ID}.manifest.json.tmp" "$MANIFEST_FILE"
 
+# Best-effort import into the Backup Center (Phase 5). The manifest file on
+# disk is the source of truth; a failed import (e.g. site down) only logs.
+import_to_center() {
+	local src_file="$1" fn="$2" base="x"
+	base="$(basename "$src_file")"
+	if compose cp "$src_file" "backend:/tmp/${base}" >/dev/null 2>&1; then
+		compose exec -T backend bench --site "$SITE" execute "$fn" \
+			--kwargs "{\"path\": \"/tmp/${base}\"}" >/dev/null 2>&1 \
+			|| log "WARNING: Backup Center import failed for $base (will retry next run)"
+	fi
+}
+import_to_center "$MANIFEST_FILE" diva_guard.backup_center.import_manifest_file
+for win_status in "$BACKUP_ROOT"/status/*.windows.json; do
+	[ -e "$win_status" ] && import_to_center "$win_status" diva_guard.backup_center.import_status_file
+done
+
 # 5. Local GFS retention (public phase-1 function). Never delete the newest
 # verified archive, and never delete when the keep-list is empty.
 mapfile -t ALL_IDS < <(

@@ -55,6 +55,8 @@ boot_session = ["diva_guard.desk_api.boot_session"]
 before_request = ["diva_guard.licensing.enforce_before_request"]
 scheduler_events = {
 	"daily": ["diva_guard.licensing.daily"],
+	# TASK-E-17 Phase 5: deduplicated backup health alerts.
+	"hourly": ["diva_guard.backup_center.check_health"],
 }
 
 # Includes in <head>

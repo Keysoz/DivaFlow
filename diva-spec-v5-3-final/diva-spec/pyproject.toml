@@ -63,6 +63,10 @@ mypy_path = [
 ]
 
 [tool.pytest.ini_options]
+# Only test_*.py are test modules: Frappe controllers such as
+# diva_backup_restore_test.py (the *_test.py suffix is the DocType name)
+# must not be collected by the host suite, where frappe is not importable.
+python_files = ["test_*.py"]
 testpaths = ["packages", "apps", "tests"]
 addopts = "-q --import-mode=importlib"
 pythonpath = [

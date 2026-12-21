@@ -28,6 +28,9 @@ fi
 
 BACKUP_TZ="${DIVA_BACKUP_TZ:-Africa/Cairo}"
 BACKUP_ROOT="${DIVA_BACKUP_ROOT:-/srv/diva-backups}"
+COMPOSE_DIR="${DIVA_COMPOSE_DIR:-/opt/diva}"
+COMPOSE_FILE="${DIVA_COMPOSE_FILE:-$COMPOSE_DIR/store.prod.yml}"
+ENV_FILE="${DIVA_ENV_FILE:-$COMPOSE_DIR/.env}"
 CLOUD_ENABLED="${DIVA_CLOUD_ENABLED:-0}"
 CLOUD_REMOTE="${DIVA_CLOUD_REMOTE:-gdrive}"
 CLOUD_FOLDER="${DIVA_CLOUD_FOLDER:-DivaStore-Backups}"
@@ -147,6 +150,14 @@ for manifest_path in "${MANIFESTS[@]}"; do
 		|| { log "ERROR: manifest upload failed for $backup_id"; FAILED=1; continue; }
 
 	CLOUD_VERIFIED["$backup_id"]=1
+	# Best-effort Backup Center import of this status file (Phase 5).
+	if [ -f "$COMPOSE_FILE" ] && command -v docker >/dev/null 2>&1; then
+		docker compose --project-directory "$COMPOSE_DIR" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" \
+			cp "$STATUS_DIR/${backup_id}.cloud.json" "backend:/tmp/${backup_id}.cloud.json" >/dev/null 2>&1 && \
+		docker compose --project-directory "$COMPOSE_DIR" --env-file "$ENV_FILE" -f "$COMPOSE_FILE" \
+			exec -T backend bench --site "${DIVA_SITE:-diva.local}" execute diva_guard.backup_center.import_status_file \
+			--kwargs "{\"path\": \"/tmp/${backup_id}.cloud.json\"}" >/dev/null 2>&1 || true
+	fi
 	write_status "$backup_id" \
 		"{\"cloud_status\":\"verified\",\"archive\":\"$archive_name\",\"size_bytes\":$archive_size}"
 	log "verified $backup_id on $CLOUD_REMOTE ($archive_size bytes)"

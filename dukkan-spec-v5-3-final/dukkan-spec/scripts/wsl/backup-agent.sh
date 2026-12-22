@@ -91,7 +91,7 @@ rclone_cmd() {
 		"$RCLONE_BIN" "$@"
 	fi
 }
-export -f rclone_cmd
+export -f rclone_cmd RCLONE_BIN RCLONE_CONFIG_FILE
 
 remote_exists() {
 	local remote="$1"

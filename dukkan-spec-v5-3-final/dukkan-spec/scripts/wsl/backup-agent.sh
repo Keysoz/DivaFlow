@@ -91,6 +91,7 @@ rclone_cmd() {
 		"$RCLONE_BIN" "$@"
 	fi
 }
+export -f rclone_cmd
 
 remote_exists() {
 	local remote="$1"
@@ -121,7 +122,7 @@ refresh_quota() {
 	QUOTA_JSON=""
 	remote="$(cloud_remote)"
 	if remote_exists "$remote"; then
-		QUOTA_JSON="$(timeout 30 rclone_cmd about "${remote}:" --json 2>/dev/null || true)"
+		QUOTA_JSON="$(timeout 30 bash -c 'rclone_cmd about "$1" --json' _ "${remote}:" 2>/dev/null || true)"
 	fi
 }
 
@@ -452,7 +453,7 @@ handle_request() {
 				respond "$id" "$action" '{"ok":false,"state":"error","message":"Remote is not connected yet."}'
 				return 0
 			fi
-			out="$(timeout 30 rclone_cmd lsd "${remote}:" 2>&1)"
+			out="$(timeout 30 bash -c 'rclone_cmd lsd "$1"' _ "${remote}:" 2>&1)"
 			rc=$?
 			if [ $rc -ne 0 ]; then
 				respond "$id" "$action" "$(jq -n --arg message "$(sanitize "$out")" \

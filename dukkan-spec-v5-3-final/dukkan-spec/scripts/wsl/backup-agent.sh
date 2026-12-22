@@ -211,7 +211,8 @@ start_job() {
 	[ -x "$script" ] || { log "job $name: script missing: $script"; return 1; }
 	rm -f "$STATE_DIR/job-$name.done"
 	printf '%s' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$STATE_DIR/job-$name.started"
-	setsid --wait "$script" >"$STATE_DIR/job-$name.out" 2>&1 </dev/null &
+	CONFIG_ENV="$CONFIG_ENV" setsid --wait bash -c 'set -a; [ -f "$CONFIG_ENV" ] && . "$CONFIG_ENV"; exec "$@"' \
+		_ "$script" >"$STATE_DIR/job-$name.out" 2>&1 </dev/null &
 	printf '%s' "$!" >"$STATE_DIR/job-$name.pid"
 	return 0
 }

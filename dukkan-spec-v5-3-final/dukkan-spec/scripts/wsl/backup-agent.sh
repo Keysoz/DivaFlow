@@ -279,7 +279,7 @@ respond() {
 
 handle_request() {
 	local claimed="$1" id action payload req
-	id="$(basename "$claimed" .json)"
+	id="${2:-$(basename "$claimed" .json)}"
 	req="$(cat "$claimed" 2>/dev/null)"
 	rm -f "$claimed"
 	if ! printf '%s' "$req" | jq -e . >/dev/null 2>&1; then
@@ -520,7 +520,7 @@ while true; do
 			[[ "$id" =~ ^[0-9a-f]{32}$ ]] || continue
 			claimed="$CONTROL_DIR/responses/.processing-$id.json"
 			if mv "$f" "$claimed" 2>/dev/null; then
-				handle_request "$claimed"
+				handle_request "$claimed" "$id"
 				publish_status
 				LAST_PUBLISH="$(date +%s)"
 			fi

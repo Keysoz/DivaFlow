@@ -675,22 +675,23 @@ def request_backup_cloud_action(action: str, payload: str | dict[str, Any] = "{}
 	result = _control_request(action, cleaned, timeout=timeout)
 	if action in _MUTATING_ACTIONS:
 		_audit_backup_action(action)
-	if result.get("ok"):
-		if action == "cloud_save_settings":
+	if result.get("ok") and action in ("cloud_save_settings", "cloud_disconnect", "cloud_connect_poll"):
+		status = get_backup_cloud_status()
+		cloud = status.get("cloud") if status.get("agent_available") else None
+		if isinstance(cloud, dict):
 			_mirror_cloud_settings(
 				{
-					"enabled": result.get("enabled"),
-					"remote": result.get("remote"),
-					"folder": result.get("folder"),
-					"daily": result.get("daily"),
-					"weekly": result.get("weekly"),
-					"monthly": result.get("monthly"),
+					"enabled": cloud.get("enabled"),
+					"remote": cloud.get("remote"),
+					"folder": cloud.get("folder"),
+					"daily": cloud.get("daily"),
+					"weekly": cloud.get("weekly"),
+					"monthly": cloud.get("monthly"),
+					"connected": cloud.get("connected"),
 				}
 			)
 		elif action == "cloud_disconnect":
 			_mirror_cloud_settings({"enabled": False, "connected": False})
-		elif action == "cloud_connect_poll" and result.get("state") == "connected":
-			_mirror_cloud_settings({"connected": True})
 	return result
 
 

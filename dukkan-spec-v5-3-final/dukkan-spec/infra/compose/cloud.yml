@@ -52,11 +52,6 @@ services:
       db:
         condition: service_healthy
 
-volumes:
-  pgdata:
-  kuma-data:
-  glitchtip-pgdata:
-
   # PUB-01 observability (profile-gated; not started by the default stack):
   #   docker compose --profile observability up -d
   # Pin image tags before production (GlitchTip publishes rolling tags).
@@ -117,3 +112,8 @@ volumes:
     depends_on:
       glitchtip:
         condition: service_started
+
+volumes:
+  pgdata:
+  kuma-data:
+  glitchtip-pgdata:

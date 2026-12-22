@@ -233,11 +233,11 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
 
     expected_cards = {
         "Dukkan Reports": ["Statements", "Financial Reports", "Stock Reports", "Setup"],
-        "Dukkan Guard": ["Rules", "Approvals", "Operations", "System"],
+        "Dukkan Guard": ["Rules", "Approvals", "Operations", "System", "Backup"],
     }
     expected_shortcuts = {
         "Dukkan Reports": 11,
-        "Dukkan Guard": 8,
+        "Dukkan Guard": 9,
     }  # DEC-150: +2 saved-filter presets
     for name, cards in expected_cards.items():
         workspace = workspaces[name]

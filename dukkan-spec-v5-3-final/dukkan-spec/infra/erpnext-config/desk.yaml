@@ -925,6 +925,9 @@ workspaces:
   - type: shortcut
     shortcut_name: Dukkan Reports
     col: 3
+  - type: shortcut
+    shortcut_name: Backup Center
+    col: 3
   - type: spacer
     col: 12
   - type: header
@@ -967,6 +970,9 @@ workspaces:
   - type: card
     card_name: System
     col: 4
+  - type: card
+    card_name: Backup
+    col: 4
   shortcuts:
   - label: Approvals
     type: DocType
@@ -1000,6 +1006,10 @@ workspaces:
     type: URL
     url: /desk/dukkan-reports
     icon: file-text
+  - label: Backup Center
+    type: URL
+    url: /desk/dukkan-backup-center
+    icon: archive
   charts:
   - chart_name: Dukkan Overrides by Status
     label: Overrides by Status
@@ -1077,6 +1087,36 @@ workspaces:
     link_type: Page
     link_to: dukkan-telegram-settings
     icon: send
+  # DEC-182: backup doctypes/page grouped in their own card, like the
+  # Rules/Approvals/Operations/System cards (previously loose entries).
+  - type: Card Break
+    label: Backup
+    icon: archive
+  - type: Link
+    label: Backup Center
+    link_type: Page
+    link_to: dukkan-backup-center
+    icon: archive
+  - type: Link
+    label: Dukkan Backup Settings
+    link_type: DocType
+    link_to: Dukkan Backup Settings
+    icon: settings
+  - type: Link
+    label: Dukkan Backup Run
+    link_type: DocType
+    link_to: Dukkan Backup Run
+    icon: list-checks
+  - type: Link
+    label: Dukkan Backup Restore Test
+    link_type: DocType
+    link_to: Dukkan Backup Restore Test
+    icon: history
+  - type: Link
+    label: Dukkan Backup Alert
+    link_type: DocType
+    link_to: Dukkan Backup Alert
+    icon: bell-ring
 # DEC-141: expanded Analytics page — same renderer in analytics mode.
 - name: Dukkan Analytics
   label: Dukkan Analytics
@@ -1100,6 +1140,154 @@ workspaces:
   custom_blocks:
   - label: Dukkan Analytics
     custom_block_name: Dukkan Analytics
+
+# DEC-182: the dukkan_desk pages grouped in their own workspace, mirroring
+# the Custom Reports (Dukkan/Dukkan Reports) and Dukkan Guard workspaces
+# instead of loose module entries.
+- name: Dukkan Desk
+  label: Dukkan Desk
+  title: Dukkan Desk
+  module: Dukkan Desk
+  type: Workspace
+  public: 1
+  is_hidden: 0
+  standard: 0
+  sequence_id: 4.5
+  icon: layout-dashboard
+  indicator_color: green
+  content:
+  - type: header
+    text: <span class="h4"><b>صفحات المتجر · Store pages</b></span>
+    col: 12
+  - type: shortcut
+    shortcut_name: Stock Ops
+    col: 3
+  - type: shortcut
+    shortcut_name: Dukkan settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Dukkan Guard settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Import Items
+    col: 3
+  - type: shortcut
+    shortcut_name: Share Invoices
+    col: 3
+  - type: shortcut
+    shortcut_name: Product Info settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Dukkan Reports settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Dukkan License settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Telegram settings
+    col: 3
+  - type: shortcut
+    shortcut_name: Backup Center
+    col: 3
+  - type: spacer
+    col: 12
+  shortcuts:
+  - label: Stock Ops
+    type: Page
+    link_to: dukkan-ops
+    icon: monitor
+  - label: Dukkan settings
+    type: Page
+    link_to: dukkan-settings
+    icon: settings
+  - label: Dukkan Guard settings
+    type: Page
+    link_to: dukkan-guard-config
+    icon: shield-check
+  - label: Import Items
+    type: Page
+    link_to: dukkan-item-import
+    icon: upload
+  - label: Share Invoices
+    type: Page
+    link_to: dukkan-invoices
+    icon: send
+  - label: Product Info settings
+    type: Page
+    link_to: dukkan-product-info-settings
+    icon: search
+  - label: Dukkan Reports settings
+    type: Page
+    link_to: dukkan-reports-settings
+    icon: file-text
+  - label: Dukkan License settings
+    type: Page
+    link_to: dukkan-license-settings
+    icon: badge-check
+  - label: Telegram settings
+    type: Page
+    link_to: dukkan-telegram-settings
+    icon: send
+  - label: Backup Center
+    type: Page
+    link_to: dukkan-backup-center
+    icon: archive
+  charts: []
+  number_cards: []
+  links:
+  - type: Card Break
+    label: Pages
+    icon: layout-dashboard
+  - type: Link
+    label: Stock Ops
+    link_type: Page
+    link_to: dukkan-ops
+    icon: monitor
+  - type: Link
+    label: Dukkan settings
+    link_type: Page
+    link_to: dukkan-settings
+    icon: settings
+  - type: Link
+    label: Dukkan Guard settings
+    link_type: Page
+    link_to: dukkan-guard-config
+    icon: shield-check
+  - type: Link
+    label: Import Items
+    link_type: Page
+    link_to: dukkan-item-import
+    icon: upload
+  - type: Link
+    label: Share Invoices
+    link_type: Page
+    link_to: dukkan-invoices
+    icon: send
+  - type: Link
+    label: Product Info settings
+    link_type: Page
+    link_to: dukkan-product-info-settings
+    icon: search
+  - type: Link
+    label: Dukkan Reports settings
+    link_type: Page
+    link_to: dukkan-reports-settings
+    icon: file-text
+  - type: Link
+    label: Dukkan License settings
+    link_type: Page
+    link_to: dukkan-license-settings
+    icon: badge-check
+  - type: Link
+    label: Telegram settings
+    link_type: Page
+    link_to: dukkan-telegram-settings
+    icon: send
+  - type: Link
+    label: Backup Center
+    link_type: Page
+    link_to: dukkan-backup-center
+    icon: archive
 
 # DEC-163: trim standard workspaces that carry features this shop does not
 # use. Cards are removed through a Custom Workspace snapshot; the base links

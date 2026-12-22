@@ -40,6 +40,26 @@ def _setter(config: dict[str, Any], dt: str, field: str, prop: str) -> Any:
     raise AssertionError(f"missing setter {dt}.{field}.{prop}")
 
 
+def test_fiscal_years_are_governed() -> None:
+    """DEC-182: bare sites have no Fiscal Year (the custom wizard never
+    creates one), so posting fails with "not in any active Fiscal Year".
+    Calendar years 2026 and 2027 are governed records."""
+    config = _config()
+    fiscal = {
+        record["match"]["name"]: record["set"]
+        for record in config["records"]
+        if record.get("doctype") == "Fiscal Year"
+    }
+    assert fiscal["2026"] == {
+        "year": "2026",
+        "year_start_date": "2026-01-01",
+        "year_end_date": "2026-12-31",
+        "disabled": 0,
+    }
+    assert fiscal["2027"]["year_start_date"] == "2027-01-01"
+    assert fiscal["2027"]["year_end_date"] == "2027-12-31"
+
+
 def test_system_settings_singles() -> None:
     singles = {(s["doctype"], s["field"]): s["value"] for s in _config()["singles"]}
     assert singles[("System Settings", "language")] == "ar"

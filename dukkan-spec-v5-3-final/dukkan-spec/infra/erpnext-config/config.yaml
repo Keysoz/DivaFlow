@@ -4672,6 +4672,18 @@ records:
     create: false
     set: { disabled: 1 }
 
+  # DEC-182: governed Fiscal Years. A bare site has none (the ERPNext setup
+  # wizard normally creates one; our first-run wizard does not), so every
+  # posting fails with "Date ... is not in any active Fiscal Year". The old
+  # dev site had 2026 created manually in Desk on 2026-12-05; govern both
+  # years as data so fresh installs work and re-applies are idempotent.
+  - doctype: Fiscal Year
+    match: { name: "2026" }
+    set: { year: "2026", year_start_date: "2026-01-01", year_end_date: "2026-12-31", disabled: 0 }
+  - doctype: Fiscal Year
+    match: { name: "2027" }
+    set: { year: "2027", year_start_date: "2027-01-01", year_end_date: "2027-12-31", disabled: 0 }
+
   # DEC-163: Company defaults point at enabled Egyptian accounts and
   # warehouses; the unused Fixed Assets defaults are cleared before the
   # account sweep disables that subtree. This record runs after the Arabic

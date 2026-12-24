@@ -18,6 +18,7 @@ from rules_engine.units import (
     UomError,
     dozen_has_whole_pieces,
     dozen_to_pieces,
+    is_valid_telegram_username,
     is_whole_dozen,
     pieces_to_dozen,
 )
@@ -26,6 +27,38 @@ from rules_engine.units import (
 def test_pcs_per_dozen_is_twelve() -> None:
     """The constant that ties Dozen to Nos is 12 (DEC-20)."""
     assert PCS_PER_DOZEN == 12
+
+
+@pytest.mark.parametrize(
+    "valid",
+    ["dukan_store", "@dukan_store", "a_bcde", "user123", "x" * 5, "x" * 32],
+)
+def test_telegram_username_accepts_valid_names(valid: str) -> None:
+    """Accepted: 5-32 chars, letter first, single underscores, optional @."""
+    assert is_valid_telegram_username(valid)
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "",
+        "@",
+        "a",
+        "ab",
+        "x" * 33,
+        "https://t.me/dukan",
+        "dukan store",
+        "123abc",
+        "_abc",
+        "dukan_store_",
+        "ab__cd",
+        "dokan.name",
+    ],
+)
+def test_telegram_username_rejects_bad_names(invalid: str) -> None:
+    """Rejected: spaces, URLs, short/long, digit-first, leading/trailing or
+    doubled underscores and punctuation."""
+    assert not is_valid_telegram_username(invalid)
 
 
 # -- dozen_to_pieces ----------------------------------------------------------

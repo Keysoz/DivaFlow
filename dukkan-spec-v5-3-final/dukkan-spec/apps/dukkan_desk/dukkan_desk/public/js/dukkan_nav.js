@@ -102,11 +102,12 @@
 			// Fallback for pages without a standard page head (DEC-183): borrow
 			// the page-head itself, or the main section, so the buttons still
 			// render instead of silently disappearing.
+			// Never attach to the document body: a transient load would leave
+			// a stray duplicate once the real title area renders.
 			const fallback =
 				document.querySelector(".page-head") ||
-				document.querySelector(".layout-main-section") ||
-				document.body;
-			if (!fallback.querySelector(":scope > .dukkan-nav")) {
+				document.querySelector(".layout-main-section");
+			if (fallback && !fallback.querySelector(":scope > .dukkan-nav")) {
 				const $group = $('<span class="dukkan-nav" role="group"></span>').attr(
 					"aria-label",
 					__("Page navigation")
@@ -132,6 +133,9 @@
 			);
 			$(area).prepend($group);
 		});
+		// A real title area now exists; drop any fallback nav left in the main
+		// section from a transient render so buttons never multiply.
+		document.querySelectorAll(".layout-main-section > .dukkan-nav").forEach((el) => el.remove());
 		update_buttons();
 	}
 

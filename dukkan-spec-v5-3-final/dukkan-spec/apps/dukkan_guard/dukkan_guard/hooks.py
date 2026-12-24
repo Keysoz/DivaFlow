@@ -329,6 +329,9 @@ doc_events = {
 		"validate": "dukkan_guard.events.prepare_purchase_receipt",
 		"on_submit": "dukkan_guard.desk_api.auto_create_from_purchase_receipt",
 	},
+	"Stock Entry": {
+		"validate": "dukkan_guard.events.prepare_stock_entry",
+	},
 	"Purchase Invoice": {
 		"before_validate": "dukkan_guard.events.prepare_purchase_invoice",
 	},

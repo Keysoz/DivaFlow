@@ -5,7 +5,7 @@ import re
 
 import frappe  # type: ignore[import-not-found]
 import pyqrcode
-from rules_engine import payment_balance, quantize_money, to_decimal
+from rules_engine import is_valid_telegram_username, payment_balance, quantize_money, to_decimal
 
 
 def store_telegram_channel_username() -> str:
@@ -20,9 +20,10 @@ def store_telegram_channel_username() -> str:
 	except Exception:  # pragma: no cover - defensive when no site/db is connected
 		value = None
 	username = str(value or "").strip().lstrip("@").strip()
-	# A Telegram username is 5-32 chars: a letter, then letters/digits/underscores.
-	# Anything else (spaces, a pasted t.me/ URL, slashes, dots) prints no card.
-	if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", username):
+	# A Telegram username is 5-32 chars starting with a letter; letters,
+	# digits and single underscores only. Anything else (spaces, a pasted
+	# t.me/ URL, trailing/doubled underscores) prints no card.
+	if not is_valid_telegram_username(username):
 		return ""
 	return username
 

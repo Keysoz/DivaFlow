@@ -6,6 +6,7 @@ piece-level quantities (returns, counts, adjustments) use قطعة. Never assume
 quantity is in pieces without checking its UOM.
 """
 
+import re
 from decimal import Decimal, InvalidOperation
 
 PCS_PER_DOZEN = 12
@@ -21,6 +22,19 @@ LEGACY_UOM_RENAMES = {"Dozen": UOM_DOZEN, "Nos": UOM_PIECE}
 
 DOZEN_ALIASES = frozenset({"دستة", "دزينة", "dozen", "doz"})
 PIECE_ALIASES = frozenset({"قطعة", "nos", "no", "piece", "pieces", "pcs"})
+
+
+# Telegram channel username rules (DEC-183 review): 5-32 characters, starts
+# with a letter, then letters/digits with single underscores that can never be
+# leading, trailing or doubled. Used by the QR link builder and the Dukkan
+# Guard settings validation so both agree on what is storable.
+TELEGRAM_USERNAME_RE = re.compile(r"(?=.{5,32}$)[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$")
+
+
+def is_valid_telegram_username(username: object) -> bool:
+    """True when ``username`` (optional leading @) is a valid Telegram username."""
+    text = str(username or "").strip().lstrip("@").strip()
+    return bool(text and TELEGRAM_USERNAME_RE.fullmatch(text))
 
 
 def is_dozen_uom(uom: object) -> bool:

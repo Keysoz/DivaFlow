@@ -265,7 +265,8 @@ def test_payment_receipt_shows_before_amount_after_from_decimal() -> None:
     assert "المستحق قبل الدفع" in html and "المستحق بعد الدفع" in html
     assert "telegram_channel_link()" in html and "qr_svg(telegram_url)" in html
     jinja = JINJA.read_text(encoding="utf-8")
-    assert "from rules_engine import payment_balance" in jinja
+    assert "from rules_engine import" in jinja and "payment_balance" in jinja
+    assert "is_valid_telegram_username" in jinja
     assert "tabGL Entry" in jinja
     assert "voucher_no = %s" in jinja
     assert "to_decimal" in jinja

@@ -62,12 +62,16 @@ def test_accepted_warehouse_drives_purchase_row_defaults() -> None:
     assert field["default"] == "المخزن - {abbr}"
 
     events = (GUARD / "events.py").read_text(encoding="utf-8")
-    assert "_accepted_warehouse" in events
     assert "_default_row_warehouses" in events
-    # Purchase Invoice and Purchase Receipt both apply it; Sales Invoice keeps المحل.
+    assert "prepare_stock_entry" in events
+    # Purchase Invoice, Purchase Receipt and Stock Entry apply it; rows already
+    # derived from a Purchase Receipt keep their receipt warehouse.
     assert "_default_row_warehouses(doc)" in events
+    assert 'item.get("purchase_receipt")' in events
+    assert 'frappe.db.get_all(\n\t\t\t"Item",' in events
     hooks = (GUARD / "hooks.py").read_text(encoding="utf-8")
     assert '"dukkan_guard.events.prepare_purchase_receipt"' in hooks
+    assert '"dukkan_guard.events.prepare_stock_entry"' in hooks
     assert "المحل" in events
 
 
@@ -81,6 +85,10 @@ def test_opening_balances_page_exists_and_is_linked() -> None:
     assert 'frappe.pages["dukkan-opening-balances"]' in js
     assert "make_app_page" in js
     assert "dukkan_guard.desk_api.post_opening_balance" in js
+
+    # DEC-183 review: the party-form button mirrors the backend permission.
+    desk_js = (DESK_JS / "dukkan_desk.js").read_text(encoding="utf-8")
+    assert 'frappe.user.has_role("Accounts Manager", "System Manager")' in desk_js
 
     desk = _desk()
     desk_sidebar = next(s for s in desk["custom_sidebars"] if s["module"] == "Dukkan Desk")
@@ -118,11 +126,19 @@ def test_import_template_example_row_carries_a_warehouse() -> None:
 
 
 def test_telegram_username_validation_is_strict_everywhere() -> None:
-    pattern = r"[A-Za-z][A-Za-z0-9_]{4,31}"
+    # The single source of truth lives in rules_engine.units; the helper is
+    # used by both the QR link builder and the settings validation.
+    units = (ROOT / "packages" / "rules-engine" / "src" / "rules_engine" / "units.py").read_text(
+        encoding="utf-8"
+    )
+    assert "TELEGRAM_USERNAME_RE" in units
+    assert "(?=.{5,32}$)[A-Za-z]" in units
     helper = (GUARD / "jinja_methods.py").read_text(encoding="utf-8")
-    assert pattern in helper and "re.fullmatch" in helper
+    assert "is_valid_telegram_username" in helper
+    assert "re.fullmatch" not in helper
     settings_api = (GUARD / "app_settings.py").read_text(encoding="utf-8")
-    assert pattern in settings_api and "re.fullmatch" in settings_api
+    assert "is_valid_telegram_username" in settings_api
+    assert "re.fullmatch" not in settings_api
     # No live (non-delete) WhatsApp-number translation remains.
     config = _config()
     sources = {
@@ -137,6 +153,11 @@ def test_backup_nav_has_a_no_title_area_fallback() -> None:
     nav = (DESK_JS / "dukkan_nav.js").read_text(encoding="utf-8")
     assert "Fallback for pages without a standard page head" in nav
     assert '.querySelector(".page-head")' in nav
+    # The fallback must never attach to the document body (transient-load
+    # duplicates) and stray main-section navs are cleaned up.
+    assert "Never attach to the document body" in nav
+    assert '.querySelectorAll(".layout-main-section > .dukkan-nav")' in nav
+    assert "||\n\t\t\t\tdocument.body" not in nav
     backup = (DESK_JS / "dukkan_backup_center.js").read_text(encoding="utf-8")
     assert "make_app_page" in backup
 

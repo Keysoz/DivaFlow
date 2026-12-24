@@ -86,7 +86,7 @@ class FakeDB:
             return [dict(row) for row in self.installed_apps.values()]
         return []
 
-    def set_value(self, doctype: str, name: Any, fieldname: str, value: Any) -> None:
+    def set_value(self, doctype: str, name: Any, fieldname: str, value: Any, **kwargs: Any) -> None:
         if doctype == "Installed Application":
             if isinstance(name, dict):
                 matches = [

@@ -165,6 +165,7 @@ from rules_engine.units import (
     dozen_to_pieces,
     is_dozen_uom,
     is_piece_uom,
+    is_valid_telegram_username,
     is_whole_dozen,
     pieces_to_dozen,
 )
@@ -262,6 +263,7 @@ __all__ = [
     "dozen_to_pieces",
     "effective_discount_percent",
     "is_whole_dozen",
+    "is_valid_telegram_username",
     "pieces_to_dozen",
     "quantize_money",
     "select_warehouses",

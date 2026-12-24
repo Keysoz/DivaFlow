@@ -1536,6 +1536,10 @@
 	// No fake invoice or stock movement is created.
 	// ------------------------------------------------------------------
 	function add_opening_balance_button(frm, party_type) {
+		// DEC-183 review: mirror the backend Journal Entry create+submit
+		// requirement on the button, so non-accounts users do not land on an
+		// opaque permission error.
+		if (!frappe.user.has_role("Accounts Manager", "System Manager")) return;
 		if (!frm || !frm.doc || is_new(frm)) return;
 		const name_field = party_type === "Customer" ? "customer_name" : "supplier_name";
 		const is_customer = party_type === "Customer";

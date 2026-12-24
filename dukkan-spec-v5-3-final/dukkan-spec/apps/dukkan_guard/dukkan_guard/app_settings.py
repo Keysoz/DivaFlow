@@ -11,11 +11,10 @@ small, auditable surface.
 
 from __future__ import annotations
 
-import re
-
 import frappe
 from frappe import _
 from frappe.utils import flt, get_fullname
+from rules_engine import is_valid_telegram_username
 
 SETUP_ROLES = frozenset({"System Manager"})
 
@@ -283,10 +282,11 @@ def update_app_settings_page(app: str, values: str | dict | None = None) -> dict
 		else:
 			clean = str(raw or "").strip()[:140]
 			if fieldname == "telegram_channel_username":
-				# Telegram username rules: 5-32 chars, starts with a letter, then
-				# letters/digits/underscores. Reject spaces and pasted t.me/ URLs.
+				# Strict Telegram username rules (rules_engine.units): 5-32
+				# chars, starts with a letter, single underscores only. This
+				# rejects spaces and pasted t.me/ URLs alike.
 				bare = clean.lstrip("@")
-				if bare and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", bare):
+				if bare and not is_valid_telegram_username(bare):
 					frappe.throw(
 						_(
 							"Enter only the Telegram channel username (e.g., 'mychannel' or '@mychannel'). No spaces or full URLs."

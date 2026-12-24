@@ -106,7 +106,15 @@ def test_store_channel_username_is_configurable_data_not_code() -> None:
     )
     assert '"telegram_channel_username"' in settings_api
     assert 'lstrip("@")' in settings_api
-    # DEC-183 follow-up: a strict Telegram username pattern (5-32 chars,
-    # letter first) rejects spaces and pasted t.me/ URLs alike.
-    assert r"[A-Za-z][A-Za-z0-9_]{4,31}" in settings_api
-    assert "re.fullmatch" in settings_api
+    # DEC-183 review: both surfaces use the governed rules_engine validator
+    # (single source of truth), never two hand-written regexes.
+    assert "is_valid_telegram_username" in settings_api
+    helper = (ROOT / "apps" / "dukkan_guard" / "dukkan_guard" / "jinja_methods.py").read_text(
+        encoding="utf-8"
+    )
+    assert "is_valid_telegram_username" in helper
+    units = (ROOT / "packages" / "rules-engine" / "src" / "rules_engine" / "units.py").read_text(
+        encoding="utf-8"
+    )
+    assert "def is_valid_telegram_username" in units
+    assert "TELEGRAM_USERNAME_RE" in units

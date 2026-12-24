@@ -947,35 +947,56 @@ def guard_stock_uom_change(doc, method: str | None = None) -> None:
 		)
 
 
-def _accepted_warehouse(item_code: str, company: str = "") -> str:
-	"""The Item's governed Accepted Warehouse, when it exists (DEC-183)."""
-	if not item_code or not frappe.get_meta("Item").has_field("accepted_warehouse"):
-		return ""
-	value = str(frappe.db.get_value("Item", item_code, "accepted_warehouse") or "").strip()
-	if value and frappe.db.exists("Warehouse", value):
-		return value
-	return ""
-
-
 def _default_row_warehouses(doc) -> None:
 	"""Default purchase/stock rows from Item.accepted_warehouse (DEC-183).
 
 	A blank row warehouse, or one still carrying the governed
 	``المخزن - {abbr}`` property default, takes the item's Accepted Warehouse.
-	An explicitly chosen warehouse is never overwritten. Sales Invoice is
-	exempt: it sells from ``المحل`` (see ``validate_sales_invoice``).
+	Rows already derived from a Purchase Receipt keep their receipt warehouse
+	(a receipt-created Purchase Invoice row must not be re-targeted), and an
+	explicitly chosen warehouse is never overwritten. Sales Invoice is exempt:
+	it sells from ``المحل`` (see ``validate_sales_invoice``).
 	"""
 	if getattr(doc.flags, "ignore_dukkan_guard", False):
 		return
 	abbr = str(frappe.get_cached_value("Company", doc.get("company") or "", "abbr") or "")
 	fallback = f"المخزن - {abbr}" if abbr else ""
+	pending: dict[str, str] = {}
+	codes: set[str] = set()
 	for item in doc.get("items") or []:
+		if item.get("purchase_receipt"):
+			# The warehouse came from the receipt line; never re-target it.
+			continue
 		current = str(item.get("warehouse") or "").strip()
 		if current and current != fallback:
 			continue
-		accepted = _accepted_warehouse(str(item.get("item_code") or ""), str(doc.get("company") or ""))
-		if accepted:
-			item.warehouse = accepted
+		code = str(item.get("item_code") or "").strip()
+		if code:
+			pending[code] = str(item.get("warehouse") or "")
+			codes.add(code)
+	if not pending:
+		return
+	accepted: dict[str, str] = {}
+	if frappe.get_meta("Item").has_field("accepted_warehouse"):
+		for row in frappe.db.get_all(
+			"Item",
+			filters={"name": ["in", sorted(codes)]},
+			fields=["name", "accepted_warehouse"],
+			limit_page_length=0,
+		):
+			warehouse = str(row.get("accepted_warehouse") or "").strip()
+			if warehouse and frappe.db.exists("Warehouse", warehouse):
+				accepted[str(row.get("name"))] = warehouse
+	for item in doc.get("items") or []:
+		if item.get("purchase_receipt"):
+			continue
+		current = str(item.get("warehouse") or "").strip()
+		if current and current != fallback:
+			continue
+		code = str(item.get("item_code") or "").strip()
+		target = accepted.get(code) or ""
+		if target:
+			item.warehouse = target
 		elif not current:
 			item.warehouse = str(doc.get("set_warehouse") or fallback or "")
 
@@ -983,6 +1004,43 @@ def _default_row_warehouses(doc) -> None:
 def prepare_purchase_receipt(doc, method: str | None = None) -> None:
 	"""Purchase Receipt rows default to each Item's Accepted Warehouse (DEC-183)."""
 	_default_row_warehouses(doc)
+
+
+def prepare_stock_entry(doc, method: str | None = None) -> None:
+	"""Material Receipt rows default to each Item's Accepted Warehouse (DEC-183).
+
+	Only a row with no source and no target warehouse is touched (the classic
+	manual Material Receipt). Material Transfer/Issue rows have an explicit
+	from/to warehouse and are never rewritten.
+	"""
+	if getattr(doc.flags, "ignore_dukkan_guard", False):
+		return
+	if str(doc.get("stock_entry_type") or "") != "Material Receipt":
+		return
+	pending: dict[str, str] = {}
+	for item in doc.get("items") or []:
+		if item.get("s_warehouse") or item.get("t_warehouse"):
+			continue
+		code = str(item.get("item_code") or "").strip()
+		if code:
+			pending[code] = str(item.get("t_warehouse") or "")
+	if not pending:
+		return
+	accepted: dict[str, str] = {}
+	if frappe.get_meta("Item").has_field("accepted_warehouse"):
+		for row in frappe.db.get_all(
+			"Item",
+			filters={"name": ["in", sorted(pending)]},
+			fields=["name", "accepted_warehouse"],
+			limit_page_length=0,
+		):
+			warehouse = str(row.get("accepted_warehouse") or "").strip()
+			if warehouse and frappe.db.exists("Warehouse", warehouse):
+				accepted[str(row.get("name"))] = warehouse
+	for item in doc.get("items") or []:
+		if item.get("s_warehouse") or item.get("t_warehouse"):
+			continue
+		item.t_warehouse = accepted.get(str(item.get("item_code") or "").strip()) or item.get("t_warehouse")
 
 
 def prepare_purchase_invoice(doc, method: str | None = None) -> None:

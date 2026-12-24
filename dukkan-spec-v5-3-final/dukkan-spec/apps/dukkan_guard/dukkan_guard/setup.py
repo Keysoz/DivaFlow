@@ -327,7 +327,7 @@ def cleanup_stale_user_timezones() -> dict:
 		limit_page_length=0,
 	)
 	for row in users:
-		frappe.db.set_value("User", row.name, "time_zone", target)
+		frappe.db.set_value("User", row.name, "time_zone", target, update_modified=False)
 	defaults = frappe.db.get_all(
 		"DefaultValue",
 		filters={"defkey": "time_zone", "defvalue": ["!=", target]},
@@ -335,7 +335,7 @@ def cleanup_stale_user_timezones() -> dict:
 		limit_page_length=0,
 	)
 	for row in defaults:
-		frappe.db.set_value("DefaultValue", row.name, "defvalue", target)
+		frappe.db.set_value("DefaultValue", row.name, "defvalue", target, update_modified=False)
 	if users or defaults:
 		frappe.db.commit()
 		for row in users:

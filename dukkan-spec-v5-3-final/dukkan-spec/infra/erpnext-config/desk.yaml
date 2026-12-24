@@ -1379,9 +1379,6 @@ workspaces:
     shortcut_name: Telegram settings
     col: 3
   - type: shortcut
-    shortcut_name: Backup Center
-    col: 3
-  - type: shortcut
     shortcut_name: Opening Balances
     col: 3
   - type: spacer
@@ -1423,10 +1420,6 @@ workspaces:
     type: Page
     link_to: dukkan-telegram-settings
     icon: send
-  - label: Backup Center
-    type: Page
-    link_to: dukkan-backup-center
-    icon: archive
   - label: Opening Balances
     type: Page
     link_to: dukkan-opening-balances
@@ -1482,11 +1475,6 @@ workspaces:
     link_type: Page
     link_to: dukkan-telegram-settings
     icon: send
-  - type: Link
-    label: Backup Center
-    link_type: Page
-    link_to: dukkan-backup-center
-    icon: archive
   - type: Link
     label: Opening Balances
     link_type: Page

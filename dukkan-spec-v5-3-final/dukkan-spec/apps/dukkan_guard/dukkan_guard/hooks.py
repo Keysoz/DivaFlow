@@ -363,3 +363,6 @@ awesomebar_search = ["dukkan_guard.desk_api.awesomebar_search"]
 override_doctype_class = {
 	"Report": "dukkan_guard.report_override.DukkanReport",
 }
+custom_routes = {
+	"/desk/dukkan-backup-center": "dukkan_guard.backup_center_page.backup_center_page",
+}

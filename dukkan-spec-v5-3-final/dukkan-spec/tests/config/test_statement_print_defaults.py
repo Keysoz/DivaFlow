@@ -176,6 +176,27 @@ def test_journal_rows_use_only_real_journal_entry_fields() -> None:
     assert "SECTION_JOURNAL" in journal
 
 
+def test_statement_templates_have_no_line_comments_in_js_blocks() -> None:
+    """Frappe microtemplate strips newlines before compiling, so a ``//``
+    comment inside a {% %} block comments out the rest of the block.
+
+    The customer statement failed to compile at all (its JE branch comment
+    swallowed the closing ``});`` of the forEach) and the supplier statement
+    lost every definition after its first comment. Only /* */ comments are
+    safe in these templates.
+    """
+    import re
+
+    files = [*TEMPLATES.values(), "party_statement_print.html", "dukkan_report.html"]
+    for filename in files:
+        html = (FORMAT_DIR / filename).read_text(encoding="utf-8")
+        for block in re.findall(r"\{%(.*?)%\}", html, re.S):
+            # Drop string literals so URLs like https://t.me/ do not count.
+            code = re.sub(r'"[^"\n]*"', '""', block)
+            code = re.sub(r"'[^'\n]*'", "''", code)
+            assert "//" not in code, f"{filename}: line comment in JS block: {code[:120]!r}"
+
+
 def test_dukkan_low_stock_has_a_report_print_format() -> None:
     """DEC-142: our own script report prints with the shared Dukkan template,
     named exactly like the report so Frappe picks it as the default."""

@@ -570,8 +570,8 @@ var supplier_phone = meta.party_phone || "";
 var supplier_email = meta.party_email || "";
 var party_territory = meta.party_territory || "";
 var invalidRange = Boolean(from_date && to_date && String(from_date) > String(to_date));
-// Supplier GL terms: the Payable account is credit-normal, so the report's
-// opening balance (the amount owed to the supplier) is a GL credit balance.
+/* Supplier GL terms: the Payable account is credit-normal, so the report opening
+   balance (the amount owed to the supplier) is a GL credit balance. */
 var opening_net = meta.combined ? flt(meta.opening_balance || 0) : -flt(meta.opening_balance || 0);
 var opening_debit = Math.max(opening_net, 0);
 var opening_credit = Math.max(-opening_net, 0);
@@ -638,8 +638,8 @@ rows.forEach(function (row) {
 		var noteRefs = isCustomerSide ? custInvoiceRefs : suppInvoiceRefs;
 		if (row.document && !seen(noteRefs, row.document)) noteRefs.push(row.document);
 	} else if (row.section === "journal") {
-		// DEC-183: opening balance Journal Entry lines affect the running
-		// balance and period totals exactly like the GL movement.
+		/* DEC-183: opening balance Journal Entry lines affect the running
+		   balance and period totals exactly like the GL movement. */
 		var jeDebit = flt(row.base_debit != null ? row.base_debit : row.debit || 0);
 		var jeCredit = flt(row.base_credit != null ? row.base_credit : row.credit || 0);
 		period_debit += jeDebit;
@@ -692,8 +692,8 @@ function esc(value) {
 	return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
 }
 function telegram_channel_link() {
-	// Telegram channel QR (DEC-183) - targets the STORE Telegram channel.
-	// The owner enters only the username; the app builds https://t.me/<username>.
+	/* Telegram channel QR (DEC-183): targets the STORE Telegram channel. The
+	   owner enters only the username; the app builds the t.me link from it. */
 	var channel = String(meta.telegram_channel_username || "").trim().replace(/^@+/, "");
 	if (!channel || /\s/.test(channel) || channel.indexOf("http") === 0) return "";
 	return "https://t.me/" + channel;

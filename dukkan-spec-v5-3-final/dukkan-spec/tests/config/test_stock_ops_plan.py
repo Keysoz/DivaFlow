@@ -121,10 +121,10 @@ def test_labels_quantity_and_page_size() -> None:
     assert "dukkan-ops-label-qty" in js
     assert "dukkan-ops-label-size" in js
     assert "@page { size: " in js
-    # DEC-175 fix: each price variant (Dozen/Nos) prints the barcode whose
+    # DEC-175 fix: each price variant (دستة/قطعة) prints the barcode whose
     # UOM matches it, falling back to the first; the card width follows the
     # chosen label size so 38mm does not overflow a 58mm card.
-    assert "b.uom === variant.match_uom" in js
+    assert "variant.match_uom.indexOf(b.uom) !== -1" in js
     assert "style=\"width:' + esc(label_size)" in js
     src = _api()
     assert "qty_by_code" in src

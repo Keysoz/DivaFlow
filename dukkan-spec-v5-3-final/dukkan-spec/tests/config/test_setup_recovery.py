@@ -149,6 +149,10 @@ class FakeFrappe(types.ModuleType):
 
         self._ = lambda text: text
         self.throw = self._throw
+        self.whitelist = lambda *args, **kwargs: lambda fn: fn
+        self.parse_json = lambda value: (
+            __import__("json").loads(value) if isinstance(value, str) else value
+        )
         self.log_error = lambda **kwargs: self.errors.append(kwargs)
         self.get_traceback = lambda: "traceback"
         self.get_doc = self._get_doc
@@ -202,6 +206,7 @@ def setup_module(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
         ("desk.yaml", "workspaces: []\n"),
         ("apply_desk.py", "raise SystemExit(0)\n"),
         ("migrate_record_names.py", "raise SystemExit(0)\n"),
+        ("migrate_uom_arabic.py", "raise SystemExit(0)\n"),
     ):
         (tmp_path / name).write_text(content, encoding="utf-8")
     monkeypatch.setenv("DUKKAN_CONFIG_PATH", str(config))
@@ -211,6 +216,7 @@ def setup_module(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Any:
     monkeypatch.setenv(
         "DUKKAN_MIGRATE_RECORD_NAMES_PATH", str(tmp_path / "migrate_record_names.py")
     )
+    monkeypatch.setenv("DUKKAN_MIGRATE_UOM_PATH", str(tmp_path / "migrate_uom_arabic.py"))
 
     fake = FakeFrappe()
     utils = types.ModuleType("frappe.utils")
@@ -304,6 +310,16 @@ def test_prepare_first_run_queues_record_migration_with_the_company(setup_module
     assert kwargs["abbr"] == "TC"
     assert result["record_names"] == "queued"
 
+    uom_migration = [
+        entry
+        for entry in setup_module.fake.enqueued
+        if entry[0] == ("dukkan_guard.setup.migrate_uom_job",)
+    ]
+    assert len(uom_migration) == 1
+    assert uom_migration[0][1]["job_id"] == setup_module.UOM_JOB_ID
+    assert uom_migration[0][1]["deduplicate"] is True
+    assert result["uom_migration"] == "queued"
+
 
 def test_prepare_first_run_skips_record_migration_before_the_wizard(setup_module: Any) -> None:
     fake = setup_module.fake
@@ -315,6 +331,7 @@ def test_prepare_first_run_skips_record_migration_before_the_wizard(setup_module
 
     assert fake.enqueued == []
     assert result["record_names"] == "skipped"
+    assert result["uom_migration"] == "skipped"
 
 
 def test_record_migration_job_succeeds_and_retries_transient_errors(
@@ -487,7 +504,7 @@ def test_apply_configuration_runs_desk_even_when_config_fails(
 
     result = setup_module.apply_configuration("Test Co", "TC")
 
-    assert calls == ["Record names", "Configuration", "Desk layout"]
+    assert calls == ["Record names", "UOM migration", "Configuration", "Desk layout"]
     assert result["status"] == "partial"
     assert result["step"] == "config"
     status = setup_module.get_config_status()
@@ -511,7 +528,7 @@ def test_apply_configuration_reports_ok_when_both_steps_pass(
 
     result = setup_module.apply_configuration("Test Co", "TC")
 
-    assert calls == ["Record names", "Configuration", "Desk layout"]
+    assert calls == ["Record names", "UOM migration", "Configuration", "Desk layout"]
     assert result["status"] == "ok"
     assert setup_module.get_config_status()["status"] == "ok"
 
@@ -540,6 +557,29 @@ def test_apply_configuration_stops_before_config_when_record_migration_fails(
     assert "Migration blocked" in result["error"]
 
 
+def test_apply_configuration_stops_before_config_when_uom_migration_fails(
+    setup_module: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    configured_site(setup_module)
+    calls: list[str] = []
+
+    def fake_run(script: Path, arguments: list[str], env: dict[str, str], timeout: int, label: str):
+        calls.append(label)
+        if label == "UOM migration":
+            return completed(2, "UOM migration failed"), ""
+        return completed(0, "ok"), ""
+
+    monkeypatch.setattr(setup_module, "_run_script", fake_run)
+    monkeypatch.setattr(setup_module, "ensure_api_credentials", lambda: {"status": "unchanged"})
+
+    result = setup_module.apply_configuration("Test Co", "TC")
+
+    assert calls == ["Record names", "UOM migration", "Desk layout"]
+    assert result["status"] == "partial"
+    assert result["step"] == "migration"
+    assert "UOM migration failed" in result["error"]
+
+
 # --- desk layout exists before the wizard -----------------------------------
 
 
@@ -557,7 +597,7 @@ def test_desk_repair_migrates_record_names_when_configured(
     monkeypatch.setattr(setup_module, "ensure_api_credentials", lambda: {"status": "unchanged"})
 
     assert setup_module.repair_desk_layout_if_configured()["status"] == "ok"
-    assert calls == ["Record names", "Desk layout"]
+    assert calls == ["Record names", "UOM migration", "Desk layout"]
 
 
 def test_desk_repair_stops_when_record_migration_fails(

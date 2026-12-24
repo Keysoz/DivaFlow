@@ -11,6 +11,8 @@ small, auditable surface.
 
 from __future__ import annotations
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import flt, get_fullname
@@ -22,7 +24,7 @@ SETUP_ROLES = frozenset({"System Manager"})
 # editable from a Desk page.
 GUARD_SETTINGS_FIELDS = (
 	"enabled",
-	"whatsapp_number",
+	"telegram_channel_username",
 	"discount_cashier_limit_pct",
 	"discount_manager_limit_pct",
 	"enforce_moq",
@@ -280,8 +282,19 @@ def update_app_settings_page(app: str, values: str | dict | None = None) -> dict
 				frappe.throw(_("The discount limit must be between 0 and 100."), frappe.ValidationError)
 		else:
 			clean = str(raw or "").strip()[:140]
-			if fieldname == "whatsapp_number" and len(clean) > 40:
-				frappe.throw(_("The WhatsApp number is too long."), frappe.ValidationError)
+			if fieldname == "telegram_channel_username":
+				# Telegram username rules: 5-32 chars, starts with a letter, then
+				# letters/digits/underscores. Reject spaces and pasted t.me/ URLs.
+				bare = clean.lstrip("@")
+				if bare and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", bare):
+					frappe.throw(
+						_(
+							"Enter only the Telegram channel username (e.g., 'mychannel' or '@mychannel'). No spaces or full URLs."
+						),
+						frappe.ValidationError,
+					)
+				# The QR/link builder always adds https://t.me/; store the bare username.
+				clean = bare
 		if doc.get(fieldname) != clean:
 			doc.set(fieldname, clean)
 			changed.append(fieldname)

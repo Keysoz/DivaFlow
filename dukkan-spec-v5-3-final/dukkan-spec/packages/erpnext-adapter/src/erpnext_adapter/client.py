@@ -100,7 +100,7 @@ class ErpNextClient:
         return item
 
     def get_price_list_rate(
-        self, item_code: str, price_list: str, uom: str = "Dozen"
+        self, item_code: str, price_list: str, uom: str = "دستة"
     ) -> Decimal | None:
         filters = [
             ["item_code", "=", item_code],

@@ -23,7 +23,7 @@ from cloud_api.i18n import t
 from cloud_api.models import StockAlert, utcnow
 from cloud_api.schemas import GatewayStockItem, StockAlertOut, StockCheckOut
 from rules_engine import should_alert
-from rules_engine.units import pieces_to_dozen
+from rules_engine.units import is_dozen_uom, pieces_to_dozen
 
 # Telegram caps a message at 4096 characters; a short list is also easier to act
 # on. The rest is summarised rather than dropped silently.
@@ -45,14 +45,14 @@ def _number(value: Decimal) -> str:
 
 
 def _dozens(qty: str, stock_uom: str) -> str:
-    """Show a quantity in Dozens, whatever the item's stock UOM is."""
+    """Show a quantity in دستة, whatever the item's stock UOM is."""
     return format_dozens(qty, stock_uom)
 
 
 def format_dozens(qty: str, stock_uom: str) -> str:
-    """Render a stored quantity as Dozens text (``120`` Nos becomes ``10``)."""
+    """Render a stored quantity as دستة text (``120`` قطعة becomes ``10``)."""
     value = Decimal(qty)
-    if stock_uom == "Dozen":
+    if is_dozen_uom(stock_uom):
         return _number(value)
     return _number(pieces_to_dozen(value))
 

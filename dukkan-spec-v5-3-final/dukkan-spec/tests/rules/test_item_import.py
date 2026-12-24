@@ -73,7 +73,7 @@ def test_valid_row_gets_default_group_and_decimal_strings() -> None:
     assert valid[0]["buying_price"] == "120.50"
     assert valid[0]["opening_qty"] == "0"
     assert valid[0]["catalog_code"] == ""
-    assert valid[0]["uom"] == "Dozen"
+    assert valid[0]["uom"] == "دستة"
 
 
 def test_duplicate_catalog_codes_are_allowed_but_exact_repeats_flagged() -> None:
@@ -127,9 +127,9 @@ def test_uom_column_defaults_to_dozen_and_nos_converts_to_dozen() -> None:
     valid, errors = validate_import_rows(rows, GROUPS)
     assert errors == []
     assert [(row["uom"], row["opening_qty"]) for row in valid] == [
-        ("Dozen", "5"),
-        ("Nos", "2"),
-        ("Dozen", "3"),
+        ("دستة", "5"),
+        ("قطعة", "2"),
+        ("دستة", "3"),
     ]
     # Prices stay per Dozen regardless of the opening-quantity UOM.
     assert all(row["selling_price"] == "144" for row in valid)
@@ -144,4 +144,4 @@ def test_invalid_uom_is_a_line_error() -> None:
         GROUPS,
     )
     assert errors == [{"line": 2, "code": "invalid_uom", "field": "uom"}]
-    assert valid[0]["uom"] == "Nos" and valid[0]["opening_qty"] == "1"
+    assert valid[0]["uom"] == "قطعة" and valid[0]["opening_qty"] == "1"

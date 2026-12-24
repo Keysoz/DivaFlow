@@ -39,7 +39,7 @@
 {% set logo = frappe.db.get_value("Company", company, "company_logo") %}
 {% set balance = payment_balance_summary(doc) %}
 {% set qr_text = company ~ "|Payment Entry|" ~ doc.name ~ "|" ~ doc.get_formatted("paid_amount") ~ "|" ~ doc.get_formatted("posting_date") ~ "|" ~ (doc.party_name or doc.party or "") %}
-{% set wa_link = whatsapp_link() %}
+{% set telegram_url = telegram_channel_link() %}
 <div class="dukkan-print" dir="rtl" lang="ar">
 <div class="header">
   <div class="brand">
@@ -88,7 +88,7 @@
     </table>
   </div>
   <div class="qr-card">{{ qr_svg(qr_text) }}<div class="cap">امسح للتحقق<span class="en">Scan to verify</span></div></div>
-  {% if wa_link %}<div class="qr-card">{{ qr_svg(wa_link) }}<div class="cap">راسلنا<span class="en">Message us</span></div></div>{% endif %}
+  {% if telegram_url %}<div class="qr-card">{{ qr_svg(telegram_url) }}<div class="cap">قناتنا على تيليجرام<span class="en">Telegram Channel</span></div></div>{% endif %}
 </div>
 
 <div class="footer"><div>شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة {{ company }}<span class="en">Issued by {{ company }}</span></div></div>

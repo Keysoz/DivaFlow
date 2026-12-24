@@ -3,8 +3,10 @@
 
 The Item form is the source of truth (DEC-100): `standard_rate` feeds the
 Arabic selling price list (`بيع قياسي`) and `custom_wholesale_price` feeds
-the wholesale list (`جملة`), each as a Dozen row plus its Dozen/12 Nos row
-(DEC-170 Arabic record names). The save hooks in `dukkan_guard.events`
+the wholesale list (`جملة`), each as a دستة row plus its دستة/12 قطعة row
+(DEC-170 Arabic record names; DEC-183 canonical Arabic UOMs, with legacy
+دستة/قطعة rows matched as aliases until migrate_uom_arabic.py renames them).
+The save hooks in `dukkan_guard.events`
 maintain rows for items saved through the Desk, but rows written before a
 list existed are never backfilled — this script closes that gap
 idempotently.
@@ -36,6 +38,9 @@ CENT = Decimal("0.01")
 PCS_PER_DOZEN = Decimal(12)
 STANDARD = "بيع قياسي"
 WHOLESALE = "جملة"
+UOM_DOZEN = "دستة"
+UOM_PIECE = "قطعة"
+LEGACY_UOM_ALIASES = {"Dozen": UOM_DOZEN, "Nos": UOM_PIECE}
 
 
 def _money(value: Any) -> Decimal:
@@ -55,7 +60,14 @@ def plan_item_prices(
     items: list[dict[str, Any]], existing: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     """Item Price rows to create/update so both tiers mirror the Item."""
-    current = {(row["item_code"], row["price_list"], row["uom"]): row for row in existing}
+    current = {
+        (
+            row["item_code"],
+            row["price_list"],
+            LEGACY_UOM_ALIASES.get(str(row["uom"]), row["uom"]),
+        ): row
+        for row in existing
+    }
     plan: list[dict[str, Any]] = []
     for item in items:
         code = str(item["item_code"])
@@ -67,8 +79,8 @@ def plan_item_prices(
             if dozen_rate <= 0:
                 continue
             for uom, rate in (
-                ("Dozen", dozen_rate),
-                ("Nos", _money(dozen_rate / PCS_PER_DOZEN)),
+                (UOM_DOZEN, dozen_rate),
+                (UOM_PIECE, _money(dozen_rate / PCS_PER_DOZEN)),
             ):
                 row = current.get((code, price_list, uom))
                 if row is None:
@@ -167,7 +179,7 @@ def main() -> int:
             if row["action"] == "create":
                 response = client.post("/api/resource/Item Price", json=payload)
                 if not response.is_success:
-                    # Inserting the Dozen row auto-creates its Nos row via
+                    # Inserting the دستة row auto-creates its قطعة row via
                     # the Item Price hooks; a duplicate here means the row
                     # now exists. The re-plan below verifies the rate.
                     if "ItemPriceDuplicateItem" in response.text:

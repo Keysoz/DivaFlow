@@ -58,7 +58,7 @@ def payload(item: str, qty: float, rate: float) -> dict[str, Any]:
         "plc_conversion_rate": 1,
         "remarks": "E-14c FEFO test",
         "items": [
-            {"item_code": item, "qty": qty, "uom": "Nos", "warehouse": WAREHOUSE, "rate": rate}
+            {"item_code": item, "qty": qty, "uom": "قطعة", "warehouse": WAREHOUSE, "rate": rate}
         ],
         "payments": [{"mode_of_payment": "Cash", "amount": qty * rate}],
     }

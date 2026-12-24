@@ -2,7 +2,7 @@
 """Checks for the staff Product Info page endpoint (DEC-95).
 
 Resolves an item by code and by barcode, and checks the card fields: name,
-group, barcode, image, Standard Selling Dozen/Nos prices, total stock and the
+group, barcode, image, Standard Selling دستة/قطعة prices, total stock and the
 warehouse breakdown.
 
 Usage:
@@ -78,12 +78,12 @@ def main() -> None:
     expect("item group is returned", bool(item.get("item_group")), item)
     expect("barcode is returned", bool(item.get("barcode")), item.get("barcode"))
     expect(
-        "Standard Selling Dozen price is returned",
+        "Standard Selling دستة price is returned",
         item.get("price_dozen") is not None,
         item.get("price_dozen"),
     )
     expect(
-        "Standard Selling Nos price is returned",
+        "Standard Selling قطعة price is returned",
         item.get("price_nos") is not None,
         item.get("price_nos"),
     )
@@ -109,7 +109,7 @@ def main() -> None:
             "item_code": IMAGE_ITEM,
             "item_name": f"Product Info {STAMP}",
             "item_group": "Accessories",
-            "stock_uom": "Nos",
+            "stock_uom": "قطعة",
             "is_stock_item": 1,
             "image": "/files/test-product.png",
             "standard_rate": 120,

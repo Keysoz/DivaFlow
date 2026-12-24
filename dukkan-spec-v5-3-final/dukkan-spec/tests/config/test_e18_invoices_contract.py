@@ -1,9 +1,9 @@
 """E-18 wiring contracts (DEC-149): Ops Invoices screen + Message-us QR.
 
 Pins the governed sharing list endpoint, the Desk page, and the
-Message-us QR on every customer-facing print format. The QR must encode
-the STORE number (dukkan_guard Jinja whatsapp_link / report meta), never
-the party's own phone.
+Telegram-channel QR on customer-facing prints (DEC-183). The QR must encode
+the STORE channel (dukkan_guard Jinja telegram_channel_link / report meta),
+never the party's own phone.
 """
 
 from __future__ import annotations
@@ -59,23 +59,27 @@ def test_invoices_page_wiring() -> None:
     assert "</td><td></td></tr>" in renderer
 
 
-def test_statement_meta_carries_the_store_whatsapp_link() -> None:
+def test_statement_meta_carries_the_store_telegram_channel() -> None:
     source = STATEMENT_PY.read_text(encoding="utf-8")
-    assert "def _store_whatsapp_link" in source
-    assert "from dukkan_guard.jinja_methods import whatsapp_link" in source
-    assert '"store_whatsapp_link": _store_whatsapp_link()' in source
+    assert "def _store_telegram_channel_username" in source
+    assert "from dukkan_guard.jinja_methods import store_telegram_channel_username" in source
+    assert '"telegram_channel_username": _store_telegram_channel_username()' in source
+    assert "whatsapp" not in source.lower()
 
 
-def test_supplier_statement_qr_uses_the_store_number() -> None:
+def test_supplier_statement_qr_uses_the_store_channel_not_the_party_phone() -> None:
     supplier = SUPPLIER_STATEMENT.read_text(encoding="utf-8")
-    # Regression pin: the QR must not encode the party's own phone; the
-    # card targets the store number supplied in report meta (ENH-C-09).
-    assert "meta.store_whatsapp_link" in supplier
-    assert "meta.party_phone" not in supplier.split("function whatsapp_link")[1].split("}")[0]
-    # Deliberate DEC-97 exclusions stay excluded (pinned in
-    # test_message_us_qr.py): purchase documents are internal and the
-    # GL-ledger customer statement carries no QR card.
+    # Regression pin: the QR targets the store Telegram channel supplied in
+    # report meta, never the party's own phone (DEC-183).
+    assert "meta.telegram_channel_username" in supplier
+    helper = supplier.split("function telegram_channel_link")[1].split("}")[0]
+    assert "meta.party_phone" not in helper
+    assert "https://t.me/" in helper
+    # Deliberate exclusions stay excluded (pinned in test_message_us_qr.py):
+    # purchase documents are internal and the customer statement has no QR card.
     customer = CUSTOMER_STATEMENT.read_text(encoding="utf-8")
     assert "qr-card" not in customer
     for path in PURCHASE_FORMATS:
-        assert "whatsapp_link" not in path.read_text(encoding="utf-8"), path
+        text = path.read_text(encoding="utf-8")
+        assert "telegram_channel_link" not in text, path
+        assert "whatsapp_link" not in text, path

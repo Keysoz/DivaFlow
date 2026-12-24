@@ -2,39 +2,37 @@
 
 import io
 import re
-from urllib.parse import quote
 
 import frappe  # type: ignore[import-not-found]
 import pyqrcode
 from rules_engine import payment_balance, quantize_money, to_decimal
 
-from dukkan_guard.share import _normalize_phone
 
-# Seed number for the store's WhatsApp (P0-07). It lives in Dukkan Guard Settings
-# so the owner can rotate it without code; this is only a last-resort fallback.
-DEFAULT_WHATSAPP = "201119595715"
-MESSAGES = {
-	"ar": "مرحبًا، أود الاستفسار عن منتجاتكم.",
-	"en": "Hello, I would like to ask about your products.",
-}
+def store_telegram_channel_username() -> str:
+	"""The store Telegram channel username from Dukkan Guard Settings.
 
-
-def store_whatsapp_number() -> str:
-	"""The store WhatsApp number from Dukkan Guard Settings, normalized for wa.me."""
+	The owner enters only the username (optionally with a leading @); the app
+	constructs the https://t.me/<username> link for the QR (DEC-183). Blank or
+	malformed values return an empty string so no QR card prints.
+	"""
 	try:
-		value = frappe.db.get_single_value("Dukkan Guard Settings", "whatsapp_number")
+		value = frappe.db.get_single_value("Dukkan Guard Settings", "telegram_channel_username")
 	except Exception:  # pragma: no cover - defensive when no site/db is connected
 		value = None
-	return _normalize_phone(str(value or DEFAULT_WHATSAPP))
-
-
-def whatsapp_link(language: str = "ar") -> str:
-	"""The click-to-chat link printed as the Message-us QR (ENH-C-09)."""
-	number = store_whatsapp_number()
-	if not number:
+	username = str(value or "").strip().lstrip("@").strip()
+	# A Telegram username is 5-32 chars: a letter, then letters/digits/underscores.
+	# Anything else (spaces, a pasted t.me/ URL, slashes, dots) prints no card.
+	if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", username):
 		return ""
-	message = MESSAGES["en" if str(language).lower().startswith("en") else "ar"]
-	return f"https://wa.me/{number}?text={quote(message)}"
+	return username
+
+
+def telegram_channel_link() -> str:
+	"""The Telegram channel link printed as the QR (DEC-183)."""
+	username = store_telegram_channel_username()
+	if not username:
+		return ""
+	return f"https://t.me/{username}"
 
 
 def qr_svg(text: str) -> str:

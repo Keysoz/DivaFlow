@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 import frappe  # type: ignore[import-not-found]
 from frappe import _
-from rules_engine import PRICE_LIST_SELLING
+from rules_engine import PRICE_LIST_SELLING, UOM_DOZEN, UOM_PIECE, canonical_uom
 from rules_engine.item_identity import pick_catalog_match
 from werkzeug.wrappers import Response
 
@@ -76,11 +76,17 @@ def _item_card(item_code: str) -> dict[str, Any]:
 		fields=["uom", "price_list_rate"],
 		limit_page_length=0,
 	)
-	price_by_uom = {str(row.uom): float(row.price_list_rate or 0) for row in prices}
-	price_dozen = price_by_uom.get("Dozen")
-	price_nos = price_by_uom.get("Nos")
+	# Canonical Arabic UOM rows are preferred; legacy Dozen/Nos rows from
+	# older sites are folded in through canonical_uom.
+	price_by_uom: dict[str, float] = {}
+	for row in prices:
+		key = canonical_uom(row.uom)
+		if key and key not in price_by_uom:
+			price_by_uom[key] = float(row.price_list_rate or 0)
+	price_dozen = price_by_uom.get(UOM_DOZEN)
+	price_nos = price_by_uom.get(UOM_PIECE)
 	if price_nos is None and price_dozen:
-		# Older items may only carry the Dozen row; show the per-piece price.
+		# Older items may only carry the دستة row; show the per-piece price.
 		price_nos = round(price_dozen / 12, 2)
 
 	bins = frappe.get_all(

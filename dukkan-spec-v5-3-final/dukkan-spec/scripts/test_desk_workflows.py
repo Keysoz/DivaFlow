@@ -4,20 +4,21 @@
 Runs against the disposable dev site. Covers the server half of the Desk layer:
 
 1. Item creation the standard way: blank barcode auto-generates an internal
-   EAN-13; Standard Selling prices per Dozen and Nos are written.
+   EAN-13; Standard Selling prices per دستة and قطعة are written.
 2. Item dialog backend: item + submitted opening-stock reconciliation; the
    entered opening stock and valuation stay on the Item, and the Buying and
    Wholesale prices (DEC-100 amendment) are kept on the Item with their
    Standard Buying / Wholesale Item Price rows.
 3. Global search: Item code/name/group/barcode, Customer/Supplier phone, invoice id.
-4. Purchase Receipt submit -> draft Purchase Invoice + draft Material Transfer to
-   Stores - DD (the owner submits both manually).
+4. Purchase Receipt submit -> NO automatic Purchase Invoice (DEC-183); a draft
+   Material Transfer to Stores - DD only (the owner submits it manually, and
+   creates the Purchase Invoice explicitly).
 5. Sales Invoice Pay: partial then full, Cash, nothing paid before the click.
 6. Document "Add New Item": the item is created without an opening
    reconciliation; the document line moves the stock (DEC-100).
 7. Opening stock typed after the item exists is posted once, and a second save
    does not post it again (DEC-100).
-8. A Dozen Item Price always gains a Nos row equal to Dozen / 12, whatever the
+8. A دستة Item Price always gains a قطعة row equal to دستة / 12, whatever the
    price list, and the Item-form price fields follow (DEC-100).
 
 Usage:
@@ -151,7 +152,7 @@ def test_standard_item() -> str:
             "item_code": TEST_ITEM,
             "item_name": f"Desk Test {STAMP}",
             "item_group": "Accessories",
-            "stock_uom": "Nos",
+            "stock_uom": "قطعة",
             "is_stock_item": 1,
             "standard_rate": 1200,
             "custom_barcode": "",
@@ -166,17 +167,15 @@ def test_standard_item() -> str:
         barcode,
     )
     expect(
-        "stock UOM is Dozen and buying/selling UOM is Dozen (DEC-96)",
-        doc["stock_uom"] == "Dozen"
-        and doc["purchase_uom"] == "Dozen"
-        and doc["sales_uom"] == "Dozen",
+        "stock UOM is دستة and buying/selling UOM is دستة (DEC-96)",
+        doc["stock_uom"] == "دستة" and doc["purchase_uom"] == "دستة" and doc["sales_uom"] == "دستة",
         doc.get("stock_uom"),
     )
     prices = item_prices(item_code)
     expect(
-        "Standard Selling prices exist per Dozen and per Nos",
-        any(row["price_list"] == "Standard Selling" and row["uom"] == "Dozen" for row in prices)
-        and any(row["price_list"] == "Standard Selling" and row["uom"] == "Nos" for row in prices),
+        "Standard Selling prices exist per دستة and per قطعة",
+        any(row["price_list"] == "Standard Selling" and row["uom"] == "دستة" for row in prices)
+        and any(row["price_list"] == "Standard Selling" and row["uom"] == "قطعة" for row in prices),
         prices,
     )
 
@@ -186,7 +185,7 @@ def test_standard_item() -> str:
             "item_code": item_code,
             "item_name": "Duplicate",
             "item_group": "Accessories",
-            "stock_uom": "Nos",
+            "stock_uom": "قطعة",
             "is_stock_item": 1,
         },
     )
@@ -229,12 +228,12 @@ def test_opening_stock_item() -> None:
         fields='["actual_qty","valuation_rate"]',
     )
     expect(
-        "the item has 2 Dozen at Stores - DD",
+        "the item has 2 دستة at Stores - DD",
         bins and abs(float(bins[0]["actual_qty"]) - 2.0) < 0.001,
         bins,
     )
     expect(
-        "valuation is the buying price per Dozen",
+        "valuation is the buying price per دستة",
         bins and abs(float(bins[0]["valuation_rate"]) - 900.0) < 0.01,
         bins,
     )
@@ -247,7 +246,7 @@ def test_opening_stock_item() -> None:
     wholesale = item_prices(result["item_code"])
     expect(
         "the Wholesale price list is written",
-        any(row["price_list"] == "Wholesale" and row["uom"] == "Dozen" for row in wholesale),
+        any(row["price_list"] == "Wholesale" and row["uom"] == "دستة" for row in wholesale),
         wholesale,
     )
     expect(
@@ -278,16 +277,16 @@ def test_opening_stock_item() -> None:
     )
     prices = item_prices(result["item_code"])
     expect(
-        "the Wholesale price has its per-Nos row (Dozen / 12)",
+        "the Wholesale price has its per-قطعة row (دستة / 12)",
         any(
             row["price_list"] == "Wholesale"
-            and row["uom"] == "Dozen"
+            and row["uom"] == "دستة"
             and abs(float(row["price_list_rate"]) - 1000.0) < 0.01
             for row in prices
         )
         and any(
             row["price_list"] == "Wholesale"
-            and row["uom"] == "Nos"
+            and row["uom"] == "قطعة"
             and abs(float(row["price_list_rate"]) - round(1000 / 12, 2)) < 0.01
             for row in prices
         ),
@@ -362,10 +361,10 @@ def test_global_search(item_code: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. Purchase Receipt: drafts only
+# 4. Purchase Receipt: no automatic Purchase Invoice (DEC-183)
 # ---------------------------------------------------------------------------
 def test_purchase_receipt(item_code: str) -> None:
-    print("\n4. Purchase Receipt -> draft Purchase Invoice + draft Material Transfer")
+    print("\n4. Purchase Receipt -> no Purchase Invoice + draft Material Transfer")
     item_code = item_code or ITEM
     before = list_rows(
         "Bin",
@@ -388,7 +387,7 @@ def test_purchase_receipt(item_code: str) -> None:
                 {
                     "item_code": item_code,
                     "qty": 1,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "conversion_factor": 1,
                     "rate": 1000,
                     "warehouse": SOURCE_WAREHOUSE,
@@ -406,19 +405,10 @@ def test_purchase_receipt(item_code: str) -> None:
         fields='["name","docstatus","update_stock"]',
         limit_page_length=0,
     )
-    expect("a Purchase Invoice is created automatically", bool(invoices), invoices)
-    invoice_name = invoices[0]["name"] if invoices else ""
-    if invoices:
-        expect(
-            "the Purchase Invoice is a draft (not auto-submitted)",
-            int(invoices[0]["docstatus"]) == 0,
-            invoices[0],
-        )
-        expect(
-            "the Purchase Invoice does not post stock twice",
-            int(invoices[0]["update_stock"]) == 0,
-            invoices[0]["update_stock"],
-        )
+    # DEC-183: submitting a Purchase Receipt must NOT create a Purchase
+    # Invoice. The owner creates it explicitly (from the receipt, with
+    # Update Stock = No so stock is not counted twice).
+    expect("no Purchase Invoice is created automatically", not invoices, invoices)
 
     entries = list_rows(
         "Stock Entry",
@@ -452,23 +442,18 @@ def test_purchase_receipt(item_code: str) -> None:
             (moved, expected_stock),
         )
         expect(
-            "a Dozen received on a Dozen item moves 1 Dozen",
+            "a دستة received on a دستة item moves 1 دستة",
             abs(expected_stock - 1.0) < 0.001 and abs(moved - 1.0) < 0.001,
             (expected_stock, moved),
         )
 
-    # The owner submits the drafts manually; the stock moves only then.
+    # The owner submits the transfer draft manually; the stock moves only then.
+    # No Purchase Invoice exists to submit (DEC-183).
     if entry_name:
         submit("Stock Entry", entry_name)
         expect(
             "the manual Stock Entry submit moves the stock",
             resource("Stock Entry", entry_name)["docstatus"] == 1,
-        )
-    if invoice_name:
-        submit("Purchase Invoice", invoice_name)
-        expect(
-            "the manual Purchase Invoice submit succeeds",
-            resource("Purchase Invoice", invoice_name)["docstatus"] == 1,
         )
 
     after = list_rows(
@@ -490,8 +475,8 @@ def test_purchase_receipt(item_code: str) -> None:
         limit_page_length=0,
     )
     expect(
-        "re-submitting does not duplicate the Purchase Invoice",
-        len(duplicates) == len(invoices),
+        "still no Purchase Invoice after the transfer submit",
+        len(duplicates) == len(invoices) == 0,
         duplicates,
     )
 
@@ -507,7 +492,7 @@ def test_pay_invoice() -> None:
             [
                 ["item_code", "=", ITEM],
                 ["price_list", "=", "Standard Selling"],
-                ["uom", "=", "Dozen"],
+                ["uom", "=", "دستة"],
             ]
         ),
         fields='["price_list_rate"]',
@@ -527,7 +512,7 @@ def test_pay_invoice() -> None:
             "update_stock": 0,
             "remarks": f"desk pay test {STAMP}",
             "items": [
-                {"item_code": ITEM, "qty": 1, "uom": "Dozen", "conversion_factor": 12, "rate": rate}
+                {"item_code": ITEM, "qty": 1, "uom": "دستة", "conversion_factor": 12, "rate": rate}
             ],
         },
     )
@@ -598,7 +583,7 @@ def test_pay_invoice() -> None:
             "conversion_rate": 1,
             "update_stock": 0,
             "items": [
-                {"item_code": ITEM, "qty": 1, "uom": "Dozen", "conversion_factor": 12, "rate": rate}
+                {"item_code": ITEM, "qty": 1, "uom": "دستة", "conversion_factor": 12, "rate": rate}
             ],
         },
     )
@@ -668,8 +653,8 @@ def test_document_add_item() -> None:
     )
     expect("the item has no stock before the document", bin_qty(item_code, SOURCE_WAREHOUSE) == 0.0)
     expect(
-        "the item is still stocked, bought and sold in Dozen",
-        resource("Item", item_code)["stock_uom"] == "Dozen",
+        "the item is still stocked, bought and sold in دستة",
+        resource("Item", item_code)["stock_uom"] == "دستة",
     )
 
     before = bin_qty(item_code, SOURCE_WAREHOUSE)
@@ -687,7 +672,7 @@ def test_document_add_item() -> None:
                 {
                     "item_code": item_code,
                     "qty": 1,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "conversion_factor": 1,
                     "rate": 900,
                     "warehouse": SOURCE_WAREHOUSE,
@@ -698,7 +683,7 @@ def test_document_add_item() -> None:
     submit("Purchase Receipt", receipt)
     after = bin_qty(item_code, SOURCE_WAREHOUSE)
     expect(
-        "submitting the document line moves 1 Dozen",
+        "submitting the document line moves 1 دستة",
         abs((after - before) - 1.0) < 0.001,
         (before, after),
     )
@@ -720,7 +705,7 @@ def test_opening_stock_after_creation() -> None:
             "item_code": item_code,
             "item_name": f"Desk Opening {STAMP}",
             "item_group": "Accessories",
-            "stock_uom": "Dozen",
+            "stock_uom": "دستة",
             "is_stock_item": 1,
             "standard_rate": 1200,
         },
@@ -737,7 +722,7 @@ def test_opening_stock_after_creation() -> None:
     recos = opening_reconciliations(item_code)
     expect("exactly one Opening Stock reconciliation is posted", len(recos) == 1, len(recos))
     expect(
-        "the opening stock reached Stores - DD in Dozen",
+        "the opening stock reached Stores - DD in دستة",
         abs(bin_qty(item_code, TARGET_WAREHOUSE) - 3.0) < 0.001,
         bin_qty(item_code, TARGET_WAREHOUSE),
     )
@@ -764,17 +749,17 @@ def test_opening_stock_after_creation() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 8. Dozen -> Nos equivalence on any price list
+# 8. دستة -> قطعة equivalence on any price list
 # ---------------------------------------------------------------------------
 def test_nos_equivalence(item_code: str) -> None:
-    print("\n8. A Dozen price always gains a Nos price (Dozen / 12)")
+    print("\n8. A دستة price always gains a قطعة price (دستة / 12)")
     item_code = item_code or ITEM
     price_name = create(
         "Item Price",
         {
             "item_code": item_code,
             "price_list": "Wholesale",
-            "uom": "Dozen",
+            "uom": "دستة",
             "price_list_rate": 600,
             "currency": "EGP",
             "selling": 1,
@@ -782,28 +767,28 @@ def test_nos_equivalence(item_code: str) -> None:
     )
     wholesale = [row for row in item_prices(item_code) if row["price_list"] == "Wholesale"]
     expect(
-        "the Nos price is created automatically at Dozen / 12",
+        "the قطعة price is created automatically at دستة / 12",
         any(
-            row["uom"] == "Nos" and abs(float(row["price_list_rate"]) - 50.0) < 0.001
+            row["uom"] == "قطعة" and abs(float(row["price_list_rate"]) - 50.0) < 0.001
             for row in wholesale
         ),
         wholesale,
     )
 
     update = http.put(f"/api/resource/Item Price/{price_name}", json={"price_list_rate": 720})
-    expect("the Dozen price can be updated", update.status_code < 400, error_of(update))
+    expect("the دستة price can be updated", update.status_code < 400, error_of(update))
     wholesale = [row for row in item_prices(item_code) if row["price_list"] == "Wholesale"]
     expect(
-        "updating the Dozen price updates the Nos price",
+        "updating the دستة price updates the قطعة price",
         any(
-            row["uom"] == "Nos" and abs(float(row["price_list_rate"]) - 60.0) < 0.001
+            row["uom"] == "قطعة" and abs(float(row["price_list_rate"]) - 60.0) < 0.001
             for row in wholesale
         ),
         wholesale,
     )
     expect(
-        "there is exactly one Nos row (no duplicates)",
-        len([row for row in wholesale if row["uom"] == "Nos"]) == 1,
+        "there is exactly one قطعة row (no duplicates)",
+        len([row for row in wholesale if row["uom"] == "قطعة"]) == 1,
         wholesale,
     )
 
@@ -829,7 +814,7 @@ def test_nos_equivalence(item_code: str) -> None:
         "the Wholesale price follows the Item field",
         any(
             row["price_list"] == "Wholesale"
-            and row["uom"] == "Dozen"
+            and row["uom"] == "دستة"
             and abs(float(row["price_list_rate"]) - 240.0) < 0.01
             for row in after
         ),
@@ -849,7 +834,7 @@ def test_backfill_item_prices() -> None:
             "item_code": item_code,
             "item_name": f"Desk Price {STAMP}",
             "item_group": "Accessories",
-            "stock_uom": "Dozen",
+            "stock_uom": "دستة",
             "is_stock_item": 1,
             "standard_rate": 1200,
         },
@@ -859,7 +844,7 @@ def test_backfill_item_prices() -> None:
         {
             "item_code": item_code,
             "price_list": "Wholesale Of The Wholesale",
-            "uom": "Dozen",
+            "uom": "دستة",
             "price_list_rate": 480,
             "currency": "EGP",
             "selling": 1,
@@ -886,17 +871,17 @@ def test_backfill_item_prices() -> None:
         "the Wholesale Item Price row is created from the field",
         any(
             row["price_list"] == "Wholesale"
-            and row["uom"] == "Dozen"
+            and row["uom"] == "دستة"
             and abs(float(row["price_list_rate"]) - 480.0) < 0.01
             for row in item_prices(item_code)
         ),
         item_prices(item_code),
     )
     expect(
-        "the Wholesale per-Nos row is created (Dozen / 12)",
+        "the Wholesale per-قطعة row is created (دستة / 12)",
         any(
             row["price_list"] == "Wholesale"
-            and row["uom"] == "Nos"
+            and row["uom"] == "قطعة"
             and abs(float(row["price_list_rate"]) - 40.0) < 0.01
             for row in item_prices(item_code)
         ),
@@ -916,7 +901,7 @@ def test_item_opening_stock() -> None:
             "item_code": item_code,
             "item_name": f"Desk Label {STAMP}",
             "item_group": "Accessories",
-            "stock_uom": "Dozen",
+            "stock_uom": "دستة",
             "is_stock_item": 1,
             "standard_rate": 1200,
         },

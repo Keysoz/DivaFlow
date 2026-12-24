@@ -76,7 +76,7 @@ def test_the_server_exposes_only_the_non_secret_guard_fields() -> None:
     assert "def _require_settings_editor(" in source
     for field in (
         "enabled",
-        "whatsapp_number",
+        "telegram_channel_username",
         "discount_cashier_limit_pct",
         "discount_manager_limit_pct",
         "enforce_moq",

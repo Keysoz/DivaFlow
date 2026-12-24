@@ -479,6 +479,7 @@ custom_html_blocks:
 custom_sidebars:
 - module: Custom Reports
   user: ""
+  label: Dukkan Manager / إدارة Dukkan
   sidebar_items:
   - type: Link
     label: Dashboard
@@ -560,6 +561,197 @@ custom_sidebars:
     link_to: Dukkan Low Stock
     added: 0
     hidden: 1
+
+# DEC-183: organize the Dukkan Guard and Dukkan Desk module sidebars into
+# two labelled sections each (the sidebar is site data, not core code).
+- module: Dukkan Guard
+  user: ""
+  sidebar_items:
+  - type: Link
+    label: Dukkan Guard
+    link_type: Workspace
+    link_to: Dukkan Guard
+    icon: shield-check
+    added: 1
+    hidden: 0
+  - type: Section Break
+    label: Counter controls / ضوابط الكاشير
+    icon: sliders-horizontal
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Product Rule
+    link_type: DocType
+    link_to: Dukkan Product Rule
+    icon: list-checks
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Guard Settings
+    link_type: DocType
+    link_to: Dukkan Guard Settings
+    icon: settings
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Override Approval
+    link_type: DocType
+    link_to: Dukkan Override Approval
+    icon: key-round
+    added: 1
+    hidden: 0
+  - type: Section Break
+    label: System & backup / النظام والنسخ الاحتياطي
+    icon: server
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan License
+    link_type: DocType
+    link_to: Dukkan License
+    icon: badge-check
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Setup Status
+    link_type: DocType
+    link_to: Dukkan Setup Status
+    icon: list-checks
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Idempotency Record
+    link_type: DocType
+    link_to: Dukkan Idempotency Record
+    icon: history
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Backup Run
+    link_type: DocType
+    link_to: Dukkan Backup Run
+    icon: archive
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Backup Alert
+    link_type: DocType
+    link_to: Dukkan Backup Alert
+    icon: bell-ring
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Backup Settings
+    link_type: DocType
+    link_to: Dukkan Backup Settings
+    icon: settings
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Backup Restore Test
+    link_type: DocType
+    link_to: Dukkan Backup Restore Test
+    icon: history
+    added: 1
+    hidden: 0
+  # DEC-183: Backup Center is a Guard/system surface, not a store operation.
+  - type: Link
+    label: Backup Center
+    link_type: Page
+    link_to: dukkan-backup-center
+    icon: archive
+    added: 1
+    hidden: 0
+- module: Dukkan Desk
+  user: ""
+  sidebar_items:
+  - type: Link
+    label: Dukkan Desk
+    link_type: Workspace
+    link_to: Dukkan Desk
+    icon: layout-dashboard
+    added: 1
+    hidden: 0
+  - type: Section Break
+    label: Operations / العمليات
+    icon: monitor
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Inventory Operations / عمليات المخزون
+    link_type: Page
+    link_to: dukkan-ops
+    icon: monitor
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Import Items
+    link_type: Page
+    link_to: dukkan-item-import
+    icon: upload
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Share Invoices
+    link_type: Page
+    link_to: dukkan-invoices
+    icon: send
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Opening Balances
+    link_type: Page
+    link_to: dukkan-opening-balances
+    icon: scale
+    added: 1
+    hidden: 0
+  - type: Section Break
+    label: Settings / الإعدادات
+    icon: settings
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan settings
+    link_type: Page
+    link_to: dukkan-settings
+    icon: settings
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Guard settings
+    link_type: Page
+    link_to: dukkan-guard-config
+    icon: shield-check
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan License settings
+    link_type: Page
+    link_to: dukkan-license-settings
+    icon: badge-check
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Dukkan Reports settings
+    link_type: Page
+    link_to: dukkan-reports-settings
+    icon: file-text
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Telegram settings
+    link_type: Page
+    link_to: dukkan-telegram-settings
+    icon: send
+    added: 1
+    hidden: 0
+  - type: Link
+    label: Product Info settings
+    link_type: Page
+    link_to: dukkan-product-info-settings
+    icon: search
+    added: 1
+    hidden: 0
 
 workspaces:
 - name: Dukkan
@@ -1160,7 +1352,7 @@ workspaces:
     text: <span class="h4"><b>صفحات المتجر · Store pages</b></span>
     col: 12
   - type: shortcut
-    shortcut_name: Stock Ops
+    shortcut_name: Inventory Operations / عمليات المخزون
     col: 3
   - type: shortcut
     shortcut_name: Dukkan settings
@@ -1189,10 +1381,13 @@ workspaces:
   - type: shortcut
     shortcut_name: Backup Center
     col: 3
+  - type: shortcut
+    shortcut_name: Opening Balances
+    col: 3
   - type: spacer
     col: 12
   shortcuts:
-  - label: Stock Ops
+  - label: Inventory Operations / عمليات المخزون
     type: Page
     link_to: dukkan-ops
     icon: monitor
@@ -1232,6 +1427,10 @@ workspaces:
     type: Page
     link_to: dukkan-backup-center
     icon: archive
+  - label: Opening Balances
+    type: Page
+    link_to: dukkan-opening-balances
+    icon: scale
   charts: []
   number_cards: []
   links:
@@ -1239,7 +1438,7 @@ workspaces:
     label: Pages
     icon: layout-dashboard
   - type: Link
-    label: Stock Ops
+    label: Inventory Operations / عمليات المخزون
     link_type: Page
     link_to: dukkan-ops
     icon: monitor
@@ -1288,6 +1487,11 @@ workspaces:
     link_type: Page
     link_to: dukkan-backup-center
     icon: archive
+  - type: Link
+    label: Opening Balances
+    link_type: Page
+    link_to: dukkan-opening-balances
+    icon: scale
 
 # DEC-163: trim standard workspaces that carry features this shop does not
 # use. Cards are removed through a Custom Workspace snapshot; the base links

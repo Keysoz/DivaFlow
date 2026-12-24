@@ -7,7 +7,7 @@
  "field_order": [
   "enabled",
   "section_break_store_contact",
-  "whatsapp_number",
+  "telegram_channel_username",
   "manager_pin_hash",
   "manager_pin_salt",
   "manager_pin_iterations",
@@ -31,10 +31,10 @@
    "label": "Store contact"
   },
   {
-   "fieldname": "whatsapp_number",
+   "fieldname": "telegram_channel_username",
    "fieldtype": "Data",
-   "label": "Store WhatsApp number",
-   "description": "Digits with the country code (01119595715 -> 201119595715). The Message-us QR on customer prints uses this number."
+   "label": "Telegram Channel Username",
+   "description": "Enter only the channel username (e.g., 'mychannel' or '@mychannel'). The app builds the Telegram channel link from it for the QR code."
   },
   {
    "fieldname": "section_break_pin",

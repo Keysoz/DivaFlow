@@ -1,8 +1,8 @@
-"""Unit conversion for the Dozen/Nos stock model (DEC-20, RULE-UOM).
+"""Unit conversion for the دستة/قطعة stock model (DEC-20, RULE-UOM, DEC-183).
 
-Stock is counted in Nos (pieces). Buying, selling and prices are in Dozen
-(1 Dozen = 12 Nos, DEC-20). Sales and purchases are entered in whole dozens;
-piece-level quantities (returns, counts, adjustments) use Nos. Never assume a
+Stock is counted in قطعة (pieces). Buying, selling and prices are in دستة
+(1 دستة = 12 قطعة, DEC-20). Sales and purchases are entered in whole dozens;
+piece-level quantities (returns, counts, adjustments) use قطعة. Never assume a
 quantity is in pieces without checking its UOM.
 """
 
@@ -10,9 +10,41 @@ from decimal import Decimal, InvalidOperation
 
 PCS_PER_DOZEN = 12
 
+# DEC-183: canonical UOM names are Arabic. Legacy ERPNext English names
+# (Dozen/Nos) remain accepted as aliases for existing records and imports.
+UOM_DOZEN = "دستة"
+UOM_PIECE = "قطعة"
+
+# Source names of the legacy ERPNext UOM records migrated by
+# infra/erpnext-config/migrate_uom_arabic.py (DEC-183).
+LEGACY_UOM_RENAMES = {"Dozen": UOM_DOZEN, "Nos": UOM_PIECE}
+
+DOZEN_ALIASES = frozenset({"دستة", "دزينة", "dozen", "doz"})
+PIECE_ALIASES = frozenset({"قطعة", "nos", "no", "piece", "pieces", "pcs"})
+
+
+def is_dozen_uom(uom: object) -> bool:
+    """True when the UOM refers to a dozen (canonical Arabic or legacy)."""
+    return str(uom or "").strip().lower() in DOZEN_ALIASES
+
+
+def is_piece_uom(uom: object) -> bool:
+    """True when the UOM refers to a piece (canonical Arabic or legacy)."""
+    return str(uom or "").strip().lower() in PIECE_ALIASES
+
+
+def canonical_uom(uom: object) -> str:
+    """Return the canonical Arabic UOM name, preserving unknown values."""
+    text = str(uom or "").strip()
+    if is_dozen_uom(text):
+        return UOM_DOZEN
+    if is_piece_uom(text):
+        return UOM_PIECE
+    return text
+
 
 class UomError(ValueError):
-    """A quantity cannot be converted between Dozen and Nos."""
+    """A quantity cannot be converted between دستة and قطعة."""
 
 
 def dozen_to_pieces(dozens: Decimal | int | str) -> int:

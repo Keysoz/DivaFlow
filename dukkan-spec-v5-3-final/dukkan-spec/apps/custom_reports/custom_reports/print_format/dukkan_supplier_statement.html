@@ -637,6 +637,24 @@ rows.forEach(function (row) {
 		if (row.document && !seen(invoice_refs, row.document)) invoice_refs.push(row.document);
 		var noteRefs = isCustomerSide ? custInvoiceRefs : suppInvoiceRefs;
 		if (row.document && !seen(noteRefs, row.document)) noteRefs.push(row.document);
+	} else if (row.section === "journal") {
+		// DEC-183: opening balance Journal Entry lines affect the running
+		// balance and period totals exactly like the GL movement.
+		var jeDebit = flt(row.base_debit != null ? row.base_debit : row.debit || 0);
+		var jeCredit = flt(row.base_credit != null ? row.base_credit : row.credit || 0);
+		period_debit += jeDebit;
+		period_credit += jeCredit;
+		transactions.push({
+			date: row.posting_date, creation: row.creation || "",
+			description: row.applied_to || row.reference || row.type_label || __("Journal Entry"),
+			voucher_type: __("Journal Entry"),
+			voucher_no: row.document,
+			debit: jeDebit,
+			credit: jeCredit
+		});
+		if (row.document && !seen(payment_refs, row.document)) payment_refs.push(row.document);
+		var jeRefs = isCustomerSide ? suppPaymentRefs : custPaymentRefs;
+		if (row.document && !seen(jeRefs, row.document)) jeRefs.push(row.document);
 	} else if (row.section === "payment") {
 		var amount = Math.abs(flt(row.base_total || 0));
 		var isDebit = row.direction_code === "out";
@@ -673,12 +691,14 @@ var closing_credit = Math.max(-closing_net, 0);
 function esc(value) {
 	return frappe.utils.escape_html(value === null || value === undefined ? "" : String(value));
 }
-function whatsapp_link() {
-	// Message-us QR targets the STORE number (ENH-C-09), supplied in meta
-	// by the report; the party phone belongs to the header info only.
-	return meta.store_whatsapp_link || "";
+function telegram_channel_link() {
+	// Telegram channel QR (DEC-183) - targets the STORE Telegram channel.
+	// The owner enters only the username; the app builds https://t.me/<username>.
+	var channel = String(meta.telegram_channel_username || "").trim().replace(/^@+/, "");
+	if (!channel || /\s/.test(channel) || channel.indexOf("http") === 0) return "";
+	return "https://t.me/" + channel;
 }
-var wa_link = whatsapp_link();
+var telegram_url = telegram_channel_link();
 var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
 	return '<a href="' + esc(url) + '" dir="ltr">' + esc(url) + "</a>";
 };
@@ -1151,14 +1171,14 @@ var qr_svg = typeof qr_svg === "function" ? qr_svg : function (url) {
         </span>
     </div>
 
-    {% if (wa_link) { %}
+    {% if (telegram_url) { %}
 <div class="qr-card">
 
-    {{ qr_svg(wa_link) }}
+    {{ qr_svg(telegram_url) }}
 
     <div class="cap">
-        تواصل معنا
-        <span class="en">CONTACT US</span>
+        قناتنا على تيليجرام
+        <span class="en">Telegram Channel</span>
     </div>
 
 </div>

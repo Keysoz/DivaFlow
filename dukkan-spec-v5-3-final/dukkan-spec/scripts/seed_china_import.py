@@ -11,7 +11,7 @@ doctype has a remarks field, or a matching bill/reference. Re-running creates
 only the missing steps. All data is synthetic; never run against production.
 
 Prerequisites on the dev site: company "Dukkan Dev", item "BULK-ACC-01" (stock UOM
-Nos, Dozen conversion 12), warehouse "Main Inventory - DD", accounts
+قطعة, دستة conversion 12), warehouse "Main Inventory - DD", accounts
 "Dukkan Bank - DD", "Creditors - DD" and "Freight and Forwarding Charges - DD".
 
 Credentials from the environment:
@@ -129,7 +129,7 @@ def ensure_purchase_order() -> dict[str, Any]:
                 {
                     "item_code": ITEM,
                     "qty": QTY_DOZEN,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "conversion_factor": 12,
                     "warehouse": WAREHOUSE,
                     "rate": float(RATE),
@@ -158,7 +158,7 @@ def create_receipt(order: dict[str, Any], qty: int) -> str:
                 {
                     "item_code": ITEM,
                     "qty": qty,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "conversion_factor": 12,
                     "warehouse": WAREHOUSE,
                     "rate": float(RATE),
@@ -251,7 +251,7 @@ def ensure_invoice(order: dict[str, Any], receipts: list[str]) -> dict[str, Any]
                 {
                     "item_code": ITEM,
                     "qty": row["qty"],
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "conversion_factor": 12,
                     "warehouse": WAREHOUSE,
                     "rate": float(RATE),
@@ -382,12 +382,12 @@ print(
     invoice["outstanding_amount"],
 )
 print("payments", [row["name"] for row in payment_rows], "total", paid_total)
-print("stock movement", stock_qty, "Nos; value", stock_value)
+print("stock movement", stock_qty, "قطعة; value", stock_value)
 print("supplier GL balance", balance)
 
 failed = False
 checks = [
-    (stock_qty == Decimal(QTY_DOZEN * 12), "10 Dozen received in stock"),
+    (stock_qty == Decimal(QTY_DOZEN * 12), "10 دستة received in stock"),
     (stock_value == (RATE * QTY_DOZEN) + FREIGHT, "stock value includes the landed cost"),
     (Decimal(str(order["per_received"])) == 100, "PO fully received"),
     (Decimal(str(order["per_billed"])) == 100, "PO fully billed"),

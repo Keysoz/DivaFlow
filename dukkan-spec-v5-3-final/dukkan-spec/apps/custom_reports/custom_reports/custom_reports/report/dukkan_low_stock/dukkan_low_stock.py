@@ -53,7 +53,7 @@ def _columns() -> list[dict]:
         {"fieldname": "uom", "label": _("UOM"), "fieldtype": "Data", "width": 70},
         {
             "fieldname": "qty_dozen",
-            "label": _("Quantity (Dozen)"),
+            "label": _("Quantity (دستة)"),
             "fieldtype": "Float",
             "width": 130,
         },

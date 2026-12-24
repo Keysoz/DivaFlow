@@ -250,7 +250,7 @@ def test_opening_stock_posts_via_standard_reconciliation_without_direct_writes()
     assert "frappe.db.set_value" not in block
     desk = DESK_API.read_text(encoding="utf-8")
     start = desk.index("def create_item_with_opening_stock")
-    block = desk[start : start + 6000]
+    block = desk[start : start + 9000]
     assert "reconciliation.submit()" in block
     assert "item.save(ignore_permissions=True)" in block
     assert 'frappe.db.set_value(\n\t\t\t"Item"' not in block

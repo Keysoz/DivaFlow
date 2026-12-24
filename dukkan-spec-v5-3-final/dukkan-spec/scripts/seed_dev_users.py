@@ -11,7 +11,7 @@ Credentials and the test password come from the environment; never commit them:
     python3 scripts/seed_dev_users.py
 
 Prerequisites on the dev site: company "Dukkan Dev", customer "Bulk Customer 01",
-item "BULK-ACC-01" with a Dozen price, and the POSNext Cashier role (installed
+item "BULK-ACC-01" with a دستة price, and the POSNext Cashier role (installed
 with POS Next). All data is synthetic; never run against production.
 """
 
@@ -126,7 +126,7 @@ def can_create_invoice(client: httpx.Client) -> bool:
             {
                 "item_code": TEST_ITEM,
                 "qty": 1,
-                "uom": "Dozen",
+                "uom": "دستة",
                 "rate": 1224,
                 "warehouse": "Stores - DD",
             }

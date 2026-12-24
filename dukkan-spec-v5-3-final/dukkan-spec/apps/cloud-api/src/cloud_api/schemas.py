@@ -83,7 +83,7 @@ class GatewayItem(BaseModel):
     item_code: str
     item_name: str
     item_group: str = ""
-    stock_uom: str = "Nos"
+    stock_uom: str = "قطعة"
     is_stock_item: bool = True
     has_batch_no: bool = False
     has_serial_no: bool = False

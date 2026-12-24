@@ -68,17 +68,37 @@ from rules_engine import (
 )
 from rules_engine.low_stock import PiecesPerUnit
 from rules_engine.payment_allocation import AllocationError, PayableInvoice, allocate_payment
-from rules_engine.units import is_whole_dozen
+from rules_engine.units import (
+    UOM_DOZEN,
+    UOM_PIECE,
+    canonical_uom,
+    is_dozen_uom,
+    is_piece_uom,
+    is_whole_dozen,
+)
 
 LEGACY_SELLING_PRICE_LIST = "Standard Selling"
 
 
 def _selling_price(client: ErpNextClient, item_code: str, uom: str) -> Decimal | None:
-    """Read the selling price, trying Arabic first and legacy English next."""
-    rate = client.get_price_list_rate(item_code, PRICE_LIST_SELLING, uom)
-    if rate is None:
-        rate = client.get_price_list_rate(item_code, LEGACY_SELLING_PRICE_LIST, uom)
-    return rate
+    """Read the selling price, Arabic price list and Arabic UOM first.
+
+    Legacy English UOM names (Dozen/Nos) are still accepted as fallbacks while
+    sites are being migrated (DEC-183).
+    """
+    uoms = [uom]
+    canonical = canonical_uom(uom)
+    if canonical and canonical not in uoms:
+        uoms.append(canonical)
+    legacy = "Dozen" if is_dozen_uom(uom) else "Nos" if is_piece_uom(uom) else ""
+    if legacy and legacy not in uoms:
+        uoms.append(legacy)
+    for candidate in uoms:
+        for price_list in (PRICE_LIST_SELLING, LEGACY_SELLING_PRICE_LIST):
+            rate = client.get_price_list_rate(item_code, price_list, candidate)
+            if rate is not None:
+                return rate
+    return None
 
 
 def _resolve_configured_warehouses(available: list[str], configured: list[str]) -> list[str]:
@@ -117,7 +137,7 @@ def _gateway_item(row: dict[str, object]) -> GatewayItem:
         item_code=code,
         item_name=str(row.get("item_name") or code),
         item_group=str(row.get("item_group") or ""),
-        stock_uom=str(row.get("stock_uom") or "Nos"),
+        stock_uom=str(row.get("stock_uom") or UOM_PIECE),
         is_stock_item=bool(row.get("is_stock_item", 1)),
         has_batch_no=bool(row.get("has_batch_no", 0)),
         has_serial_no=bool(row.get("has_serial_no", 0)),
@@ -216,8 +236,8 @@ def _low_stock_report(
     for row in bins:
         item_code = str(row["item_code"])
         info = meta.get(item_code, {})
-        stock_uom = str(info.get("stock_uom") or row.get("stock_uom") or "Nos")
-        if stock_uom not in PiecesPerUnit:
+        stock_uom = str(info.get("stock_uom") or row.get("stock_uom") or UOM_PIECE)
+        if canonical_uom(stock_uom) not in PiecesPerUnit:
             skipped.add(item_code)
             continue
         rows.append(
@@ -385,17 +405,17 @@ def _optional_int(value: object) -> int | None:
 
 @app.get("/api/items/by-barcode/{barcode}", dependencies=[Depends(require_token)])
 def item_by_barcode(barcode: str, client: ErpNextClient = Depends(get_client)) -> ItemResponse:
-    """Look up an item by barcode, with its per-Dozen price and stock."""
+    """Look up an item by barcode, with its per-دستة price and stock."""
     item = client.get_item_by_barcode(barcode)
     if item is None:
         raise HTTPException(status_code=404, detail=f"no item for barcode {barcode}")
     item_code = str(item["item_code"])
-    rate = _selling_price(client, item_code, "Dozen")
+    rate = _selling_price(client, item_code, UOM_DOZEN)
     stock = client.get_bin(item_code)
     return ItemResponse(
         item_code=item_code,
         item_name=str(item.get("item_name", "")),
-        stock_uom=str(item.get("stock_uom", "Nos")),
+        stock_uom=str(item.get("stock_uom", UOM_PIECE)),
         barcode_uom=str(item["barcode_uom"]) if item.get("barcode_uom") else None,
         price_dozen=None if rate is None else str(rate),
         actual_qty=str(stock.get("actual_qty", 0)),
@@ -416,11 +436,19 @@ def _item_prices(client: ErpNextClient, codes: list[str]) -> dict[str, dict[str,
     return prices
 
 
+def _normalised_prices(prices: dict[str, Decimal]) -> dict[str, Decimal]:
+    """Index prices by canonical Arabic UOM (دستة/قطعة), accepting legacy keys."""
+    result: dict[str, Decimal] = {}
+    for uom, rate in prices.items():
+        result.setdefault(canonical_uom(uom), rate)
+    return result
+
+
 def _prices_for(client: ErpNextClient, item_code: str) -> dict[str, str | None]:
-    prices = _item_prices(client, [item_code]).get(item_code, {})
+    prices = _normalised_prices(_item_prices(client, [item_code]).get(item_code, {}))
     return {
-        "price_dozen": str(prices["Dozen"]) if "Dozen" in prices else None,
-        "price_nos": str(prices["Nos"]) if "Nos" in prices else None,
+        "price_dozen": str(prices[UOM_DOZEN]) if UOM_DOZEN in prices else None,
+        "price_nos": str(prices[UOM_PIECE]) if UOM_PIECE in prices else None,
     }
 
 
@@ -447,17 +475,17 @@ def list_items(
     result: list[ItemSummary] = []
     for item in items:
         code = str(item.get("item_code") or item.get("name"))
-        item_prices = prices.get(code, {})
+        item_prices = _normalised_prices(prices.get(code, {}))
         stock = bins.get(code, {})
         result.append(
             ItemSummary(
                 item_code=code,
                 item_name=str(item.get("item_name") or code),
                 item_group=str(item.get("item_group") or ""),
-                stock_uom=str(item.get("stock_uom") or "Nos"),
+                stock_uom=str(item.get("stock_uom") or UOM_PIECE),
                 is_stock_item=bool(item.get("is_stock_item", 1)),
-                price_dozen=str(item_prices["Dozen"]) if "Dozen" in item_prices else None,
-                price_nos=str(item_prices["Nos"]) if "Nos" in item_prices else None,
+                price_dozen=str(item_prices[UOM_DOZEN]) if UOM_DOZEN in item_prices else None,
+                price_nos=str(item_prices[UOM_PIECE]) if UOM_PIECE in item_prices else None,
                 actual_qty=str(stock.get("actual_qty", 0)),
                 reserved_qty=str(stock.get("reserved_qty", 0)),
             )
@@ -483,7 +511,7 @@ def get_item(item_code: str, client: ErpNextClient = Depends(get_client)) -> Ite
         item_code=item_code,
         item_name=str(item.get("item_name") or item_code),
         item_group=str(item.get("item_group") or ""),
-        stock_uom=str(item.get("stock_uom") or "Nos"),
+        stock_uom=str(item.get("stock_uom") or UOM_PIECE),
         is_stock_item=bool(item.get("is_stock_item", 1)),
         has_batch_no=bool(item.get("has_batch_no", 0)),
         has_serial_no=bool(item.get("has_serial_no", 0)),
@@ -541,7 +569,7 @@ def add_item_barcode(
 @app.get("/api/labels", dependencies=[Depends(require_token)])
 def label_data(
     item_code: str,
-    uom: str = "Dozen",
+    uom: str = UOM_DOZEN,
     copies: int = 1,
     client: ErpNextClient = Depends(get_client),
 ) -> LabelResponse:
@@ -551,10 +579,11 @@ def label_data(
         item = client.get_item(item_code)
     except Exception as exc:
         raise HTTPException(status_code=404, detail=f"item not found: {item_code}") from exc
+    wanted_uom = canonical_uom(uom)
     barcodes = [
         row
         for row in client.get_barcodes(item_code)
-        if str(row.get("uom")) == uom and row.get("barcode")
+        if canonical_uom(row.get("uom")) == wanted_uom and row.get("barcode")
     ]
     if not barcodes:
         raise HTTPException(status_code=404, detail=f"no {uom} barcode for {item_code}")
@@ -605,26 +634,26 @@ def evaluate_counter(request: CounterRequest) -> CounterResponse:
 # --- Ops writes (E-12/E-13) -------------------------------------------------
 # The Desk Ops page (dukkan_guard.ops_api) is the staff surface; these
 # endpoints are the same operations for machine clients (future Ops PWA)
-# through the typed adapter. Quantities are Dozen by default and rates
+# through the typed adapter. Quantities are دستة by default and rates
 # are per line UOM; money stays Decimal until the ERPNext document.
 
 
 def _ops_line(client: ErpNextClient, line: OpsLine, *, with_rate: bool) -> dict[str, object]:
     item = client.get_item(line.item_code)
-    stock_uom = str(item.get("stock_uom") or "Dozen")
+    stock_uom = str(item.get("stock_uom") or UOM_DOZEN)
     uom = line.uom or stock_uom
     conversion = Decimal("1")
-    if uom != stock_uom:
+    if canonical_uom(uom) != canonical_uom(stock_uom):
         raw_rows = item.get("uoms") or []
         rows = [r for r in raw_rows if isinstance(r, dict)] if isinstance(raw_rows, list) else []
-        match = next((r for r in rows if str(r.get("uom")) == uom), None)
+        match = next((r for r in rows if canonical_uom(r.get("uom")) == canonical_uom(uom)), None)
         if match is None:
             raise HTTPException(status_code=422, detail=f"item {line.item_code} has no {uom} unit")
         conversion = Decimal(str(match.get("conversion_factor")))
     if line.qty <= 0:
         raise HTTPException(status_code=422, detail="qty must be greater than zero")
-    if uom == "Dozen" and not is_whole_dozen(line.qty):
-        raise HTTPException(status_code=422, detail="qty in Dozen must be a whole number")
+    if is_dozen_uom(uom) and not is_whole_dozen(line.qty):
+        raise HTTPException(status_code=422, detail="qty in دستة must be a whole number")
     resolved: dict[str, object] = {
         "item_code": line.item_code,
         "qty": float(line.qty),

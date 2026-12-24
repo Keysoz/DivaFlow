@@ -94,13 +94,13 @@
   {% endif %}
 
   <div class="rule"></div>
-  {% set wa_link = whatsapp_link() %}
-  {% if wa_link %}
-  <div class="qr-card">{{ qr_svg(wa_link) }}<div class="cap">راسلنا<span class="en">Message us</span></div></div>
+  {% set telegram_url = telegram_channel_link() %}
+  {% if telegram_url %}
+    <div class="qr-card">{{ qr_svg(telegram_url) }}<div class="cap">قناتنا على تيليجرام<span class="en">Telegram Channel</span></div></div>
   {% endif %}
   <div class="footer">
     <div class="thanks">شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div>
-    <div>الدستة = 12 قطعة<span class="en">1 Dozen = 12 pieces</span></div>
+    <div>الدستة = 12 قطعة<span class="en">1 دستة = 12 قطعة</span></div>
   </div>
 </div>
 </div>

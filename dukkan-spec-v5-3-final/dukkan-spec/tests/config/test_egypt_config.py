@@ -253,7 +253,7 @@ def test_default_counter_customer_uses_the_shop_phone_and_cairo() -> None:
 def test_settings_singles_and_workspace_trims() -> None:
     singles = {(row["doctype"], row["field"]): row["value"] for row in _config()["singles"]}
     assert singles[("Stock Settings", "item_group")] == "عام"
-    assert singles[("Stock Settings", "stock_uom")] == "Dozen"
+    assert singles[("Stock Settings", "stock_uom")] == "دستة"
     assert singles[("Selling Settings", "selling_price_list")] == "بيع قياسي"
     assert singles[("Buying Settings", "buying_price_list")] == "شراء قياسي"
     for field in (

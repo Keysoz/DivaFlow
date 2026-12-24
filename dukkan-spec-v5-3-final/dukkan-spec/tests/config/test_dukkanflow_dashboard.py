@@ -288,11 +288,12 @@ def test_dashboard_tile_sections_and_analytics_page() -> None:
         "New Item",
         "Items",
         "Import Items",
-        "New Stock Entry",
-        "Stock Entries",
+        "New Stock Reconciliation",
+        "Stock Reconciliation",
+        "Inventory Operations / عمليات المخزون",
         "Product Info",
-        "Payment Entry",
-        "Journal Entry",
+        "New Payment Entry",
+        "New Journal Entry",
         "Party Statement",
     ):
         assert label in source, label
@@ -339,10 +340,25 @@ def test_sidebar_rows_are_declared_in_desk_yaml() -> None:
 
     config = _desk()
     sidebars = config["custom_sidebars"]
-    assert len(sidebars) == 1
-    layer = sidebars[0]
-    assert layer["module"] == "Custom Reports"
+    assert len(sidebars) == 3
+    by_module = {layer["module"]: layer for layer in sidebars}
+    assert set(by_module) == {"Custom Reports", "Dukkan Guard", "Dukkan Desk"}
+    layer = by_module["Custom Reports"]
     assert layer.get("user", "") == ""
+    assert layer["label"] == "Dukkan Manager / إدارة Dukkan"
+    # DEC-183: Dukkan Guard and Dukkan Desk sidebars carry two labelled sections.
+    guard = by_module["Dukkan Guard"]["sidebar_items"]
+    desk = by_module["Dukkan Desk"]["sidebar_items"]
+    assert [row["label"] for row in guard if row["type"] == "Section Break"] == [
+        "Counter controls / ضوابط الكاشير",
+        "System & backup / النظام والنسخ الاحتياطي",
+    ]
+    assert [row["label"] for row in desk if row["type"] == "Section Break"] == [
+        "Operations / العمليات",
+        "Settings / الإعدادات",
+    ]
+    assert "Dukkan Product Rule" in [row["label"] for row in guard]
+    assert "dukkan-ops" in [row.get("link_to") for row in desk]
     rows = layer["sidebar_items"]
     visible = [row for row in rows if not row.get("hidden")]
     assert [row["label"] for row in visible] == [
@@ -364,7 +380,7 @@ def test_sidebar_rows_are_declared_in_desk_yaml() -> None:
     flow_js = (
         ROOT / "apps" / "dukkan_desk" / "dukkan_desk" / "public" / "js" / "dukkan_flow.js"
     ).read_text(encoding="utf-8")
-    assert 'label: () => t("Stock Ops")' in flow_js
+    assert 'label: () => t("Inventory Operations / عمليات المخزون")' in flow_js
     assert 'href: "/desk/dukkan-ops"' in flow_js
     # DEC-141: Reports/Analytics are Workspace rows on pages in this shell.
     by_label = {row["label"]: row for row in visible}

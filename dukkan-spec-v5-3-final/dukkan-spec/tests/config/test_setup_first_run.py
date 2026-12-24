@@ -137,7 +137,7 @@ def test_configuration_applies_the_desk_layout_after_the_config() -> None:
 
     # The desk layout must run after the config: on a fresh install the Dukkan
     # Store / Dukkan Guard workspaces only exist once apply_desk.py has run.
-    config_run = body.index("_run_script(\n\t\t\tapply_path")
+    config_run = body.index("_run_script(\n\t\t\t\tapply_path")
     desk_run = body.index("_run_script(\n\t\tdesk_apply_path")
     assert config_run < desk_run
     assert '"--config", str(desk_config_path), "--apply"' in body

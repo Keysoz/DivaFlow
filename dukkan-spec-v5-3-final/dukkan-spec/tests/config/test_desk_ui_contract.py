@@ -74,8 +74,8 @@ def test_item_has_the_owner_approved_price_fields() -> None:
     config = (ROOT / "infra" / "erpnext-config" / "config.yaml").read_text(encoding="utf-8")
     for fieldname in ("custom_buying_price", "custom_wholesale_price"):
         assert f"fieldname: {fieldname}" in config, fieldname
-    assert "fieldname: custom_buying_price\n    label: Buying Price (EGP/Dozen)" in config
-    assert "fieldname: custom_wholesale_price\n    label: Wholesale Price (EGP/Dozen)" in config
+    assert "fieldname: custom_buying_price\n    label: Buying Price (EGP/دستة)" in config
+    assert "fieldname: custom_wholesale_price\n    label: Wholesale Price (EGP/دستة)" in config
     events = (ROOT / "apps" / "dukkan_guard" / "dukkan_guard" / "events.py").read_text(
         encoding="utf-8"
     )
@@ -295,7 +295,8 @@ def test_workspaces_follow_the_sectioned_dashboard_pattern() -> None:
     translated = {
         record["match"]["source_text"]: record["set"]["translated_text"]
         for record in app_config["records"]
-        if record.get("doctype") == "Translation"
+        # DEC-183 delete:true records carry no "set" payload.
+        if record.get("doctype") == "Translation" and "set" in record
     }
     for source in ("Overrides Today", "Stock Value by Warehouse", "Overrides by Document"):
         assert source in translated and _has_arabic(translated[source]), source
@@ -429,10 +430,10 @@ def test_share_and_dialog_strings_have_arabic_translations() -> None:
     for source_text in (
         "Share",
         "Create Item & Add Line",
-        "Opening Stock (Dozen)",
-        "Quantity (Dozen)",
+        "Opening Stock (دستة)",
+        "Quantity (دستة)",
         "Source Warehouse",
-        "Store WhatsApp number",
+        "Telegram Channel Username",
         "Edit in full",
         "Print Label",
         "Print Labels",
@@ -477,31 +478,33 @@ def test_supplier_country_default_is_a_real_country_record() -> None:
     assert rows[0]["value"] == "Egypt"
 
 
-def test_purchase_receipt_submit_opens_its_purchase_invoice() -> None:
-    """DEC-108: submitting a receipt lands on the invoice it just created."""
+def test_purchase_receipt_submit_does_not_create_or_redirect_to_an_invoice() -> None:
+    """DEC-183: submitting a receipt no longer auto-creates a Purchase Invoice."""
     source = desk_js()
     assert 'frappe.ui.form.on("Purchase Receipt", {' in source
-    assert "on_submit(frm)" in source
-    assert '"dukkan_guard.desk_api.purchase_invoice_for_receipt"' in source
-    assert 'frappe.set_route("Form", "Purchase Invoice", invoice)' in source
-    # A missing invoice (or no permission) must leave the user on the receipt.
-    assert "if (!invoice) {\n\t\t\t\t\t\treturn;\n\t\t\t\t\t}" in source
-    assert 'frappe.model.can_read("Purchase Invoice")' in source
-
-
-def test_purchase_invoice_lookup_is_read_only() -> None:
-    """DEC-108: the lookup never creates, changes or submits anything."""
+    assert "purchase_invoice_for_receipt" not in source
+    assert "on_submit(frm)" not in source
+    assert 'frappe.set_route("Form", "Purchase Invoice", invoice)' not in source
     api = (ROOT / "apps" / "dukkan_guard" / "dukkan_guard" / "desk_api.py").read_text(
         encoding="utf-8"
     )
-    body = api.split("def purchase_invoice_for_receipt", 1)[1].split("\n@frappe.whitelist", 1)[0]
-    assert "frappe.db.get_all" in body
-    assert 'has_permission("Purchase Receipt", "read"' in body
-    assert 'has_permission("Purchase Invoice", "read"' in body
-    for forbidden in (".insert(", ".submit(", "db_set", ".save("):
-        assert forbidden not in body, forbidden
-    # Only a draft or submitted invoice is returned, never a cancelled one.
-    assert '"docstatus": ["<", 2]' in body
+    assert "def purchase_invoice_for_receipt" not in api
+    assert "def auto_create_from_purchase_receipt" in api
+    submit_block = api.split("def auto_create_from_purchase_receipt", 1)[1].split("\ndef ", 1)[0]
+    # Only the draft stock transfer remains; no Purchase Invoice is created.
+    assert "_create_transfer(doc)" in submit_block
+
+
+def test_purchase_receipt_still_drafts_a_material_transfer() -> None:
+    """DEC-183: an accepted warehouse outside المخزن drafts a Material Transfer."""
+    api = (ROOT / "apps" / "dukkan_guard" / "dukkan_guard" / "desk_api.py").read_text(
+        encoding="utf-8"
+    )
+    block = api.split("def _create_transfer", 1)[1].split("\ndef ", 1)[0]
+    assert 'entry.stock_entry_type = "Material Transfer"' in block
+    assert '"s_warehouse": source' in block
+    assert '"t_warehouse": target_warehouse' in block
+    assert "submit()" not in block
 
 
 def test_workspace_shortcut_tiles_open_in_a_new_tab() -> None:
@@ -583,7 +586,12 @@ def test_pay_shortcut_and_translation_cover_both_invoices() -> None:
     translated = {
         row["match"]["source_text"]: row["set"]["translated_text"]
         for row in config["records"]
-        if row.get("doctype") == "Translation" and row["match"].get("language") == "ar"
+        # DEC-183 delete:true records carry no "set" payload.
+        if (
+            row.get("doctype") == "Translation"
+            and "set" in row
+            and row["match"].get("language") == "ar"
+        )
     }
     assert translated["Pay the invoice"] == "سداد الفاتورة"
     # Strings reused by the Purchase Invoice dialog keep their Arabic.

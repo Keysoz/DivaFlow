@@ -16,6 +16,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from rules_engine.record_names import DEFAULT_ITEM_GROUP
+from rules_engine.units import UOM_DOZEN, UOM_PIECE
 
 # Canonical field -> accepted sheet headers (English + Arabic, matched
 # case-insensitively after trimming). The first row of the sheet is the
@@ -64,19 +65,20 @@ ERR_EMPTY_ROW = "empty_row"
 ERR_INVALID_UOM = "invalid_uom"
 
 # DEC-172: the sheet UOM applies to the opening quantity only. Prices stay
-# per Dozen. Blank means Dozen; Nos means pieces and is converted to Dozen.
-DEFAULT_UOM = "Dozen"
+# per دستة. Blank means دستة; قطعة means pieces and is converted to دستة.
+# DEC-183: canonical UOM names are Arabic; legacy Dozen/Nos accepted as aliases.
+DEFAULT_UOM = UOM_DOZEN
 UOM_ALIASES = {
-    "dozen": "Dozen",
-    "doz": "Dozen",
-    "دستة": "Dozen",
-    "دزينة": "Dozen",
-    "nos": "Nos",
-    "no": "Nos",
-    "piece": "Nos",
-    "pieces": "Nos",
-    "pcs": "Nos",
-    "قطعة": "Nos",
+    "dozen": UOM_DOZEN,
+    "doz": UOM_DOZEN,
+    "دستة": UOM_DOZEN,
+    "دزينة": UOM_DOZEN,
+    "nos": UOM_PIECE,
+    "no": UOM_PIECE,
+    "piece": UOM_PIECE,
+    "pieces": UOM_PIECE,
+    "pcs": UOM_PIECE,
+    "قطعة": UOM_PIECE,
 }
 
 
@@ -248,9 +250,9 @@ def validate_import_rows(
                 row_errors += 1
             normalised[field] = parsed
 
-        # Opening quantity is entered in the sheet UOM; stock is Dozen.
+        # Opening quantity is entered in the sheet UOM; stock is دستة.
         opening_dozen = normalised["opening_qty"]
-        if uom == "Nos":
+        if uom == UOM_PIECE:
             opening_dozen = opening_dozen / Decimal(12)
 
         if (selling is None and not str(row.get("selling_price") or "").strip()) or (

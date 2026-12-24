@@ -459,13 +459,16 @@
 	const ITEM_FORM_DEFAULTS_KEY = "dukkan_item_form_defaults";
 
 	function item_form_defaults(values) {
-		const opts = { stock_uom: "Dozen" };
+		const opts = { stock_uom: "دستة" };
 		const text = (value) => String(value || "").trim();
 		if (text(values.catalog_code)) opts.custom_catalog_code = text(values.catalog_code);
 		else if (text(values.item_code)) opts.custom_catalog_code = text(values.item_code);
 		if (text(values.item_name)) opts.item_name = text(values.item_name);
 		if (text(values.item_group)) opts.item_group = text(values.item_group);
 		if (text(values.barcode)) opts.custom_barcode = text(values.barcode);
+		if (text(values.default_uom) && ["دستة", "قطعة"].indexOf(text(values.default_uom)) !== -1) {
+			opts.stock_uom = text(values.default_uom);
+		}
 		if (flt(values.selling_price) > 0) opts.standard_rate = flt(values.selling_price);
 		if (flt(values.buying_price) > 0) opts.custom_buying_price = flt(values.buying_price);
 		if (flt(values.wholesale_price) > 0) opts.custom_wholesale_price = flt(values.wholesale_price);
@@ -511,6 +514,7 @@
 				selling_price: 0,
 				selling_price_nos: 0,
 				wholesale_price: 0,
+				default_uom: "دستة",
 			});
 			clear_dialog_error(existing);
 			existing.show();
@@ -549,33 +553,40 @@
 				{ fieldtype: "Column Break" },
 				{
 					fieldname: "buying_price",
-					label: __("Buying Price (EGP/Dozen)"),
+					label: __("Buying Price (EGP/دستة)"),
 					fieldtype: "Currency",
-					reqd: 1,
+					reqd: 0,
 				},
 				{
 					fieldname: "selling_price",
-					label: __("Selling Price (EGP/Dozen)"),
+					label: __("Selling Price (EGP/دستة)"),
 					fieldtype: "Currency",
 					reqd: 1,
 				},
 				{
 					fieldname: "selling_price_nos",
-					label: __("Selling Price (EGP/Nos)"),
+					label: __("Selling Price (EGP/قطعة)"),
 					fieldtype: "Currency",
 					read_only: 1,
-					description: __("One Dozen = 12 Nos; saved automatically."),
+					description: __("One دستة = 12 قطعة; saved automatically."),
 				},
 				{
 					fieldname: "wholesale_price",
-					label: __("Wholesale Price (EGP/Dozen)"),
+					label: __("Wholesale Price (EGP/دستة)"),
 					fieldtype: "Currency",
 					description: __("Optional. Written to the Wholesale price list."),
+				},
+				{
+					fieldname: "default_uom",
+					label: __("Default Unit of Measure"),
+					fieldtype: "Select",
+					options: "دستة\nقطعة",
+					default: "دستة",
 				},
 				{ fieldtype: "Section Break", label: __("Opening stock") },
 				{
 					fieldname: "opening_stock",
-					label: __("Opening Stock (Dozen)"),
+					label: __("Opening Stock (دستة)"),
 					fieldtype: "Float",
 					default: 1,
 					reqd: 1,
@@ -591,7 +602,7 @@
 				{
 					fieldtype: "HTML",
 					options: `<div class="text-muted small">${__(
-						"Opening stock is posted in Dozen at the buying price, using the company's Temporary Opening account."
+						"Opening stock is posted in دستة at the buying price, using the company's Temporary Opening account."
 					)}</div>`,
 				},
 			],
@@ -610,6 +621,7 @@
 					accepted_qty: values.opening_stock,
 					warehouse: values.warehouse,
 					post_opening_stock: 1,
+					default_uom: values.default_uom,
 				})
 					.then((result) => {
 						dialog.hide();
@@ -710,27 +722,29 @@
 				{ fieldtype: "Column Break" },
 				{
 					fieldname: "buying_price",
-					label: __("Buying Price (EGP/Dozen)"),
+					label: __("Buying Price (EGP/دستة)"),
 					fieldtype: "Currency",
-					reqd: is_sales ? 0 : 1,
+					// DEC-183: Buying Price is optional in every Add New Item
+					// dialog; the line rate can be corrected on the document.
+					reqd: 0,
 				},
 				{
 					fieldname: "selling_price",
-					label: __("Selling Price (EGP/Dozen)"),
+					label: __("Selling Price (EGP/دستة)"),
 					fieldtype: "Currency",
 					reqd: 1,
 				},
 				{
 					fieldname: "selling_price_nos",
-					label: __("Selling Price (EGP/Nos)"),
+					label: __("Selling Price (EGP/قطعة)"),
 					fieldtype: "Currency",
 					read_only: 1,
-					description: __("One Dozen = 12 Nos; saved automatically."),
+					description: __("One دستة = 12 قطعة; saved automatically."),
 				},
 				{ fieldtype: "Section Break", label: __("Document line") },
 				{
 					fieldname: "quantity",
-					label: __("Quantity (Dozen)"),
+					label: __("Quantity (دستة)"),
 					fieldtype: "Float",
 					default: 1,
 					reqd: 1,
@@ -768,14 +782,16 @@
 				})
 					.then((item) => {
 						dialog.hide();
-						const rate = is_sales ? values.selling_price : values.buying_price || 0;
+						const stock_uom = item.stock_uom || "دستة";
+						const raw_rate = is_sales ? values.selling_price : values.buying_price || 0;
+						const rate = stock_uom === "قطعة" ? flt(raw_rate) / PCS_PER_DOZEN : raw_rate;
 						const row = frm.add_child("items", {
 							item_code: item.item_code,
 							item_name: item.item_name,
 							qty: values.quantity,
-							uom: "Dozen",
-							// DEC-172: Dozen is the stock UOM, so the factor is 1.
-							// A factor of 12 made the line post 12x the stock.
+							uom: stock_uom,
+							// DEC-172/DEC-183: the line UOM is the item's stock UOM,
+							// so the factor is 1.
 							conversion_factor: 1,
 							stock_qty: values.quantity,
 							rate: rate,
@@ -818,6 +834,10 @@
 		dialog.show();
 	}
 
+	// DEC-183: the dashboard New Item tile opens the same quick-entry dialog as
+	// the Item list Add button.
+	window.dukkan_open_item_dialog = open_item_dialog;
+
 	function is_item_list_route() {
 		const route = (frappe.get_route && frappe.get_route()) || [];
 		const parts = route.map((part) => String(part).toLowerCase());
@@ -839,20 +859,20 @@
 	// Item form. The new-tab path reads localStorage (the same-tab path uses
 	// frappe.route_options); a stale handoff older than two minutes is ignored.
 	const PRICE_UOM_LABELS = {
-		Dozen: {
-			standard_rate: __("Selling Price (EGP/Dozen)"),
-			custom_buying_price: __("Buying Price (EGP/Dozen)"),
-			custom_wholesale_price: __("Wholesale Price (EGP/Dozen)"),
+		"دستة": {
+			standard_rate: __("Selling Price (EGP/دستة)"),
+			custom_buying_price: __("Buying Price (EGP/دستة)"),
+			custom_wholesale_price: __("Wholesale Price (EGP/دستة)"),
 		},
-		Nos: {
-			standard_rate: __("Selling Price (EGP/Nos)"),
-			custom_buying_price: __("Buying Price (EGP/Nos)"),
-			custom_wholesale_price: __("Wholesale Price (EGP/Nos)"),
+		"قطعة": {
+			standard_rate: __("Selling Price (EGP/قطعة)"),
+			custom_buying_price: __("Buying Price (EGP/قطعة)"),
+			custom_wholesale_price: __("Wholesale Price (EGP/قطعة)"),
 		},
 	};
 
 	function apply_price_uom_labels(frm) {
-		const key = frm.doc.custom_price_uom === "Nos" ? "Nos" : "Dozen";
+		const key = frm.doc.custom_price_uom === "قطعة" ? "قطعة" : "دستة";
 		const labels = PRICE_UOM_LABELS[key];
 		Object.keys(labels).forEach((fieldname) => {
 			frm.set_df_property(fieldname, "label", labels[fieldname]);
@@ -960,30 +980,8 @@
 				);
 			}
 		},
-		// DEC-108: submitting a receipt creates its draft Purchase Invoice on the
-		// server, so land on that invoice instead of leaving the owner to find the
-		// draft. The lookup is read-only; if no invoice exists (a failed
-		// follow-up, or no permission) the user simply stays on the receipt.
-		on_submit(frm) {
-			if (!frappe.model.can_read("Purchase Invoice")) {
-				return;
-			}
-			return frappe.call({
-				method: "dukkan_guard.desk_api.purchase_invoice_for_receipt",
-				args: { purchase_receipt: frm.doc.name },
-				callback(r) {
-					const invoice = r && r.message;
-					if (!invoice) {
-						return;
-					}
-					frappe.show_alert({
-						message: __("Opening the Purchase Invoice {0}.", [invoice]),
-						indicator: "green",
-					});
-					frappe.set_route("Form", "Purchase Invoice", invoice);
-				},
-			});
-		},
+		// DEC-183: submitting a receipt no longer auto-creates a Purchase
+		// Invoice and does not redirect away from the receipt.
 	});
 
 	// ------------------------------------------------------------------
@@ -1531,5 +1529,98 @@
 	}
 	sync_dukkanflow_route();
 	schedule_workspace_shortcuts();
+
+	// ------------------------------------------------------------------
+	// Opening balances (DEC-183): Customer receivables / Supplier payables
+	// posted through a governed Journal Entry to Opening Balance Equity.
+	// No fake invoice or stock movement is created.
+	// ------------------------------------------------------------------
+	function add_opening_balance_button(frm, party_type) {
+		if (!frm || !frm.doc || is_new(frm)) return;
+		const name_field = party_type === "Customer" ? "customer_name" : "supplier_name";
+		const is_customer = party_type === "Customer";
+		frm.add_custom_button(__("Add Opening Balance"), () => {
+			const dialog = new frappe.ui.Dialog({
+				title: __("Add Opening Balance for {0}", [
+					frm.doc[name_field] || frm.doc.name,
+				]),
+				fields: [
+					{
+						fieldname: "opening_balance",
+						label: __("Opening Balance"),
+						fieldtype: "Currency",
+						reqd: 1,
+						description: is_customer
+							? __("Enter the amount the customer owes you (receivable).")
+							: __("Enter the amount you owe the supplier (payable)."),
+					},
+					{
+						fieldname: "posting_date",
+						label: __("Posting Date"),
+						fieldtype: "Date",
+						default: frappe.datetime.get_today(),
+						reqd: 1,
+					},
+					{
+						fieldname: "description",
+						label: __("Description"),
+						fieldtype: "Text",
+					},
+				],
+				primary_action_label: __("Create Opening Entry"),
+				primary_action(values) {
+					const amount = flt(values.opening_balance);
+					if (amount <= 0) {
+						frappe.msgprint(__("Enter an amount greater than zero."));
+						return;
+					}
+					dialog.hide();
+					frappe.dom.freeze(__("Creating opening balance entry..."));
+					frappe
+						.call({
+							method: "dukkan_guard.desk_api.post_opening_balance",
+							args: {
+								party_type: party_type,
+								party_name: frm.doc.name,
+								opening_balance: amount,
+								posting_date: values.posting_date,
+								description: values.description || "",
+							},
+						})
+						.then((r) => {
+							const result = (r && r.message) || {};
+							const entry = result.journal_entry || result.name || result;
+							frappe.show_alert({
+								message: __("Opening balance entry {0} created", [entry]),
+								indicator: "green",
+							});
+							frappe.set_route("Form", "Journal Entry", entry);
+						})
+						.catch((err) => {
+							frappe.msgprint({
+								title: __("Could not create opening balance entry"),
+								message:
+									(err && (err.message || err._server_messages)) || String(err),
+								indicator: "red",
+							});
+						})
+						.finally(() => frappe.dom.unfreeze());
+				},
+			});
+			dialog.show();
+		});
+	}
+
+	frappe.ui.form.on("Customer", {
+		refresh(frm) {
+			add_opening_balance_button(frm, "Customer");
+		},
+	});
+
+	frappe.ui.form.on("Supplier", {
+		refresh(frm) {
+			add_opening_balance_button(frm, "Supplier");
+		},
+	});
 
 })();

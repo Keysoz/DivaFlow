@@ -5,8 +5,8 @@ goes through the standard ERPNext document so the governed hooks always
 apply: Receive submits a Purchase Invoice with Update Stock, Transfer
 submits Stock Entry (Material Transfer), Count submits a Stock
 Reconciliation, and an Expense is a submitted Journal Entry with an
-optional receipt file attached. Quantities are Dozen by default and
-whole-Dozen quantities are enforced for Dozen lines (rules-engine units).
+optional receipt file attached. Quantities are دستة by default and whole-دستة quantities are enforced for
+دستة lines (rules-engine units).
 Collect reuses the DESK party-payment endpoints; this module owns the
 four stock/cash operations plus the label data (EAN module spans from
 ``rules_engine.barcode``) and the expense account lists.
@@ -31,7 +31,7 @@ from rules_engine import (
 	variance_needs_reason,
 )
 from rules_engine.barcode import BarcodeError, bar_spans, barcode_modules
-from rules_engine.units import is_whole_dozen
+from rules_engine.units import is_dozen_uom, is_whole_dozen
 
 from dukkan_guard.idempotency import IdempotencyGuard
 
@@ -150,8 +150,8 @@ def _resolve_line(raw: dict[str, Any]) -> dict[str, Any]:
 	qty = _decimal(raw.get("qty"), _("Quantity"))
 	if qty <= 0:
 		frappe.throw(_("Quantity must be greater than zero"))
-	if uom == "Dozen" and not is_whole_dozen(qty):
-		frappe.throw(_("Quantity in Dozen must be a whole number"))
+	if is_dozen_uom(uom) and not is_whole_dozen(qty):
+		frappe.throw(_("Quantity in دستة must be a whole number"))
 	line: dict[str, Any] = {
 		"item_code": item_code,
 		"qty": float(qty),
@@ -241,8 +241,8 @@ def receive_purchase(
 ) -> dict:
 	"""Receive a local purchase: submitted Purchase Invoice with Update Stock.
 
-	Quantities default to Dozen and rates are EGP per the line UOM
-	(Dozen unless the line says otherwise). When a paid amount is given,
+	Quantities default to دستة and rates are EGP per the line UOM
+	(دستة unless the line says otherwise). When a paid amount is given,
 	a Payment Entry is recorded through the governed per-invoice Pay
 	path; it is never auto-verified.
 	"""
@@ -845,8 +845,8 @@ def ops_stock_availability(from_warehouse: str = "", items_json: str | list = "[
 def ops_labels_data(items_json: str | list = "[]") -> dict:
 	"""Label payloads (dozen + piece) with EAN module spans for printing.
 
-	Prices come from the configured selling price list (Dozen row, falling
-	back to the Item standard rate); the Nos price is Dozen/12 in Decimal.
+	Prices come from the configured selling price list (دستة row, falling
+	back to the Item standard rate); the قطعة price is دستة/12 in Decimal.
 	Barcodes that are not EAN-8/EAN-13 still get a label with the digits
 	printed and no bars.
 	"""
@@ -874,7 +874,7 @@ def ops_labels_data(items_json: str | list = "[]") -> dict:
 			limit_page_length=0,
 		)
 		dozen_rate = next(
-			(_decimal(r.price_list_rate, _("Price")) for r in price_rows if r.uom == "Dozen"),
+			(_decimal(r.price_list_rate, _("Price")) for r in price_rows if is_dozen_uom(r.uom)),
 			None,
 		)
 		if dozen_rate is None:

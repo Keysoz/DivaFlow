@@ -34,16 +34,18 @@ def test_plan_item_prices_creates_both_tiers_with_nos_derivation() -> None:
             "price_list_rate": "132",
         }
     ]
+    # DEC-183: canonical Arabic UOMs; the legacy Dozen row above is matched
+    # as an alias of دستة, so it is not recreated.
     plan = sync.plan_item_prices(items, existing)
     created = {(r["item_code"], r["price_list"], r["uom"]) for r in plan}
-    assert ("RD-1", "جملة", "Dozen") not in created  # already correct
-    assert ("RD-1", "جملة", "Nos") in created
-    assert ("RD-1", "بيع قياسي", "Dozen") in created
-    assert ("RD-2", "بيع قياسي", "Nos") in created
+    assert ("RD-1", "جملة", "دستة") not in created  # already correct
+    assert ("RD-1", "جملة", "قطعة") in created
+    assert ("RD-1", "بيع قياسي", "دستة") in created
+    assert ("RD-2", "بيع قياسي", "قطعة") in created
     nos = next(
         r
         for r in plan
-        if r["item_code"] == "RD-2" and r["uom"] == "Nos" and r["price_list"] == "بيع قياسي"
+        if r["item_code"] == "RD-2" and r["uom"] == "قطعة" and r["price_list"] == "بيع قياسي"
     )
     assert nos["rate"] == "10.00"
 

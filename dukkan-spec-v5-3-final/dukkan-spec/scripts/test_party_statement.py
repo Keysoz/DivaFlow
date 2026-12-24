@@ -142,7 +142,7 @@ TEST_ITEM = "PS-TEST-SERVICE"
 
 
 def service_item(currency: str) -> str:
-    """A deterministic non-stock item priced at 1,200 per Dozen."""
+    """A deterministic non-stock item priced at 1,200 per دستة."""
     rows = get_list("Item", [["name", "=", TEST_ITEM]], ["name"])
     if not rows:
         create(
@@ -151,7 +151,7 @@ def service_item(currency: str) -> str:
                 "item_code": TEST_ITEM,
                 "item_name": "Party Statement test service",
                 "item_group": first_leaf("Item Group"),
-                "stock_uom": "Dozen",
+                "stock_uom": "دستة",
                 "is_stock_item": 0,
                 "standard_rate": 1200,
             },
@@ -161,7 +161,7 @@ def service_item(currency: str) -> str:
         [
             ["item_code", "=", TEST_ITEM],
             ["price_list", "=", "Standard Selling"],
-            ["uom", "=", "Dozen"],
+            ["uom", "=", "دستة"],
         ],
         ["name", "price_list_rate"],
     )
@@ -172,7 +172,7 @@ def service_item(currency: str) -> str:
                 "item_code": TEST_ITEM,
                 "price_list": "Standard Selling",
                 "price_list_rate": 1200,
-                "uom": "Dozen",
+                "uom": "دستة",
                 "currency": currency,
                 "selling": 1,
             },
@@ -195,7 +195,7 @@ def sales_invoice(company: dict[str, Any], item: str, amount: float) -> str:
             {
                 "item_code": item,
                 "qty": 1,
-                "uom": "Dozen",
+                "uom": "دستة",
                 "rate": amount,
                 "income_account": company["default_income_account"],
                 "cost_center": company["cost_center"],

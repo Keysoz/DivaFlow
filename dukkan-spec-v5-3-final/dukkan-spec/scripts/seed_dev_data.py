@@ -7,7 +7,7 @@ Idempotent: existing warehouses/items/modes are skipped. Credentials from env:
 Never run against production. All data is synthetic.
 
 Prerequisites on the dev site: company Dukkan Dev with accounts Cash - DD, Bank Accounts - DD,
-Temporary Opening - DD and cost center Main - DD; UOM Dozen (whole number); item groups
+Temporary Opening - DD and cost center Main - DD; UOM دستة (whole number); item groups
 Accessories and Cosmetics; price list Standard Selling; POS Profile P003 POS.
 """
 
@@ -61,13 +61,13 @@ def ensure_item(index: int, group: str) -> str:
         "item_code": code,
         "item_name": f"Bulk {group} {index:02d}",
         "item_group": group,
-        "stock_uom": "Nos",
+        "stock_uom": "قطعة",
         "is_stock_item": 1,
         "include_item_in_manufacturing": 0,
-        "uoms": [{"uom": "Dozen", "conversion_factor": 12}],
+        "uoms": [{"uom": "دستة", "conversion_factor": 12}],
         "barcodes": [
-            {"barcode": dozen, "barcode_type": "EAN", "uom": "Dozen"},
-            {"barcode": piece, "barcode_type": "EAN", "uom": "Nos"},
+            {"barcode": dozen, "barcode_type": "EAN", "uom": "دستة"},
+            {"barcode": piece, "barcode_type": "EAN", "uom": "قطعة"},
         ],
     }
     response = http.post("/api/resource/Item", json=payload)
@@ -77,7 +77,7 @@ def ensure_item(index: int, group: str) -> str:
         json={
             "item_code": code,
             "price_list": "Standard Selling",
-            "uom": "Dozen",
+            "uom": "دستة",
             "price_list_rate": 1200 + index * 24,
             "selling": 1,
         },
@@ -99,13 +99,13 @@ for name in ["Main Inventory", "Shop", "Gallery", "Returns and Defects"]:
     ensure_warehouse(name)
 print("warehouses ready")
 
-# --- Items with Dozen + piece barcodes and per-Dozen prices ---
+# --- Items with دستة + piece barcodes and per-دستة prices ---
 items = [ensure_item(i, "Accessories") for i in range(1, 7)] + [
     ensure_item(i, "Cosmetics") for i in range(1, 7)
 ]
 print("items ready:", len(items))
 
-# --- Opening stock (Stock Reconciliation, 120 Nos per item in Main Inventory) ---
+# --- Opening stock (Stock Reconciliation, 120 قطعة per item in Main Inventory) ---
 items_without_stock = []
 for code in items:
     rows = (
@@ -207,14 +207,14 @@ if not existing_pi:
                 {
                     "item_code": "BULK-ACC-01",
                     "qty": 5,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "warehouse": f"Main Inventory - {ABBR}",
                     "rate": 1000,
                 },
                 {
                     "item_code": "BULK-COS-01",
                     "qty": 5,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "warehouse": f"Main Inventory - {ABBR}",
                     "rate": 1000,
                 },
@@ -265,7 +265,7 @@ if not existing_si:
                 {
                     "item_code": "BULK-ACC-01",
                     "qty": 1,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "warehouse": f"Main Inventory - {ABBR}",
                     "rate": 1224,
                 }
@@ -300,7 +300,7 @@ if not existing_credit:
                 {
                     "item_code": "BULK-COS-01",
                     "qty": 2,
-                    "uom": "Dozen",
+                    "uom": "دستة",
                     "warehouse": f"Main Inventory - {ABBR}",
                     "rate": 1248,
                 }
@@ -319,7 +319,7 @@ barcode_names = (
 dozen_barcode = ""
 for barcode_name in barcode_names:
     row = http.get(f"/api/resource/Item Barcode/{barcode_name['name']}").json()["data"]
-    if row.get("uom") == "Dozen":
+    if row.get("uom") == "دستة":
         dozen_barcode = str(row["barcode"])
         break
 barcode_rows = (

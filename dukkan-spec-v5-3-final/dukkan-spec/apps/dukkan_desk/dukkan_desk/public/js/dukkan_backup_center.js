@@ -5,6 +5,14 @@
 // Google token never reaches this page or Frappe).
 window.dukkan_backup_center = {
 	render(wrapper) {
+		// DEC-183: use the standard app page shell so the Desk page header
+		// (back/refresh arrows and title area used by dukkan_nav.js) exists.
+		const page = frappe.ui.make_app_page({
+			parent: wrapper,
+			title: __("Backup Center"),
+			single_column: true,
+		});
+		const container = page.body && page.body.length ? page.body : $(wrapper);
 		const style = document.createElement("style");
 		style.textContent =
 			".dukkan-bc{max-width:1100px;margin:0 auto;padding:16px}" +
@@ -22,10 +30,9 @@ window.dukkan_backup_center = {
 			".dukkan-bc .bc-row label{display:flex;flex-direction:column;font-size:12px;gap:4px}" +
 			".dukkan-bc .bc-auth{margin:10px 0;padding:10px;border:1px dashed var(--border-color,#dfe3ea);border-radius:8px}" +
 			".dukkan-bc .bc-msg{margin:8px 0;min-height:18px}";
-		wrapper.appendChild(style);
+		container.prepend(style);
 		const $page = $(`
 			<div class="dukkan-bc">
-				<h2>${__("Backup Center")}</h2>
 				<div class="cards"></div>
 				<p class="hint cloud-hint"></p>
 				<h3>${__("Google Drive cloud backup")}</h3>
@@ -66,7 +73,7 @@ window.dukkan_backup_center = {
 				<h3>${__("Backups")}</h3>
 				<div class="runs"></div>
 			</div>`);
-		$(wrapper).append($page);
+		container.append($page);
 		const esc = (s) => frappe.utils.escape_html(s == null ? "" : String(s));
 		const $msg = $page.find(".bc-msg");
 		const setMsg = (text, isFail) => {

@@ -33,6 +33,7 @@ SECTION_INVOICE = "invoice"
 SECTION_NOTE = "note"
 SECTION_PAYMENT = "payment"
 SECTION_ADVANCE = "advance"
+SECTION_JOURNAL = "journal"
 
 
 def _type_label(section: str) -> str:
@@ -43,6 +44,7 @@ def _type_label(section: str) -> str:
         SECTION_NOTE: _("Credit/Debit Note"),
         SECTION_PAYMENT: _("Payment"),
         SECTION_ADVANCE: _("Advance"),
+        SECTION_JOURNAL: _("Journal Entry"),
     }.get(section, section)
 
 
@@ -110,17 +112,16 @@ def _address_lines(address_name: str | None) -> tuple[str, str]:
     return "\n".join(line for line in lines if line), address.phone or ""
 
 
-def _store_whatsapp_link() -> str:
-    """The store's own click-to-chat link for the Message-us QR (ENH-C-09).
+def _store_telegram_channel_username() -> str:
+    """The store's Telegram channel username for the statement QR (DEC-183).
 
-    Reuses dukkan_guard's Jinja method so the number source (Dukkan Guard
-    Settings, with its fallback) stays single; empty when dukkan_guard is
-    absent so statements still print without the QR card.
+    Reuses dukkan_guard's single settings source; empty when dukkan_guard is
+    absent or the owner has not entered a username, so no QR card prints.
     """
     try:
-        from dukkan_guard.jinja_methods import whatsapp_link
+        from dukkan_guard.jinja_methods import store_telegram_channel_username
 
-        return whatsapp_link()
+        return store_telegram_channel_username()
     except Exception:
         return ""
 
@@ -146,7 +147,7 @@ def _party_meta(party_type: str, party: str) -> dict[str, str]:
         "party_country": doc.get("country") or "",
         "party_group": doc.get("customer_group") or doc.get("supplier_group") or "",
         "party_territory": doc.get("territory") or "",
-        "store_whatsapp_link": _store_whatsapp_link(),
+        "telegram_channel_username": _store_telegram_channel_username(),
     }
 
 
@@ -542,6 +543,107 @@ def get_fiscal_year_start(company: str | None = None) -> str:
     return str(fiscal_year[1]) if fiscal_year else str(add_months(today(), -12))
 
 
+def _journal_rows(
+    party_type: str,
+    party: str,
+    company: str,
+    from_date: str,
+    to_date: str,
+    show_cancelled: bool,
+) -> list[dict]:
+    """Journal Entry lines for this party in the period (DEC-183 opening balances).
+
+    Opening balances are posted through governed Journal Entries to Opening
+    Balance Equity (no fake invoices). Those lines must appear on the statement
+    so the period movement reconciles with the GL closing balance.
+    """
+    je_filters = [
+        ["company", "=", company],
+        ["posting_date", "between", [from_date, to_date]],
+        ["docstatus", "in", ([1, 2] if show_cancelled else [1])],
+    ]
+    entries = frappe.get_all(
+        "Journal Entry",
+        filters=je_filters,
+        fields=[
+            "name",
+            "posting_date",
+            "creation",
+            "voucher_type",
+            "remark",
+            "total_amount_currency",
+            "docstatus",
+        ],
+        order_by="posting_date asc, name asc",
+        limit_page_length=0,
+    )
+    if not entries:
+        return []
+    by_name = {str(entry.name): entry for entry in entries}
+    lines = frappe.get_all(
+        "Journal Entry Account",
+        filters={
+            "parent": ["in", list(by_name)],
+            "parenttype": "Journal Entry",
+            "party_type": party_type,
+            "party": party,
+        },
+        fields=[
+            "parent",
+            "account",
+            "debit",
+            "credit",
+            "debit_in_account_currency",
+            "credit_in_account_currency",
+            "party_type",
+            "party",
+        ],
+        order_by="parent asc, idx asc",
+        limit_page_length=0,
+    )
+    rows: list[dict] = []
+    for line in lines:
+        entry = by_name.get(str(line.parent))
+        if not entry:
+            continue
+        cancelled = int(entry.docstatus) == 2
+        debit = Decimal("0") if cancelled else _dec(line.debit or line.debit_in_account_currency)
+        credit = Decimal("0") if cancelled else _dec(line.credit or line.credit_in_account_currency)
+        # Journal Entry debit/credit are already in company currency and the
+        # DocType has no conversion_rate field (v16), so base == account amounts.
+        conversion = Decimal("1")
+        label = str(entry.remark or entry.voucher_type or "").strip()
+        rows.append(
+            {
+                "section": SECTION_JOURNAL,
+                "type_label": _type_label(SECTION_JOURNAL),
+                "document": str(entry.name),
+                "posting_date": entry.posting_date,
+                "creation": str(entry.creation or ""),
+                "due_date": "",
+                "method": "",
+                "reference": label,
+                "applied_to": label or _("Opening Balance"),
+                "total": _q(debit - credit),
+                "paid": 0.0,
+                "outstanding": 0.0,
+                "status": "Cancelled" if cancelled else entry.voucher_type,
+                "currency": entry.total_amount_currency or "",
+                "docstatus": entry.docstatus,
+                "base_total": _q(debit - credit),
+                "base_paid": 0.0,
+                "base_outstanding": 0.0,
+                "base_self_paid": 0.0,
+                "debit": _q(debit),
+                "credit": _q(credit),
+                "base_debit": _q(debit),
+                "base_credit": _q(credit),
+                "conversion_rate": _q(conversion),
+            }
+        )
+    return rows
+
+
 def _side_data(
     party_type: str,
     party: str,
@@ -566,6 +668,8 @@ def _side_data(
         party_type, party, company, from_date, to_date, show_cancelled
     )
 
+    journal_rows = _journal_rows(party_type, party, company, from_date, to_date, show_cancelled)
+
     invoiced = _sum([row for row in invoice_rows if row["docstatus"] == 1], "base_total")
     notes = _sum([row for row in note_rows if row["docstatus"] == 1], "base_total")
     payment_total = _sum([row for row in payment_rows if row["docstatus"] == 1], "base_paid")
@@ -574,15 +678,24 @@ def _side_data(
     )
     paid = payment_total + counter_paid
     advances = _sum(advance_rows, "base_total")
-    closing = opening + invoiced + notes - paid
+    journal_debit = _sum([row for row in journal_rows if row["docstatus"] == 1], "debit")
+    journal_credit = _sum([row for row in journal_rows if row["docstatus"] == 1], "credit")
+    if party_type == "Customer":
+        journal_net = journal_debit - journal_credit
+    else:
+        journal_net = journal_credit - journal_debit
+    closing = opening + invoiced + notes - paid + journal_net
     return {
         "party_type": party_type,
         "party": party,
-        "rows": invoice_rows + note_rows + payment_rows + advance_rows,
+        "rows": journal_rows + invoice_rows + note_rows + payment_rows + advance_rows,
         "invoice_rows": invoice_rows,
         "note_rows": note_rows,
         "payment_rows": payment_rows,
         "advance_rows": advance_rows,
+        "journal_rows": journal_rows,
+        "journal_debit": journal_debit,
+        "journal_credit": journal_credit,
         "opening": opening,
         "invoiced": invoiced,
         "notes": notes,
@@ -610,6 +723,8 @@ def _combined_rows(customer: dict, supplier: dict) -> list[dict]:
                 row["type_label"] = row.get("direction") or _("Payment")
             elif section == SECTION_ADVANCE:
                 row["type_label"] = _("Advance")
+            elif section == SECTION_JOURNAL:
+                row["type_label"] = _("Journal Entry")
             rows.append(row)
     rows.sort(
         key=lambda row: (

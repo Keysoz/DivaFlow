@@ -2,13 +2,14 @@
 
 The owner watches several warehouses. Stock is compared **per warehouse**, never
 as a total, and a warehouse is low when it holds less than the threshold. The
-threshold is expressed in Dozens because that is how the owner thinks, then
-converted into the item's own stock UOM: ERPNext keeps ``Bin.actual_qty`` in the
-item's stock UOM, which is ``Nos`` for most items but may be ``Dozen``.
+threshold is expressed in دستة (dozens) because that is how the owner thinks,
+then converted into the item's own stock UOM: ERPNext keeps ``Bin.actual_qty``
+in the item's stock UOM, which is قطعة for most items but may be دستة. Legacy
+English names (Nos/Dozen) remain accepted as aliases for existing records.
 
 Only warehouses the caller passes in are checked; the caller decides which ones
-are sellable (DEC-49). An item whose stock UOM is neither Nos nor Dozen is
-skipped rather than guessed, because comparing 10 Dozens to kilograms is
+are sellable (DEC-49). An item whose stock UOM is neither قطعة nor دستة is
+skipped rather than guessed, because comparing 10 دستة to kilograms is
 meaningless.
 
 The alert cadence is a rule too, not a scheduler detail: an item alerts when it
@@ -24,7 +25,14 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Literal
 
-from rules_engine.units import PCS_PER_DOZEN, pieces_to_dozen
+from rules_engine.units import (
+    PCS_PER_DOZEN,
+    UOM_DOZEN,
+    UOM_PIECE,
+    is_dozen_uom,
+    is_piece_uom,
+    pieces_to_dozen,
+)
 
 DEFAULT_THRESHOLD_DOZENS = 10
 ALERT_REPEAT_AFTER = timedelta(hours=24)
@@ -32,7 +40,17 @@ ALERT_REPEAT_AFTER = timedelta(hours=24)
 StockState = Literal["ok", "low", "out"]
 
 # The only stock UOMs this rule understands, mapped to their pieces-per-unit.
-PiecesPerUnit: dict[str, int] = {"Nos": 1, "Dozen": PCS_PER_DOZEN}
+# Canonical Arabic names first; legacy English inputs are resolved in
+# ``_pieces_per_unit`` so existing records keep working during the rename.
+PiecesPerUnit: dict[str, int] = {UOM_PIECE: 1, UOM_DOZEN: PCS_PER_DOZEN}
+
+
+def _pieces_per_unit(stock_uom: str) -> int | None:
+    if is_dozen_uom(stock_uom):
+        return PCS_PER_DOZEN
+    if is_piece_uom(stock_uom):
+        return 1
+    return None
 
 
 class StockUomError(ValueError):
@@ -45,7 +63,7 @@ def threshold_in_stock_uom(dozens: int, stock_uom: str) -> Decimal:
     ``10`` Dozens becomes ``120`` Nos or ``10`` Dozen. Any other UOM is refused:
     the caller skips that item instead of alerting on a wrong number.
     """
-    per_unit = PiecesPerUnit.get(stock_uom)
+    per_unit = _pieces_per_unit(stock_uom)
     if per_unit is None:
         raise StockUomError(f"cannot compare a Dozen threshold to stock UOM {stock_uom!r}")
     if dozens < 0:
@@ -93,8 +111,8 @@ class LowStockItem:
 
     @property
     def qty_dozens(self) -> Decimal:
-        """The quantity in Dozens, for display (Nos are divided by 12)."""
-        if self.stock_uom == "Dozen":
+        """The quantity in دستة, for display (قطعة are divided by 12)."""
+        if is_dozen_uom(self.stock_uom):
             return self.qty
         return pieces_to_dozen(self.qty)
 

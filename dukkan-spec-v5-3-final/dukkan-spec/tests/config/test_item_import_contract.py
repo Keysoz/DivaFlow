@@ -109,11 +109,12 @@ def test_template_carries_image_and_warehouse_columns() -> None:
         "سعر البيع",
         "سعر الجملة",
         "الباركود",
+        "المخزن",
     ]
-    # DEC-159: the template itself no longer carries Image/Warehouse
-    # (the import still accepts them when a sheet includes the headers).
+    # DEC-159/DEC-183: the template no longer carries Image, while المخزن
+    # (warehouse) is a governed tenth column for imported stock.
     assert "Image" not in names and "Warehouse" not in names
-    assert names[-1] == "الباركود"
+    assert names[-1] == "المخزن"
     assert "rightToLeft = False" in guard
     assert "readingOrder=1" in guard
     assert "wrap_text=True" in guard

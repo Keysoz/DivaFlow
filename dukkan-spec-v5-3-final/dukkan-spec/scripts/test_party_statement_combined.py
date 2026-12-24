@@ -139,7 +139,7 @@ def main() -> None:
             "price_list_currency": "EGP",
             "plc_conversion_rate": 1,
             "items": [
-                {"item_code": ITEM, "qty": 1, "uom": "Dozen", "conversion_factor": 12, "rate": 96}
+                {"item_code": ITEM, "qty": 1, "uom": "دستة", "conversion_factor": 12, "rate": 96}
             ],
         },
     )
@@ -153,7 +153,7 @@ def main() -> None:
             "conversion_rate": 1,
             "update_stock": 0,
             "items": [
-                {"item_code": ITEM, "qty": 2, "uom": "Dozen", "conversion_factor": 12, "rate": 80}
+                {"item_code": ITEM, "qty": 2, "uom": "دستة", "conversion_factor": 12, "rate": 80}
             ],
         },
     )

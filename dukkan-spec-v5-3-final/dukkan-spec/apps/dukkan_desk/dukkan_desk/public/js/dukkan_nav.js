@@ -97,7 +97,30 @@
 
 	function ensure_buttons() {
 		if (!document.body) return;
-		document.querySelectorAll(".page-head .title-area").forEach((area) => {
+		const areas = document.querySelectorAll(".page-head .title-area");
+		if (!areas.length) {
+			// Fallback for pages without a standard page head (DEC-183): borrow
+			// the page-head itself, or the main section, so the buttons still
+			// render instead of silently disappearing.
+			const fallback =
+				document.querySelector(".page-head") ||
+				document.querySelector(".layout-main-section") ||
+				document.body;
+			if (!fallback.querySelector(":scope > .dukkan-nav")) {
+				const $group = $('<span class="dukkan-nav" role="group"></span>').attr(
+					"aria-label",
+					__("Page navigation")
+				);
+				$group.append(
+					make_button("back", "arrow-left", __("Previous page")),
+					make_button("forward", "arrow-right", __("Next page"))
+				);
+				$(fallback).prepend($group);
+			}
+			update_buttons();
+			return;
+		}
+		areas.forEach((area) => {
 			if (area.querySelector(":scope > .dukkan-nav")) return;
 			const $group = $('<span class="dukkan-nav" role="group"></span>').attr(
 				"aria-label",

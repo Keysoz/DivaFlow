@@ -26,7 +26,7 @@
 		duplicate_row: () => __("Same Item Code and Item Name already in this file"),
 		invalid_barcode: () => __("Barcode must be 8 or 13 digits"),
 		invalid_image: () => __("Image must be a web link (http:// or https://)"),
-		invalid_uom: () => __("UOM must be Dozen or Nos"),
+		invalid_uom: () => __("UOM must be دستة or قطعة"),
 		empty_row: () => __("Row is empty"),
 	};
 

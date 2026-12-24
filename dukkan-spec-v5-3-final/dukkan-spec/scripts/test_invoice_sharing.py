@@ -148,7 +148,7 @@ def main() -> None:
             "selling_price_list": "Standard Selling",
             "price_list_currency": "EGP",
             "plc_conversion_rate": 1,
-            "items": [{"item_code": ITEM, "qty": 2, "uom": "Dozen", "rate": 1200}],
+            "items": [{"item_code": ITEM, "qty": 2, "uom": "دستة", "rate": 1200}],
         },
     )
     submit("Sales Invoice", sale)
@@ -162,7 +162,7 @@ def main() -> None:
             "currency": "EGP",
             "conversion_rate": 1,
             "update_stock": 0,
-            "items": [{"item_code": ITEM, "qty": 2, "uom": "Dozen", "rate": 1000}],
+            "items": [{"item_code": ITEM, "qty": 2, "uom": "دستة", "rate": 1000}],
         },
     )
     submit("Purchase Invoice", purchase)
@@ -195,7 +195,7 @@ def main() -> None:
             "currency": "EGP",
             "conversion_rate": 1,
             "update_stock": 0,
-            "items": [{"item_code": ITEM, "qty": 2, "uom": "Dozen", "rate": 1200}],
+            "items": [{"item_code": ITEM, "qty": 2, "uom": "دستة", "rate": 1200}],
         },
     )
     trunk_share = share("Sales Invoice", trunk_invoice)
@@ -215,7 +215,7 @@ def main() -> None:
             "currency": "EGP",
             "conversion_rate": 1,
             "update_stock": 0,
-            "items": [{"item_code": ITEM, "qty": 2, "uom": "Dozen", "rate": 1200}],
+            "items": [{"item_code": ITEM, "qty": 2, "uom": "دستة", "rate": 1200}],
         },
     )
     missing = share("Sales Invoice", draft)

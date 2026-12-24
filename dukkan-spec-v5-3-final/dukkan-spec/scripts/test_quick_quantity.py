@@ -105,7 +105,7 @@ created = http.post(
         "item_code": ITEM,
         "item_name": "Bulk Quantity Test 01",
         "item_group": "Accessories",
-        "stock_uom": "Nos",
+        "stock_uom": "قطعة",
         "custom_barcode": BARCODE,
         "standard_rate": 1200,
         "opening_stock": 24,
@@ -119,7 +119,7 @@ check(
     str(item.get("opening_stock")),
 )
 check(
-    "valuation rate derived from the Dozen price",
+    "valuation rate derived from the دستة price",
     float(item.get("valuation_rate") or 0) == 100,
     str(item.get("valuation_rate")),
 )
@@ -154,8 +154,8 @@ prices = (
 )
 by_uom = {row["uom"]: float(row["price_list_rate"]) for row in prices}
 check(
-    "prices saved per Dozen and Nos",
-    by_uom.get("Dozen") == 1200 and by_uom.get("Nos") == 100,
+    "prices saved per دستة and قطعة",
+    by_uom.get("دستة") == 1200 and by_uom.get("قطعة") == 100,
     str(by_uom),
 )
 

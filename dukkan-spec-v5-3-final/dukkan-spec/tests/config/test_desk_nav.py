@@ -59,7 +59,9 @@ def test_buttons_are_accessible_and_bilingual() -> None:
     arabic = {
         record["match"]["source_text"]: record["set"]["translated_text"]
         for record in config.get("records", [])
+        # DEC-183 delete:true records carry no "set" payload.
         if record.get("doctype") == "Translation"
+        and "set" in record
         and record.get("match", {}).get("language") == "ar"
     }
     for source_text in ("Page navigation", "Previous page", "Next page"):

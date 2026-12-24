@@ -34,7 +34,7 @@ pin_hash = hashlib.pbkdf2_hmac("sha256", PIN.encode(), bytes.fromhex(salt), ITER
 
 settings = {
     "enabled": 1,
-    "whatsapp_number": "201119595715",
+    "telegram_channel_username": os.environ.get("DUKKAN_TELEGRAM_CHANNEL_USERNAME", "").strip(),
     "manager_pin_hash": pin_hash,
     "manager_pin_salt": salt,
     "manager_pin_iterations": ITERATIONS,

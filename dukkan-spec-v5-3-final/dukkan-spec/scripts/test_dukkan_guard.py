@@ -60,7 +60,7 @@ def invoice_payload(qty: float, rate: float, paid: float) -> dict[str, Any]:
             {
                 "item_code": ITEM,
                 "qty": qty,
-                "uom": "Dozen",
+                "uom": "دستة",
                 "warehouse": WAREHOUSE,
                 "rate": rate,
             }
@@ -140,7 +140,7 @@ def expect(label: str, response: httpx.Response, *, ok: bool, contains: str = ""
     failed = failed or not passed
 
 
-# 1. MOQ: one Dozen is below the two-Dozen minimum.
+# 1. MOQ: one دستة is below the two-دستة minimum.
 expect(
     "cashier rejected below MOQ",
     create(cashier, invoice_payload(1, PRICE, PRICE)),
@@ -314,11 +314,11 @@ else:
     print("FAIL expiry approval API", expiring.status_code, expiring.text[:200])
     failed = True
 
-# 11. A missing Nos price must not fall back to the client price.
+# 11. A missing قطعة price must not fall back to the client price.
 nos = invoice_payload(24, 1, 24)
-nos["items"][0]["uom"] = "Nos"
+nos["items"][0]["uom"] = "قطعة"
 expect(
-    "a Nos line uses the Dozen price, not the client rate",
+    "a قطعة line uses the دستة price, not the client rate",
     create(cashier, nos),
     ok=False,
     contains="discount",

@@ -77,8 +77,8 @@ def test_item_code_editable_name_price_uom_and_stock_uom_guard() -> None:
     price_uom = next(c for c in config["custom_fields"] if c["fieldname"] == "custom_price_uom")
     assert price_uom["dt"] == "Item"
     assert price_uom["fieldtype"] == "Select"
-    assert price_uom["options"] == "Dozen\nNos"
-    assert price_uom["default"] == "Dozen"
+    assert price_uom["options"] == "دستة\nقطعة"
+    assert price_uom["default"] == "دستة"
     order = json.loads(_setter(config, "Item", "", "field_order"))
     assert order.index("custom_wholesale_price") < order.index("custom_price_uom")
     assert '"default"' in APPLY.read_text(encoding="utf-8")
@@ -168,7 +168,6 @@ def test_dec172_hides_reverted_but_older_hides_and_defaults_stay() -> None:
     # Main fields, parts and tabs hidden by DEC-172 are visible again.
     for dt, field in (
         ("Sales Invoice", "totals_section"),
-        ("Sales Invoice", "base_totals_section"),
         ("Sales Invoice", "customer_address"),
         ("Sales Invoice", "connections_tab"),
         ("Sales Invoice", "terms"),
@@ -190,6 +189,11 @@ def test_dec172_hides_reverted_but_older_hides_and_defaults_stay() -> None:
     ):
         assert (dt, field) in removed, (dt, field)
         assert (dt, field) not in hidden, (dt, field)
+    # DEC-183: Totals stays visible while Totals (Company Currency) is folded:
+    # collapsible, not hidden (plan-completeness fix).
+    assert ("Sales Invoice", "base_totals_section") in removed
+    assert ("Sales Invoice", "base_totals_section") not in hidden
+    assert str(_setter(config, "Sales Invoice", "base_totals_section", "collapsible")) == "1"
     # No key is both kept hidden and scheduled for deletion.
     assert not (hidden & removed)
     # Older hides from earlier decisions stay exactly as they were.
@@ -238,7 +242,7 @@ def test_purchase_invoice_hook_and_stock_conversion_fixes() -> None:
     # Dozen is the stock UOM: the DocDialog/quick-price conversion factor is 1.
     start = events.index("def _sync_standard_selling_price")
     block = events[start : start + 1800]
-    assert '1 if stock_uom == "Dozen" else PCS_PER_DOZEN' in block
+    assert "1 if is_dozen_uom(stock_uom) else PCS_PER_DOZEN" in block
     desk = DESK_JS.read_text(encoding="utf-8")
     assert "conversion_factor: 1" in desk
     assert "stock_qty: values.quantity" in desk
@@ -259,7 +263,7 @@ def test_payment_receipt_shows_before_amount_after_from_decimal() -> None:
     assert "balance.before" in html and "balance.after" in html
     assert 'doc.get_formatted("paid_amount")' in html
     assert "المستحق قبل الدفع" in html and "المستحق بعد الدفع" in html
-    assert "whatsapp_link()" in html and "qr_svg(wa_link)" in html
+    assert "telegram_channel_link()" in html and "qr_svg(telegram_url)" in html
     jinja = JINJA.read_text(encoding="utf-8")
     assert "from rules_engine import payment_balance" in jinja
     assert "tabGL Entry" in jinja

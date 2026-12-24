@@ -72,7 +72,7 @@
 				title: __("Settings"),
 				single_column: true,
 			});
-			const $body = $('<div class="dukkan-settings text-muted">' + escape(__("Loading…")) + "</div>")
+			const $body = $('<div class="dukkan-settings text-muted">' + escape(__("Loading...")) + "</div>")
 				.appendTo(page.body);
 
 			frappe.call({

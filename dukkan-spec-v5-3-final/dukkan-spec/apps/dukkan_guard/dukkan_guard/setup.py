@@ -46,6 +46,7 @@ DEFAULT_APPLY = "/home/frappe/frappe-bench/infra/erpnext-config/apply.py"
 DEFAULT_DESK_CONFIG = "/home/frappe/frappe-bench/infra/erpnext-config/desk.yaml"
 DEFAULT_DESK_APPLY = "/home/frappe/frappe-bench/infra/erpnext-config/apply_desk.py"
 DEFAULT_MIGRATE_RECORD_NAMES = "/home/frappe/frappe-bench/infra/erpnext-config/migrate_record_names.py"
+DEFAULT_MIGRATE_UOM = "/home/frappe/frappe-bench/infra/erpnext-config/migrate_uom_arabic.py"
 DEFAULT_URL = "http://frontend:8080"
 
 # The workspaces apply_desk.py owns. Their absence means the desk layout has
@@ -84,6 +85,10 @@ def _desk_apply_path() -> Path:
 
 def _migrate_record_names_path() -> Path:
 	return Path(os.environ.get("DUKKAN_MIGRATE_RECORD_NAMES_PATH", DEFAULT_MIGRATE_RECORD_NAMES))
+
+
+def _migrate_uom_path() -> Path:
+	return Path(os.environ.get("DUKKAN_MIGRATE_UOM_PATH", DEFAULT_MIGRATE_UOM))
 
 
 def _status_row() -> dict:
@@ -303,6 +308,44 @@ def seed_translations() -> int:
 	return count
 
 
+def cleanup_stale_user_timezones() -> dict:
+	"""Reset stale per-user timezone overrides to the System Settings zone (DEC-183).
+
+	A fresh ERPNext site seeds Administrator/Guest with ``Asia/Kolkata`` in both
+	``User.time_zone`` and ``tabDefaultValue``. Those overrides beat
+	``System Settings.time_zone`` (``Africa/Cairo`` here), so invoice and stock
+	posting times drift by hours. Idempotent: rows already on the system zone
+	are left untouched, and a second run reports zero changes.
+	"""
+	target = str(frappe.db.get_single_value("System Settings", "time_zone") or "Africa/Cairo")
+	if not target:
+		target = "Africa/Cairo"
+	users = frappe.db.get_all(
+		"User",
+		filters={"time_zone": ["not in", [target, ""]]},
+		fields=["name"],
+		limit_page_length=0,
+	)
+	for row in users:
+		frappe.db.set_value("User", row.name, "time_zone", target)
+	defaults = frappe.db.get_all(
+		"DefaultValue",
+		filters={"defkey": "time_zone", "defvalue": ["!=", target]},
+		fields=["name", "parent"],
+		limit_page_length=0,
+	)
+	for row in defaults:
+		frappe.db.set_value("DefaultValue", row.name, "defvalue", target)
+	if users or defaults:
+		frappe.db.commit()
+		for row in users:
+			try:
+				frappe.defaults.clear_cache(row.name)
+			except Exception:  # pragma: no cover - cache is best-effort
+				pass
+	return {"time_zone": target, "users": len(users), "defaults": len(defaults)}
+
+
 def prepare_first_run() -> dict:
 	"""Prepare a site for the wizard (idempotent on every stack start).
 
@@ -312,6 +355,9 @@ def prepare_first_run() -> dict:
 	report "pending" (DEC-164).
 	"""
 	translations = seed_translations()
+	# DEC-183: runs on every stack start, so an upgraded store sheds the
+	# Asia/Kolkata Administrator/Guest overrides without a manual step.
+	timezone_cleanup = cleanup_stale_user_timezones()
 	ensure_site_defaults()
 	fixtures = ensure_erpnext_fixtures()
 	company = _configured_company()
@@ -323,8 +369,10 @@ def prepare_first_run() -> dict:
 	# installer repair path does too once the stack is up.
 	if company:
 		migration = _enqueue_record_names_migration(company.name, company.abbr)
+		uom_migration = _enqueue_uom_migration()
 	else:
 		migration = {"status": "skipped"}
+		uom_migration = {"status": "skipped"}
 
 	# DEC-168: `bench migrate` ran just before this and recomputed
 	# Installed Application from the live users/company. A single-operator
@@ -342,10 +390,12 @@ def prepare_first_run() -> dict:
 		frappe.db.commit()
 		return {
 			"translations": translations,
+			"timezone_cleanup": timezone_cleanup,
 			"fixtures_installed": fixtures,
 			"setup_complete": 1,
 			"status": "already_configured",
 			"record_names": migration["status"],
+			"uom_migration": uom_migration["status"],
 		}
 
 	# A new site is not "set up" until the owner finishes the wizard; ERPNext may
@@ -356,10 +406,12 @@ def prepare_first_run() -> dict:
 	_set_status("pending")
 	return {
 		"translations": translations,
+		"timezone_cleanup": timezone_cleanup,
 		"fixtures_installed": fixtures,
 		"setup_complete": 0,
 		"status": "pending",
 		"record_names": migration["status"],
+		"uom_migration": uom_migration["status"],
 	}
 
 
@@ -525,6 +577,109 @@ def _enqueue_record_names_migration(company: str, abbr: str) -> dict:
 	return {"status": "queued"}
 
 
+def _run_uom_migration() -> dict:
+	"""Rename legacy Dozen/Nos UOM records to دستة/قطعة (DEC-183).
+
+	Runs before ``config.yaml`` so the Arabic UOM records in the config update
+	the renamed records instead of creating duplicates beside the legacy ones.
+	Idempotent; failures are returned and logged explicitly by the caller.
+	"""
+	script = _migrate_uom_path()
+	if not script.is_file():
+		message = f"UOM migration script not found: {script}"
+		frappe.log_error(title="Dukkan UOM migration", message=message)
+		return {"status": "failed", "error": message}
+	env = _apply_env()
+	if env is None:
+		message = "Dukkan API credentials are missing; run dukkan_guard.setup.ensure_api_credentials."
+		frappe.log_error(title="Dukkan UOM migration", message=message)
+		return {"status": "failed", "error": message}
+	run, error = _run_script(script, ["--apply"], env, 900, "UOM migration")
+	if run is None or run.returncode != 0:
+		tail = _failure_tail(run, error or "UOM migration failed.")
+		frappe.log_error(
+			title="Dukkan UOM migration",
+			message=f"migrate_uom_arabic.py failed\n\n{tail}",
+		)
+		return {"status": "failed", "error": tail}
+	return {"status": "ok", "output": (run.stdout or "").strip()[-4000:]}
+
+
+UOM_JOB_ID = "dukkan-uom-migration"
+
+
+def migrate_uom_job() -> dict:
+	"""RQ job: run the DEC-183 UOM migration once the web services are reachable."""
+	import time
+
+	for attempt in range(5):
+		result = _run_uom_migration()
+		if result["status"] == "ok":
+			return result
+		error = str(result.get("error") or "")
+		if attempt == 4 or not any(marker in error for marker in _TRANSIENT_MIGRATION_ERRORS):
+			frappe.throw(f"UOM migration failed: {error or 'see the error log'}")
+		time.sleep(3)
+	return result
+
+
+def _enqueue_uom_migration() -> dict:
+	"""Queue the UOM migration (DEC-183) after create-site succeeds."""
+	try:
+		frappe.enqueue(
+			"dukkan_guard.setup.migrate_uom_job",
+			queue="long",
+			timeout=900,
+			job_id=UOM_JOB_ID,
+			deduplicate=True,
+		)
+	except Exception as exc:
+		message = f"Could not queue UOM migration: {exc}"
+		frappe.log_error(title="Dukkan UOM migration", message=message)
+		return {"status": "failed", "error": message}
+	return {"status": "queued"}
+
+
+@frappe.whitelist()
+def migrate_legacy_uom_field_values(updates: str | list[dict] | None = None) -> dict:
+	"""Update non-Link UOM text values during the DEC-183 UOM migration.
+
+	``Item.custom_price_uom`` is a Select field, not a Link, so ``rename_doc``
+	does not rewrite its stored values. The migration script calls this
+	endpoint with the exact items to update; direct ``db.set_value`` avoids
+	running Item save hooks (price sync / opening stock) during the migration.
+	"""
+	frappe.only_for("System Manager")
+	if isinstance(updates, str):
+		updates = frappe.parse_json(updates) or []
+	allowed = {"دستة", "قطعة"}
+	updated: list[str] = []
+	for row in updates or []:
+		if not isinstance(row, dict):
+			continue
+		item_code = str(row.get("item_code") or "").strip()
+		target = str(row.get("new_value") or "").strip()
+		if not item_code or target not in allowed:
+			continue
+		if not frappe.db.exists("Item", item_code):
+			continue
+		current = str(frappe.db.get_value("Item", item_code, "custom_price_uom") or "")
+		if current == target:
+			continue
+		frappe.db.set_value(
+			"Item",
+			item_code,
+			"custom_price_uom",
+			target,
+			update_modified=False,
+		)
+		updated.append(item_code)
+	if updated:
+		frappe.db.commit()
+		frappe.clear_cache(doctype="Item")
+	return {"updated": updated}
+
+
 def _ensure_sample_warehouse(company: str, abbr: str) -> str:
 	"""Point the sample-retention warehouse at a dedicated Arabic Samples warehouse.
 
@@ -590,6 +745,7 @@ def apply_configuration(company: str, abbr: str) -> dict:
 	which step failed.
 	"""
 	_set_status("running", step="prepare")
+	cleanup_stale_user_timezones()
 	ensure_api_credentials()
 	_ensure_sample_warehouse(company, abbr)
 	if not frappe.defaults.get_global_default("company"):
@@ -622,29 +778,33 @@ def apply_configuration(company: str, abbr: str) -> dict:
 	if migration["status"] != "ok":
 		failures["migration"] = migration.get("error") or "Record-name migration failed."
 	else:
-		config_run, error = _run_script(
-			apply_path,
-			[
-				"--config",
-				str(config_path),
-				"--apply",
-				"--strict",
-				"--company",
-				company,
-				"--abbr",
-				abbr,
-			],
-			env,
-			1800,
-			"Configuration",
-		)
-		if config_run is None or config_run.returncode != 0:
-			tail = _failure_tail(config_run, error or "Configuration failed.")
-			failures["config"] = tail
-			frappe.log_error(
-				title="Dukkan setup configuration",
-				message=f"apply.py failed\n\n{tail}",
+		uom_migration = _run_uom_migration()
+		if uom_migration["status"] != "ok":
+			failures["uom_migration"] = uom_migration.get("error") or "UOM migration failed."
+		else:
+			config_run, error = _run_script(
+				apply_path,
+				[
+					"--config",
+					str(config_path),
+					"--apply",
+					"--strict",
+					"--company",
+					company,
+					"--abbr",
+					abbr,
+				],
+				env,
+				1800,
+				"Configuration",
 			)
+			if config_run is None or config_run.returncode != 0:
+				tail = _failure_tail(config_run, error or "Configuration failed.")
+				failures["config"] = tail
+				frappe.log_error(
+					title="Dukkan setup configuration",
+					message=f"apply.py failed\n\n{tail}",
+				)
 
 	_set_status("running", step="desk")
 	desk_run, error = _run_script(
@@ -673,7 +833,7 @@ def apply_configuration(company: str, abbr: str) -> dict:
 		return {"status": "ok", "step": "done"}
 
 	message = "\n\n".join(failures.values())[-4000:]
-	if "migration" in failures:
+	if "migration" in failures or "uom_migration" in failures:
 		step = "migration"
 	elif "config" in failures:
 		step = "config"
@@ -718,6 +878,12 @@ def repair_desk_layout_if_configured() -> dict:
 			return {
 				"status": "failed",
 				"error": migration.get("error") or "Record-name migration failed.",
+			}
+		uom_migration = _run_uom_migration()
+		if uom_migration["status"] != "ok":
+			return {
+				"status": "failed",
+				"error": uom_migration.get("error") or "UOM migration failed.",
 			}
 
 	desk_run, error = _run_script(
@@ -846,6 +1012,7 @@ def diagnose() -> dict:
 			"desk_config": _desk_config_path().is_file(),
 			"desk_apply": _desk_apply_path().is_file(),
 			"record_names": _migrate_record_names_path().is_file(),
+			"uom_migration": _migrate_uom_path().is_file(),
 		},
 		"credentials": bool(frappe.conf.get("dukkan_api_key") and frappe.conf.get("dukkan_api_secret")),
 	}

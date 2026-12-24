@@ -24,8 +24,9 @@ from rules_engine.item_import import rows_from_sheet, validate_import_rows
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 5000
 
-# DEC-172: the sheet UOM applies to the opening quantity only (blank = Dozen;
-# Nos is converted to Dozen by rules_engine.item_import). Prices stay per Dozen.
+# DEC-172: the sheet UOM applies to the opening quantity only (blank = دستة;
+# قطعة is converted to دستة by rules_engine.item_import). Prices stay per دستة.
+# DEC-183: canonical UOM names are Arabic (دستة/قطعة); added المخزن header.
 TEMPLATE_HEADERS = [
 	"كود الصنف",
 	"اسم الصنف",
@@ -36,6 +37,7 @@ TEMPLATE_HEADERS = [
 	"سعر البيع",
 	"سعر الجملة",
 	"الباركود",
+	"المخزن",
 ]
 
 
@@ -255,12 +257,13 @@ def item_import_template() -> dict:
 		"RD-001",
 		"صنف تجريبي",
 		DEFAULT_ITEM_GROUP,
-		"Dozen",
+		"دستة",
 		"10",
 		"120",
 		"144",
 		"132",
 		"",
+		"المخزن",
 	]
 	workbook = openpyxl.Workbook()
 	sheet = workbook.active

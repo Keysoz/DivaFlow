@@ -241,7 +241,7 @@ function ean13Svg(code) {
 }
 
 function uomLabel(uom) {
-	const labels = { Nos: "قطعة", Dozen: "دستة" };
+	const labels = { "قطعة": "قطعة", دستة: "دستة", Nos: "قطعة", Dozen: "دستة" };
 	return labels[uom] || uom || "";
 }
 

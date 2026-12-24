@@ -63,13 +63,13 @@
   {
    "fieldname": "moq_dozen",
    "fieldtype": "Float",
-   "label": "Minimum quantity (Dozen)",
+   "label": "Minimum quantity (دستة)",
    "default": "0"
   },
   {
    "fieldname": "step_dozen",
    "fieldtype": "Float",
-   "label": "Quantity step (Dozen)",
+   "label": "Quantity step (دستة)",
    "default": "0"
   },
   {

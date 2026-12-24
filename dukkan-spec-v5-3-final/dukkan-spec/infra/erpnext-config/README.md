@@ -70,6 +70,39 @@ on the `long` queue because the REST API is not reachable yet during the
 one-shot `create-site` job. The historical DEC-163 `migrate_egypt_config.py`
 remains and runs first on old stores.
 
+### DEC-183 Arabic UOM records
+
+The canonical UOM records are `دستة` and `قطعة`. Existing stores still have the
+legacy English records `Dozen` and `Nos`; applying `config.yaml` directly would
+create duplicate Arabic UOMs beside them. Back up the database first, then
+migrate before `apply.py`:
+
+```bash
+# Back up before any data migration (production and dev).
+bench --site <site> backup
+# or on the Docker DB container:
+docker exec dukkan-db-1 sh -c \
+  'mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" <db_name>' | gzip > uom-pre-migration.sql.gz
+
+ERPNEXT_URL=http://localhost:8080 ERPNEXT_API_KEY=… ERPNEXT_API_SECRET=… \
+  python3 infra/erpnext-config/migrate_uom_arabic.py           # dry run
+# add --apply to write
+```
+
+`migrate_uom_arabic.py` is idempotent and renames or merges the two UOM records
+through `frappe.client.rename_doc`. Frappe updates every Link field and Single
+pointing at the UOM in the same transaction (Item Stock/Purchase/Sales UOM,
+UOM Conversion Detail, Item Price, Item Barcode, Bin, Stock Ledger Entry,
+transaction item rows, UOM Conversion Factor, Stock Settings). The Select field
+`Item.custom_price_uom` is not a Link, so its stored `Dozen`/`Nos` values are
+rewritten through the governed
+`dukkan_guard.setup.migrate_legacy_uom_field_values` endpoint without running
+Item save hooks. No hand-written SQL is required; the script only calls
+ERPNext's own rename endpoint (which performs the `tabUOM` rename and Link
+rewrites). `dukkan_guard.setup.apply_configuration` and
+`repair_desk_layout_if_configured` run it synchronously before config/desk;
+`prepare_first_run` enqueues it as `dukkan_guard.setup.migrate_uom_job`.
+
 Credentials come from the environment (never commit them):
 
 ```bash

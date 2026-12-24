@@ -13,14 +13,21 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, now_datetime
 from rules_engine import (
+	LEGACY_WAREHOUSE_BASES,
 	PCS_PER_DOZEN,
 	PRICE_LIST_BUYING,
 	PRICE_LIST_SELLING,
 	PRICE_LIST_WHOLESALE,
+	UOM_DOZEN,
+	UOM_PIECE,
+	WAREHOUSE_SHOP,
 	is_below_cost,
+	is_dozen_uom,
+	is_piece_uom,
 	is_valid_ean13,
 	next_internal_ean13,
 	quantize_money,
+	resolve_warehouse,
 	to_decimal,
 	validate_discount,
 	validate_moq,
@@ -51,6 +58,18 @@ def _setting(name: str, default: object = None) -> object:
 	return default if value is None else value
 
 
+def _shop_warehouse(company: str = "") -> str:
+	"""The store's selling warehouse docname (المحل - {abbr}), Arabic first."""
+	names = frappe.get_all("Warehouse", pluck="name", limit_page_length=0)
+	abbr = str(frappe.get_cached_value("Company", company, "abbr") or "") if company else ""
+	return resolve_warehouse(
+		names,
+		WAREHOUSE_SHOP,
+		legacy_base=LEGACY_WAREHOUSE_BASES[WAREHOUSE_SHOP],
+		abbr=abbr,
+	)
+
+
 def _user_roles(user: str) -> set[str]:
 	return set(frappe.get_roles(user))
 
@@ -75,7 +94,7 @@ def _dec(value: object) -> Decimal:
 def _qty_dozens(item) -> Decimal:
 	"""Quantities in Dozen, whatever the item's stock UOM is (DEC-96)."""
 	qty = _dec(item.stock_qty)
-	if str(item.get("stock_uom") or "") == "Dozen":
+	if is_dozen_uom(item.get("stock_uom")):
 		return qty
 	return qty / Decimal(PCS_PER_DOZEN)
 
@@ -104,7 +123,7 @@ def _check_moq(doc) -> None:
 		violations = validate_moq(_qty_dozens(item), str(rule.moq_dozen or 0), str(rule.step_dozen or 0))
 		if violations:
 			frappe.throw(
-				_("Minimum quantity for {0} is {1} Dozen in steps of {2} Dozen (current {3} Dozen).").format(
+				_("Minimum quantity for {0} is {1} دستة in steps of {2} دستة (current {3} دستة).").format(
 					item.item_code,
 					rule.moq_dozen or 0,
 					rule.step_dozen or 0,
@@ -165,7 +184,7 @@ def _price_list_rate(doc, item) -> Decimal:
 	if exact:
 		return _dec(exact.price_list_rate)
 	stock_uom = frappe.db.get_value("Item", item.item_code, "stock_uom")
-	source = next((row for row in rows if row.uom == "Dozen"), None)
+	source = next((row for row in rows if is_dozen_uom(row.uom)), None)
 	if source is None:
 		source = next((row for row in rows if row.uom == stock_uom), rows[0])
 	source_factor = _dec(
@@ -338,13 +357,13 @@ def _item_cost_per_stock_unit(item_code: str) -> Decimal:
 	)
 	if not item:
 		return Decimal("0")
-	stock_uom = str(item.get("stock_uom") or "Dozen")
+	stock_uom = str(item.get("stock_uom") or UOM_DOZEN)
 	candidates: list[Decimal] = []
 	if _dec(item.get("valuation_rate")) > 0:
 		candidates.append(_dec(item.get("valuation_rate")))
 	per_dozen = _price_to_dozen(item, item.get("custom_buying_price"))
 	if per_dozen > 0:
-		candidates.append(per_dozen if stock_uom == "Dozen" else per_dozen / Decimal(PCS_PER_DOZEN))
+		candidates.append(per_dozen if is_dozen_uom(stock_uom) else per_dozen / Decimal(PCS_PER_DOZEN))
 	buying_list = _price_list_name(PRICE_LIST_BUYING)
 	if frappe.db.exists("Price List", buying_list):
 		rows = frappe.get_all(
@@ -419,6 +438,16 @@ def validate_sales_invoice(doc, method: str | None = None) -> None:
 		return
 	if doc.get("is_return"):
 		return
+	# DEC-183: Sales Invoices sell from المحل explicitly, even though an Item's
+	# Accepted Warehouse defaults to المخزن for purchasing.
+	company = str(doc.get("company") or "")
+	shop = _shop_warehouse(company)
+	if shop:
+		if not doc.get("set_warehouse"):
+			doc.set_warehouse = shop
+		for item in doc.get("items") or []:
+			if not item.get("warehouse"):
+				item.warehouse = shop
 	is_manager = _is_manager(frappe.session.user)
 	for item in doc.items:
 		if _dec(item.qty) <= 0 or _dec(item.stock_qty) <= 0:
@@ -450,7 +479,7 @@ def validate_sales_invoice(doc, method: str | None = None) -> None:
 def _price_to_dozen(doc, value: object) -> Decimal:
 	"""Convert an Item form price to the per-Dozen storage (DEC-172)."""
 	rate = _dec(value)
-	if str(doc.get("custom_price_uom") or "Dozen") == "Nos":
+	if is_piece_uom(doc.get("custom_price_uom")):
 		return rate * Decimal(PCS_PER_DOZEN)
 	return rate
 
@@ -466,13 +495,13 @@ def _sync_standard_selling_price(doc) -> None:
 	rate = _price_to_dozen(doc, doc.get("standard_rate"))
 	if rate <= 0:
 		return
-	stock_uom = str(doc.get("stock_uom") or "Dozen")
-	if not any(str(row.uom) == "Dozen" for row in doc.get("uoms") or []):
+	stock_uom = str(doc.get("stock_uom") or UOM_DOZEN)
+	if not any(is_dozen_uom(row.uom) for row in doc.get("uoms") or []):
 		doc.append(
 			"uoms",
 			{
-				"uom": "Dozen",
-				"conversion_factor": 1 if stock_uom == "Dozen" else PCS_PER_DOZEN,
+				"uom": UOM_DOZEN,
+				"conversion_factor": 1 if is_dozen_uom(stock_uom) else PCS_PER_DOZEN,
 			},
 		)
 	price_list = _price_list_name(PRICE_LIST_SELLING)
@@ -484,7 +513,7 @@ def _sync_standard_selling_price(doc) -> None:
 		fields=["name", "uom"],
 		limit=0,
 	)
-	dozen = next((row for row in rows if str(row.uom) == "Dozen"), None)
+	dozen = next((row for row in rows if is_dozen_uom(row.uom)), None)
 	if dozen:
 		frappe.db.set_value("Item Price", dozen.name, "price_list_rate", rate, update_modified=False)
 	else:
@@ -493,7 +522,7 @@ def _sync_standard_selling_price(doc) -> None:
 				"doctype": "Item Price",
 				"item_code": doc.name,
 				"price_list": price_list,
-				"uom": "Dozen",
+				"uom": UOM_DOZEN,
 				"price_list_rate": rate,
 				"selling": 1,
 			}
@@ -549,9 +578,23 @@ def _item_has_uom(item_code: str, uom: str) -> bool:
 	Legacy items created before the Dozen migration may only carry their stock
 	UOM; ERPNext refuses an Item Price in a UOM the item does not have.
 	"""
-	if str(frappe.db.get_value("Item", item_code, "stock_uom") or "") == uom:
+	stock = str(frappe.db.get_value("Item", item_code, "stock_uom") or "")
+	if stock == uom:
 		return True
-	return bool(frappe.db.exists("UOM Conversion Detail", {"parent": item_code, "uom": uom}))
+	if is_dozen_uom(uom) and is_dozen_uom(stock):
+		return True
+	if is_piece_uom(uom) and is_piece_uom(stock):
+		return True
+	for row in frappe.get_all(
+		"UOM Conversion Detail", filters={"parent": item_code}, fields=["uom"], limit_page_length=0
+	):
+		if str(row.uom) == uom:
+			return True
+		if is_dozen_uom(uom) and is_dozen_uom(row.uom):
+			return True
+		if is_piece_uom(uom) and is_piece_uom(row.uom):
+			return True
+	return False
 
 
 def ensure_nos_price(
@@ -566,12 +609,12 @@ def ensure_nos_price(
 	rate = _dec(dozen_rate)
 	if not item_code or not price_list or rate <= 0:
 		return ""
-	if not _item_has_uom(item_code, "Nos"):
+	if not _item_has_uom(item_code, UOM_PIECE):
 		return ""
 	nos_rate = float(quantize_money(rate / Decimal(PCS_PER_DOZEN)))
 	existing = frappe.get_all(
 		"Item Price",
-		filters={"item_code": item_code, "price_list": price_list, "uom": "Nos"},
+		filters={"item_code": item_code, "price_list": price_list, "uom": ["in", [UOM_PIECE, "Nos"]]},
 		fields=["name", "price_list_rate"],
 		limit_page_length=0,
 	)
@@ -586,7 +629,7 @@ def ensure_nos_price(
 			"doctype": "Item Price",
 			"item_code": item_code,
 			"price_list": price_list,
-			"uom": "Nos",
+			"uom": UOM_PIECE,
 			"price_list_rate": nos_rate,
 			"currency": currency
 			or (frappe.get_cached_value("Company", company, "default_currency") if company else None)
@@ -606,7 +649,7 @@ def sync_nos_price(doc, method: str | None = None) -> None:
 	"""
 	if getattr(doc.flags, "ignore_dukkan_guard", False):
 		return
-	if str(doc.get("uom") or "") != "Dozen":
+	if not is_dozen_uom(doc.get("uom")):
 		return
 	ensure_nos_price(
 		str(doc.item_code),
@@ -652,26 +695,27 @@ def apply_quick_barcode(doc, method: str | None = None) -> None:
 	is_stock = int(doc.get("is_stock_item") or 0)
 	if doc.is_new() and is_stock:
 		if not doc.get("stock_uom"):
-			doc.stock_uom = "Dozen"
+			doc.stock_uom = UOM_DOZEN
 		if not doc.get("purchase_uom"):
-			doc.purchase_uom = "Dozen"
+			doc.purchase_uom = UOM_DOZEN
 		if not doc.get("sales_uom"):
-			doc.sales_uom = "Dozen"
+			doc.sales_uom = UOM_DOZEN
 
-	stock_uom = str(doc.get("stock_uom") or "Dozen")
+	stock_uom = str(doc.get("stock_uom") or UOM_DOZEN)
 	if is_stock:
-		if stock_uom == "Dozen":
-			_ensure_uom(doc, "Dozen", 1)
-			_ensure_uom(doc, "Nos", 1 / PCS_PER_DOZEN)
+		if is_dozen_uom(stock_uom):
+			_ensure_uom(doc, UOM_DOZEN, 1)
+			_ensure_uom(doc, UOM_PIECE, 1 / PCS_PER_DOZEN)
 		else:
-			_ensure_uom(doc, "Dozen", PCS_PER_DOZEN)
+			_ensure_uom(doc, UOM_DOZEN, PCS_PER_DOZEN)
+			_ensure_uom(doc, UOM_PIECE, 1)
 
 	if _dec(doc.get("opening_stock")) > 0 and not _dec(doc.get("valuation_rate")):
 		buying = _price_to_dozen(doc, doc.get("custom_buying_price"))
 		fallback = _price_to_dozen(doc, doc.get("standard_rate"))
 		rate = buying if buying > 0 else fallback
 		if rate > 0:
-			divisor = 1 if stock_uom == "Dozen" else PCS_PER_DOZEN
+			divisor = 1 if is_dozen_uom(stock_uom) else PCS_PER_DOZEN
 			doc.valuation_rate = quantize_money(rate / divisor)
 
 	if not doc.meta.has_field("custom_barcode"):
@@ -713,7 +757,7 @@ def apply_quick_barcode(doc, method: str | None = None) -> None:
 			{
 				"barcode": value,
 				"barcode_type": "EAN-13" if is_valid_ean13(value) else "",
-				"uom": "Dozen",
+				"uom": UOM_DOZEN,
 			},
 		)
 	else:
@@ -736,7 +780,7 @@ def sync_quick_price(doc, method: str | None = None) -> None:
 
 def _upsert_dozen_price(item_code: str, price_list: str, rate: Decimal, selling: int, buying: int) -> None:
 	"""Add or update the Dozen row of a price list and its Dozen / 12 Nos row."""
-	if not _item_has_uom(item_code, "Dozen"):
+	if not _item_has_uom(item_code, UOM_DOZEN):
 		return
 	company = frappe.defaults.get_global_default("company")
 	currency = frappe.get_cached_value("Company", company, "default_currency") if company else "EGP"
@@ -746,7 +790,7 @@ def _upsert_dozen_price(item_code: str, price_list: str, rate: Decimal, selling:
 		fields=["name", "uom"],
 		limit_page_length=0,
 	)
-	dozen = next((row for row in rows if str(row.uom) == "Dozen"), None)
+	dozen = next((row for row in rows if is_dozen_uom(row.uom)), None)
 	if dozen:
 		frappe.db.set_value("Item Price", dozen.name, "price_list_rate", float(rate), update_modified=False)
 	else:
@@ -755,7 +799,7 @@ def _upsert_dozen_price(item_code: str, price_list: str, rate: Decimal, selling:
 				"doctype": "Item Price",
 				"item_code": item_code,
 				"price_list": price_list,
-				"uom": "Dozen",
+				"uom": UOM_DOZEN,
 				"price_list_rate": float(rate),
 				"currency": currency,
 				"selling": 1 if selling else 0,
@@ -812,7 +856,7 @@ def _existing_wholesale_rate(item_code: str) -> Decimal:
 	for price_list in dict.fromkeys((PRICE_LIST_WHOLESALE, "Wholesale", "Wholesale Of The Wholesale")):
 		rate = frappe.db.get_value(
 			"Item Price",
-			{"item_code": item_code, "price_list": price_list, "uom": "Dozen"},
+			{"item_code": item_code, "price_list": price_list, "uom": ["in", [UOM_DOZEN, "Dozen"]]},
 			"price_list_rate",
 		)
 		if rate:
@@ -903,6 +947,44 @@ def guard_stock_uom_change(doc, method: str | None = None) -> None:
 		)
 
 
+def _accepted_warehouse(item_code: str, company: str = "") -> str:
+	"""The Item's governed Accepted Warehouse, when it exists (DEC-183)."""
+	if not item_code or not frappe.get_meta("Item").has_field("accepted_warehouse"):
+		return ""
+	value = str(frappe.db.get_value("Item", item_code, "accepted_warehouse") or "").strip()
+	if value and frappe.db.exists("Warehouse", value):
+		return value
+	return ""
+
+
+def _default_row_warehouses(doc) -> None:
+	"""Default purchase/stock rows from Item.accepted_warehouse (DEC-183).
+
+	A blank row warehouse, or one still carrying the governed
+	``المخزن - {abbr}`` property default, takes the item's Accepted Warehouse.
+	An explicitly chosen warehouse is never overwritten. Sales Invoice is
+	exempt: it sells from ``المحل`` (see ``validate_sales_invoice``).
+	"""
+	if getattr(doc.flags, "ignore_dukkan_guard", False):
+		return
+	abbr = str(frappe.get_cached_value("Company", doc.get("company") or "", "abbr") or "")
+	fallback = f"المخزن - {abbr}" if abbr else ""
+	for item in doc.get("items") or []:
+		current = str(item.get("warehouse") or "").strip()
+		if current and current != fallback:
+			continue
+		accepted = _accepted_warehouse(str(item.get("item_code") or ""), str(doc.get("company") or ""))
+		if accepted:
+			item.warehouse = accepted
+		elif not current:
+			item.warehouse = str(doc.get("set_warehouse") or fallback or "")
+
+
+def prepare_purchase_receipt(doc, method: str | None = None) -> None:
+	"""Purchase Receipt rows default to each Item's Accepted Warehouse (DEC-183)."""
+	_default_row_warehouses(doc)
+
+
 def prepare_purchase_invoice(doc, method: str | None = None) -> None:
 	"""Purchase Invoice pre-validation guards (DEC-172).
 
@@ -919,6 +1001,7 @@ def prepare_purchase_invoice(doc, method: str | None = None) -> None:
 	"""
 	if getattr(doc.flags, "ignore_dukkan_guard", False):
 		return
+	_default_row_warehouses(doc)
 	items = doc.get("items") or []
 	if any(item.get("purchase_receipt") for item in items):
 		doc.update_stock = 0

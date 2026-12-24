@@ -65,7 +65,7 @@
 {% set phone = frappe.db.get_value("Company", company, "phone_no") %}
 {% set email = frappe.db.get_value("Company", company, "email") %}
 {% set qr_text = company ~ "|Sales Invoice|" ~ doc.name ~ "|" ~ doc.get_formatted("grand_total") ~ "|" ~ doc.get_formatted("posting_date") %}
-{% set wa_link = whatsapp_link() %}
+{% set telegram_url = telegram_channel_link() %}
 <div class="invoice">
   <div class="header">
     <div class="brand">
@@ -156,15 +156,15 @@
       {{ qr_svg(qr_text) }}
       <div class="cap">امسح للتحقق<span class="en">Scan to verify</span></div>
     </div>
-    {% if wa_link %}
+    {% if telegram_url %}
     <div class="qr-card">
-      {{ qr_svg(wa_link) }}
-      <div class="cap">راسلنا<span class="en">Message us</span></div>
+      {{ qr_svg(telegram_url) }}
+      <div class="cap">قناتنا على تيليجرام<span class="en">Telegram Channel</span></div>
     </div>
     {% endif %}
   </div>
 
-  <div class="note">الأسعار والكميات حسب وحدة الصنف في كل سطر (الدستة = 12 قطعة).<span class="en">Rates and quantities follow the item UOM on each line (1 Dozen = 12 pieces).</span></div>
+  <div class="note">الأسعار والكميات حسب وحدة الصنف في كل سطر (الدستة = 12 قطعة).<span class="en">Rates and quantities follow the item UOM on each line (1 دستة = 12 قطعة).</span></div>
   <div class="footer"><div class="thanks">شكراً لتعاملكم معنا<span class="en">Thank you for your business</span></div><div>تم إصدارها بواسطة {{ company }}<span class="en">Issued by {{ company }}</span></div></div>
 </div>
 </div>

@@ -84,15 +84,15 @@ def ensure_item(code: str, name: str, barcode: str, shelf_life: int) -> None:
             "item_code": code,
             "item_name": name,
             "item_group": "Cosmetics",
-            "stock_uom": "Nos",
+            "stock_uom": "قطعة",
             "is_stock_item": 1,
             "include_item_in_manufacturing": 0,
             "has_batch_no": 1,
             "create_new_batch": 1,
             "has_expiry_date": 1,
             "shelf_life_in_days": shelf_life,
-            "uoms": [{"uom": "Dozen", "conversion_factor": 12}],
-            "barcodes": [{"barcode": barcode, "barcode_type": "EAN", "uom": "Dozen"}],
+            "uoms": [{"uom": "دستة", "conversion_factor": 12}],
+            "barcodes": [{"barcode": barcode, "barcode_type": "EAN", "uom": "دستة"}],
         },
     )
     create(
@@ -100,7 +100,7 @@ def ensure_item(code: str, name: str, barcode: str, shelf_life: int) -> None:
         {
             "item_code": code,
             "price_list": "Standard Selling",
-            "uom": "Dozen",
+            "uom": "دستة",
             "price_list_rate": PRICE,
             "selling": 1,
         },

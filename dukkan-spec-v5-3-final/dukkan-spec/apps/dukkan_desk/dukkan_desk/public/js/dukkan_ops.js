@@ -53,18 +53,18 @@
 				esc(__("Item Code")) +
 				'">' +
 				'<input type="number" step="any" min="0" class="form-control dukkan-ops-qty" placeholder="' +
-				esc(__("Qty (Dozen)")) +
+				esc(__("Qty (دستة)")) +
 				'">' +
 				'<select class="form-control dukkan-ops-uom" dir="ltr" aria-label="' +
 					esc(__("UOM")) +
-				'"><option value=""></option><option value="Dozen">' +
-					esc(__("Dozen")) +
-				'</option><option value="Nos">' +
-					esc(__("Nos")) +
+				'"><option value=""></option><option value="دستة">' +
+					esc(__("دستة")) +
+				'</option><option value="قطعة">' +
+					esc(__("قطعة")) +
 				"</option></select>" +
 				(with_rate
 					? '<input type="number" step="any" min="0" class="form-control dukkan-ops-rate" placeholder="' +
-                      esc(__("Rate / Dozen")) +
+                      esc(__("Rate / دستة")) +
                       '">'
 					: "") +
 				'<button type="button" class="btn btn-default btn-sm dukkan-ops-remove">' +
@@ -164,7 +164,7 @@
 		render(wrapper) {
 			const page = frappe.ui.make_app_page({
 				parent: wrapper,
-				title: __("Stock Ops"),
+				title: __("Inventory Operations"),
 				single_column: true,
 			});
 			const $body = $('<div class="dukkan-settings dukkan-ops"></div>').appendTo(page.body);
@@ -356,15 +356,15 @@ const $labels = section(__("Labels"), "labels");
 						(data.labels || []).forEach(function (label) {
 							const barcodes = label.barcodes || [];
 							const variants = [
-								{ price: label.price_dozen, uom: __("Dozen"), match_uom: "Dozen" },
-								{ price: label.price_nos, uom: __("Nos"), match_uom: "Nos" },
+								{ price: label.price_dozen, uom: __("دستة"), match_uom: ["دستة", "Dozen"] },
+								{ price: label.price_nos, uom: __("قطعة"), match_uom: ["قطعة", "Nos"] },
 							];
 							const copies = Math.max(1, parseInt(label.qty || "1", 10) || 1);
 							for (let copy_index = 0; copy_index < copies; copy_index++) {
 							variants.forEach(function (variant) {
 								// DEC-175 fix: show the barcode whose UOM matches this
-								// price variant (Dozen vs Nos), falling back to the first.
-								const barcode = barcodes.filter(function (b) { return b.uom === variant.match_uom; })[0]
+								// price variant (دستة vs قطعة), falling back to the first.
+								const barcode = barcodes.filter(function (b) { return variant.match_uom.indexOf(b.uom) !== -1; })[0]
 									|| barcodes[0] || { code: "", spans: [] };
 								const modules_len = barcode.spans && barcode.spans.length ? Math.max.apply(null, barcode.spans.map(function (span) { return span[0] + span[1]; })) : 0;
 								$(

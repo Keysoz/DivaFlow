@@ -656,7 +656,7 @@
 				{ label: () => t("New Sales Invoice"), icon: "file-plus", href: "/desk/sales-invoice/new", can: (can) => can.sales },
 				{ label: () => t("Sales Invoices"), icon: "receipt", href: "/desk/sales-invoice", can: (can) => can.sales },
 				{ label: () => t("Share Invoices"), icon: "share", href: "/desk/dukkan-invoices", can: (can) => can.sales },
-				{ label: () => t("New Customer"), icon: "user-plus", href: "/desk/customer/new", can: (can) => can.sales },
+				{ label: () => t("New Customer"), icon: "user-plus", href: "/desk/customer/new", quick: "customer", can: (can) => can.sales },
 				{ label: () => t("Customers"), icon: "users", href: "/desk/customer", can: (can) => can.sales },
 				{ label: () => t("Product Info"), icon: "search", href: "/product_info", can: () => true },
 			],
@@ -672,23 +672,23 @@
 				{ label: () => t("Purchase Invoices"), icon: "receipt", href: "/desk/purchase-invoice", can: (can) => can.purchasing },
 				{ label: () => t("New Purchase Receipt"), icon: "package-check", href: "/desk/purchase-receipt/new", can: (can) => can.purchasing },
 				{ label: () => t("Purchase Receipts"), icon: "clipboard", href: "/desk/purchase-receipt", can: (can) => can.purchasing },
-				{ label: () => t("New Supplier"), icon: "user-plus", href: "/desk/supplier/new", can: (can) => can.purchasing },
+				{ label: () => t("New Supplier"), icon: "user-plus", href: "/desk/supplier/new", quick: "supplier", can: (can) => can.purchasing },
 				{ label: () => t("Suppliers"), icon: "users", href: "/desk/supplier", can: (can) => can.purchasing },
 			],
 		},
 		{
 			key: "inventory",
-			title: () => t("Inventory"),
+			title: () => t("Inventory Operations / عمليات المخزون"),
 			icon: "box",
 			tone: "green",
 			can: () => true,
 			tiles: [
-				{ label: () => t("New Item"), icon: "file-plus", href: "/desk/item/new", can: (can) => can.inventory },
+				{ label: () => t("New Item"), icon: "file-plus", href: "/desk/item/new", quick: "item", can: (can) => can.inventory },
 				{ label: () => t("Items"), icon: "box", href: "/desk/item", can: (can) => can.inventory },
 				{ label: () => t("Import Items"), icon: "upload", href: "/desk/dukkan-item-import", can: (can) => can.inventory },
-				{ label: () => t("New Stock Entry"), icon: "clipboard", href: "/desk/stock-entry/new", can: (can) => can.inventory },
-				{ label: () => t("Stock Entries"), icon: "clipboard", href: "/desk/stock-entry", can: (can) => can.inventory },
-				{ label: () => t("Stock Ops"), icon: "clipboard", href: "/desk/dukkan-ops", can: () => true },
+				{ label: () => t("New Stock Reconciliation"), icon: "clipboard", href: "/desk/stock-reconciliation/new", can: (can) => can.inventory },
+				{ label: () => t("Stock Reconciliation"), icon: "clipboard", href: "/desk/stock-reconciliation", can: (can) => can.inventory },
+				{ label: () => t("Inventory Operations / عمليات المخزون"), icon: "clipboard", href: "/desk/dukkan-ops", can: () => true },
 			],
 		},
 		{
@@ -698,8 +698,8 @@
 			tone: "orange",
 			can: (can) => can.accounts,
 			tiles: [
-				{ label: () => t("Payment Entry"), icon: "wallet", href: "/desk/payment-entry", can: (can) => can.accounts },
-				{ label: () => t("Journal Entry"), icon: "book", href: "/desk/journal-entry", can: (can) => can.accounts },
+				{ label: () => t("New Payment Entry"), icon: "wallet", href: "/desk/payment-entry/new", can: (can) => can.accounts },
+				{ label: () => t("New Journal Entry"), icon: "book", href: "/desk/journal-entry/new", can: (can) => can.accounts },
 				{ label: () => t("Party Statement"), icon: "receipt", href: "/desk/query-report/Party%20Statement", can: (can) => can.accounts },
 			],
 		},
@@ -731,7 +731,9 @@
 							esc(section.tone) +
 							'" href="' +
 							esc(tile.href) +
-							'" target="_blank" rel="noopener">' +
+							'" target="_blank" rel="noopener"' +
+							(tile.quick ? ' data-quick-entry="' + esc(tile.quick) + '"' : "") +
+							">" +
 							icon(tile.icon) +
 							'<span class="df-action-title">' +
 							esc(tile.label()) +
@@ -1167,6 +1169,27 @@
 	});
 
 	host.addEventListener("click", function (event) {
+		// DEC-183: New Customer / New Supplier / New Item tiles open the same
+		// quick-entry dialogs as the list Add buttons instead of the full form.
+		const quick = event.target.closest("[data-quick-entry]");
+		if (quick) {
+			const kind = quick.getAttribute("data-quick-entry");
+			if (kind === "item") {
+				if (typeof window.dukkan_open_item_dialog === "function") {
+					event.preventDefault();
+					event.stopPropagation();
+					window.dukkan_open_item_dialog();
+					return;
+				}
+			} else if (kind === "customer" || kind === "supplier") {
+				if (typeof frappe.new_doc === "function") {
+					event.preventDefault();
+					event.stopPropagation();
+					frappe.new_doc(kind === "customer" ? "Customer" : "Supplier");
+					return;
+				}
+			}
+		}
 		if (event.target.closest("[data-alerts-more]")) {
 			event.preventDefault();
 			show_details_dialog();

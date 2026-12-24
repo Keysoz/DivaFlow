@@ -153,6 +153,29 @@ def test_party_statement_defaults_follow_party_type() -> None:
     assert "const printFormat = statementPrintFormat(report);" in source
 
 
+def test_journal_rows_use_only_real_journal_entry_fields() -> None:
+    """DEC-183: opening-balance Journal Entry rows appear on the statement.
+
+    ERPNext v16 Journal Entry has no ``currency`` or ``conversion_rate``
+    field (selecting either raises MySQL 1054), and its debit/credit amounts
+    are already in company currency. The JE query must use
+    ``total_amount_currency`` and treat base amounts as the account amounts.
+    """
+    report_dir = ROOT / "apps/custom_reports/custom_reports/custom_reports/report"
+    source = (report_dir / "party_statement/party_statement.py").read_text(encoding="utf-8")
+    journal = source[source.index("def _journal_rows(") :]
+    journal = journal[: journal.index("def _side_data(")]
+    assert '"total_amount_currency"' in journal
+    fields_block = journal[
+        journal.index("fields=[") : journal.index("],", journal.index("fields=["))
+    ]
+    assert '"currency"' not in fields_block
+    assert '"conversion_rate"' not in fields_block
+    assert "entry.conversion_rate" not in journal
+    assert '"currency": entry.total_amount_currency' in journal
+    assert "SECTION_JOURNAL" in journal
+
+
 def test_dukkan_low_stock_has_a_report_print_format() -> None:
     """DEC-142: our own script report prints with the shared Dukkan template,
     named exactly like the report so Frappe picks it as the default."""

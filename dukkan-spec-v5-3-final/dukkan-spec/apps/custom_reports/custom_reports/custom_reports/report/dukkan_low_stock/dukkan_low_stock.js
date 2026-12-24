@@ -16,7 +16,7 @@ frappe.query_reports["Dukkan Low Stock"] = {
 		},
 		{
 			fieldname: "threshold_dozen",
-			label: __("Threshold (Dozen)"),
+			label: __("Threshold (دستة)"),
 			fieldtype: "Int",
 			default: 10,
 		},

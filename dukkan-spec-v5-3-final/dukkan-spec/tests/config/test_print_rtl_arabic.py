@@ -108,7 +108,10 @@ def test_every_translation_source_is_unique() -> None:
 def test_print_terms_have_arabic_translations() -> None:
     records = _translation_records()
     translated = {
-        record["match"]["source_text"]: record["set"]["translated_text"] for record in records
+        record["match"]["source_text"]: record["set"]["translated_text"]
+        for record in records
+        # DEC-183 delete:true records carry no "set" payload.
+        if "set" in record
     }
     # Core ERPNext already ships some Arabic, but its business wording is
     # poor ("Payment Entry" -> تدوينات المدفوعات). The config wins.

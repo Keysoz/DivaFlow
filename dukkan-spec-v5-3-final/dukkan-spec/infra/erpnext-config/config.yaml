@@ -56,17 +56,17 @@ property_setters:
     fieldname: stock_uom
     property: default
     property_type: Data
-    value: Dozen
+    value: دستة
   - doctype: Item
     fieldname: standard_rate
     property: label
     property_type: Data
-    value: Selling Price (EGP/Dozen)
+    value: Selling Price (EGP/دستة)
   - doctype: Item
     fieldname: standard_rate
     property: description
     property_type: Text
-    value: "Selling price per Dozen. 1 Dozen = 12 Nos; the per-Nos Standard Selling price is created automatically (rate / 12)."
+    value: "Selling price per دستة. 1 دستة = 12 قطعة; the per-قطعة Standard Selling price is created automatically (rate / 12)."
   # DEC-145: item_code is the generated internal ID (unique, read-only,
   # never copied into a clone); employees work with custom_catalog_code.
   # The DocType-level search_fields setter makes every Item Link field
@@ -115,7 +115,7 @@ property_setters:
     fieldname: ""
     property: field_order
     property_type: Data
-    value: '["details", "naming_series", "item_code", "custom_catalog_code", "item_name", "custom_barcode", "item_group", "stock_uom", "image", "column_break0", "disabled", "is_stock_item", "is_fixed_asset", "auto_create_assets", "is_grouped_asset", "asset_category", "asset_naming_series", "section_break_gjns", "standard_rate", "custom_buying_price", "custom_wholesale_price", "custom_price_uom", "column_break_ixrh", "opening_stock", "section_break_znra", "over_delivery_receipt_allowance", "column_break_wugd", "over_billing_allowance", "section_break_11", "brand", "description", "section_break_zlmj", "is_sales_item", "allow_alternative_item", "has_variants", "column_break_kpmi", "is_purchase_item", "is_customer_provided_item", "accounting", "section_break_wfkx", "item_defaults", "deferred_accounting_section", "enable_deferred_expense", "no_of_months_exp", "column_break_9s9o", "enable_deferred_revenue", "no_of_months", "uom_tab", "unit_of_measure_conversion", "uom_conversion_details_column", "uom_help_html", "uoms", "item_tax_section_break", "section_break_oilf", "column_break_aytr", "taxes", "section_break_fxqz", "purchase_tax_withholding_category", "column_break_ltlb", "sales_tax_withholding_category", "inventory_section", "stock_levels_section", "stock_levels_html", "inventory_valuation_section", "valuation_method", "column_break_cqdk", "valuation_rate", "inventory_settings_section", "end_of_life", "default_material_request_type", "column_break1", "warranty_period", "weight_per_unit", "weight_uom", "allow_negative_stock", "sb_barcodes", "barcodes", "reorder_section", "reorder_levels", "serial_nos_and_batches", "has_batch_no", "create_new_batch", "batch_number_series", "has_expiry_date", "shelf_life_in_days", "retain_sample", "sample_quantity", "column_break_37", "has_serial_no", "serial_no_series", "use_serial_no_wise_valuation", "variants_section", "variant_of", "variant_based_on", "attributes", "purchasing_tab", "purchase_uom", "min_order_qty", "safety_stock", "purchase_details_cb", "lead_time_days", "last_purchase_rate", "supplier_details", "delivered_by_supplier", "section_break_ylma", "supplier_items", "foreign_trade_details", "country_of_origin", "column_break_59", "customs_tariff_number", "sales_details", "sales_uom", "grant_commission", "column_break3", "max_discount", "customer_details", "customer_items", "manufacturing", "include_item_in_manufacturing", "is_sub_contracted_item", "default_bom", "column_break_74", "total_projected_qty", "section_break_xili", "default_manufacturer_part_no", "default_item_manufacturer", "column_break_vipt", "customer_code", "quality_tab", "inspection_required_before_purchase", "inspection_required_before_delivery", "column_break_pxjh", "quality_inspection_template", "pricing_tab", "item_prices_column", "prices_html", "dashboard_tab"]'
+    value: '["details", "naming_series", "item_code", "custom_catalog_code", "item_name", "custom_barcode", "item_group", "image", "column_break0", "stock_uom", "standard_rate", "opening_stock", "custom_buying_price", "custom_wholesale_price", "custom_price_uom", "accepted_warehouse", "disabled", "is_fixed_asset", "auto_create_assets", "is_grouped_asset", "asset_category", "asset_naming_series", "section_break_gjns", "section_break_znra", "over_delivery_receipt_allowance", "column_break_wugd", "over_billing_allowance", "section_break_11", "brand", "description", "section_break_zlmj", "is_sales_item", "allow_alternative_item", "has_variants", "column_break_kpmi", "is_purchase_item", "is_customer_provided_item", "accounting", "section_break_wfkx", "item_defaults", "deferred_accounting_section", "enable_deferred_expense", "no_of_months_exp", "column_break_9s9o", "enable_deferred_revenue", "no_of_months", "uom_tab", "unit_of_measure_conversion", "uom_conversion_details_column", "uom_help_html", "uoms", "item_tax_section_break", "section_break_oilf", "column_break_aytr", "taxes", "section_break_fxqz", "purchase_tax_withholding_category", "column_break_ltlb", "sales_tax_withholding_category", "inventory_section", "stock_levels_section", "stock_levels_html", "inventory_valuation_section", "valuation_method", "column_break_cqdk", "valuation_rate", "inventory_settings_section", "end_of_life", "default_material_request_type", "column_break1", "warranty_period", "weight_per_unit", "weight_uom", "allow_negative_stock", "sb_barcodes", "barcodes", "reorder_section", "reorder_levels", "serial_nos_and_batches", "has_batch_no", "create_new_batch", "batch_number_series", "has_expiry_date", "shelf_life_in_days", "retain_sample", "sample_quantity", "column_break_37", "has_serial_no", "serial_no_series", "use_serial_no_wise_valuation", "variants_section", "variant_of", "variant_based_on", "attributes", "is_stock_item", "purchasing_tab", "purchase_uom", "min_order_qty", "safety_stock", "purchase_details_cb", "lead_time_days", "last_purchase_rate", "supplier_details", "delivered_by_supplier", "section_break_ylma", "supplier_items", "foreign_trade_details", "country_of_origin", "column_break_59", "customs_tariff_number", "sales_details", "sales_uom", "grant_commission", "column_break3", "max_discount", "customer_details", "customer_items", "manufacturing", "include_item_in_manufacturing", "is_sub_contracted_item", "default_bom", "column_break_74", "total_projected_qty", "section_break_xili", "default_manufacturer_part_no", "default_item_manufacturer", "column_break_vipt", "customer_code", "quality_tab", "inspection_required_before_purchase", "inspection_required_before_delivery", "column_break_pxjh", "quality_inspection_template", "pricing_tab", "item_prices_column", "prices_html", "dashboard_tab"]'
 
   # DEC-86: a Purchase Receipt lands in Stores - {abbr}. The accepted warehouse is
   # the second field (the desk layer focuses it after the supplier) and the
@@ -161,6 +161,25 @@ property_setters:
     fieldname: set_posting_time
     property: hidden
     value: 1
+  # DEC-183: the owner asked to un-hide Totals while keeping Totals (Company
+  # Currency) folded. totals_section stays in removed_property_setters;
+  # base_totals_section is collapsible (folded state persists per user).
+  - doctype: Sales Invoice
+    fieldname: base_totals_section
+    property: collapsible
+    value: 1
+  # DEC-183: the shop sells from المحل; the invoice line default overrides the
+  # Item's المخزن default.
+  - doctype: Sales Invoice
+    fieldname: set_warehouse
+    property: default
+    property_type: Data
+    value: المحل - {abbr}
+  - doctype: Sales Invoice Item
+    fieldname: warehouse
+    property: default
+    property_type: Data
+    value: المحل - {abbr}
   # DEC-87: the Desk Pay dialog defaults to Cash, and so does the Payment Entry.
   - doctype: Payment Entry
     fieldname: mode_of_payment
@@ -3018,6 +3037,8 @@ removed_property_setters:
   - doctype: Sales Invoice
     fieldname: totals_section
     property: hidden
+  # DEC-183 follow-up: base_totals_section is collapsible now, not hidden;
+  # the earlier hidden setter must be deleted on apply.
   - doctype: Sales Invoice
     fieldname: base_totals_section
     property: hidden
@@ -4244,7 +4265,7 @@ singles:
     field: auto_create_serial_and_batch_bundle_for_outward
     value: 1
 
-  # DEC-163: buying and selling defaults, one flat item group and Dozen UOM.
+  # DEC-163: buying and selling defaults, one flat item group and دستة UOM.
   - doctype: Selling Settings
     field: selling_price_list
     value: بيع قياسي
@@ -4256,7 +4277,7 @@ singles:
     value: عام
   - doctype: Stock Settings
     field: stock_uom
-    value: Dozen
+    value: دستة
   # DEC-163: subscription, common-party accounting, deferred automation and
   # automatic item taxes are off for this shop (DEC-26, DEC-163).
   - doctype: Accounts Settings
@@ -4300,7 +4321,7 @@ singles:
 
 # DEC-78: one governed custom field so the Item quick entry can take a barcode.
 # dukkan_guard copies it into the Item Barcode child table on save.
-# DEC-100 (amendment): two more governed fields carry the per-Dozen buying and
+# DEC-100 (amendment): two more governed fields carry the per-دستة buying and
 # wholesale prices on the Item form; dukkan_guard writes their Item Price rows.
   # DEC-173: territory/group defaults, allow SI without SO/DN, no letterhead on prints.
   - doctype: Selling Settings
@@ -4321,6 +4342,10 @@ singles:
   - doctype: Print Settings
     field: with_letterhead
     value: 0
+  # DEC-183: disable live currency exchange rate service.
+  - doctype: Currency Exchange Settings
+    field: disabled
+    value: 1
 custom_fields:
   - dt: Item
     fieldname: custom_barcode
@@ -4332,26 +4357,26 @@ custom_fields:
     description: "Scan or type a barcode; leave blank to auto-generate an internal EAN-13 (starts with 20)."
   - dt: Item
     fieldname: custom_buying_price
-    label: Buying Price (EGP/Dozen)
+    label: Buying Price (EGP/دستة)
     fieldtype: Currency
     insert_after: standard_rate
-    description: "Per Dozen. Used as the opening-stock valuation."
+    description: "Per دستة. Used as the opening-stock valuation."
   - dt: Item
     fieldname: custom_wholesale_price
-    label: Wholesale Price (EGP/Dozen)
+    label: Wholesale Price (EGP/دستة)
     fieldtype: Currency
     insert_after: custom_buying_price
-    description: "Per Dozen. Kept in the Wholesale price list (Nos = Dozen / 12)."
+    description: "Per دستة. Kept in the Wholesale price list (قطعة = دستة / 12)."
   # DEC-172: governed selector for how the three price fields are typed in.
-  # Storage and Item Price rows stay per Dozen; dukkan_guard converts a Nos entry.
+  # Storage and Item Price rows stay per دستة; dukkan_guard converts a قطعة entry.
   - dt: Item
     fieldname: custom_price_uom
     label: Price UOM
     fieldtype: Select
-    options: "Dozen\nNos"
-    default: Dozen
+    options: "دستة\nقطعة"
+    default: دستة
     insert_after: custom_wholesale_price
-    description: "Select how the item prices are entered: per Dozen or per Nos."
+    description: "Select how the item prices are entered: per دستة or per قطعة."
   # DEC-145: employee-facing repeatable code. The document name stays the
   # unique internal ID (generated as DIV-ITEM-.##### by dukkan_guard); this
   # field may repeat and is what Item Link searches and labels show first.
@@ -4368,6 +4393,14 @@ custom_fields:
     allow_in_quick_entry: 1
     no_copy: 1
     description: "Employee-facing code; duplicates allowed. The internal ID (DIV-ITEM-.#####) is generated automatically."
+  - dt: Item
+    fieldname: accepted_warehouse
+    label: Accepted Warehouse
+    fieldtype: Link
+    options: Warehouse
+    insert_after: custom_price_uom
+    default: "المخزن - {abbr}"
+    description: "Default warehouse for item stock"
 
 # E-16 / DEC-72: POS Next ships Custom DocPerm rows. Frappe ignores the
 # standard DocPerm table for any doctype that has custom rows, so roles without
@@ -4421,12 +4454,14 @@ print_formats:
     pdf_generator: chrome
 
 records:
-  # E-04: the Dozen UOM is a whole number (DEC-20); Nos stays for piece counts.
+  # E-04: دستة is a whole number (DEC-20); قطعة stays for piece counts.
+  # DEC-183: canonical UOM names are Arabic (migrate_uom_arabic.py renames
+  # the legacy Dozen/Nos records on existing sites before apply.py runs).
   - doctype: UOM
-    match: { uom_name: Dozen }
+    match: { uom_name: دستة }
     set: { must_be_whole_number: 1, enabled: 1 }
   - doctype: UOM
-    match: { uom_name: Nos }
+    match: { uom_name: قطعة }
     set: { enabled: 1 }
 
   # DEC-163: one flat item group for an accessories shop. Migration renames
@@ -4923,21 +4958,21 @@ records:
 
   # Arabic for the one new quick-entry label/description (DEC-79).
   - doctype: Translation
-    match: { language: ar, source_text: "Selling Price (EGP/Dozen)" }
+    match: { language: ar, source_text: "Selling Price (EGP/دستة)" }
     set: { translated_text: "سعر البيع (جنيه/دستة)" }
   - doctype: Translation
-    match: { language: ar, source_text: "Saved to the Standard Selling price list per Dozen when the item is saved." }
+    match: { language: ar, source_text: "Saved to the Standard Selling price list per دستة when the item is saved." }
     set: { translated_text: "يُحفظ في قائمة أسعار البيع القياسية لكل دستة عند حفظ الصنف." }
 
   # DEC-85/DEC-87: Arabic for the new Desk strings. Native review is requested in the pull request.
   - doctype: Translation
-    match: { language: ar, source_text: "Buying Price (EGP/Dozen)" }
+    match: { language: ar, source_text: "Buying Price (EGP/دستة)" }
     set: { translated_text: "سعر الشراء (جنيه/دستة)" }
   - doctype: Translation
-    match: { language: ar, source_text: "Selling Price (EGP/Nos)" }
+    match: { language: ar, source_text: "Selling Price (EGP/قطعة)" }
     set: { translated_text: "سعر البيع (جنيه/قطعة)" }
   - doctype: Translation
-    match: { language: ar, source_text: "Accepted Quantity (Dozen)" }
+    match: { language: ar, source_text: "Accepted Quantity (دستة)" }
     set: { translated_text: "الكمية المقبولة (دستة)" }
   - doctype: Translation
     match: { language: ar, source_text: "Barcode (EAN-13)" }
@@ -5026,16 +5061,16 @@ records:
     match: { language: ar, source_text: "Create Item & Post Stock" }
     set: { translated_text: "إنشاء الصنف وترحيل المخزون" }
   - doctype: Translation
-    match: { language: ar, source_text: "Wholesale Price (EGP/Dozen)" }
+    match: { language: ar, source_text: "Wholesale Price (EGP/دستة)" }
     set: { translated_text: "سعر الجملة (جنيه/دستة)" }
   - doctype: Translation
-    match: { language: ar, source_text: "Opening stock posts as Nos (Accepted Quantity x 12) at Buying Price / 12 per Nos." }
-    set: { translated_text: "تُرحَّل الكمية الافتتاحية بالقطعة (الكمية المقبولة × 12) بسعر الشراء ÷ 12 للقطعة." }
+    match: { language: ar, source_text: "Opening stock posts in دستة (Accepted Quantity x 12 قطعة) at Buying Price per دستة." }
+    set: { translated_text: "تُرحَّل الكمية الافتتاحية بالدستة (الكمية المقبولة × 12 قطعة) بسعر الشراء للدستة." }
   - doctype: Translation
     match: { language: ar, source_text: "Leave it blank to generate an internal EAN-13 (starts with 20)." }
     set: { translated_text: "اتركه فارغًا لتوليد باركود EAN-13 داخلي (يبدأ بـ 20)." }
   - doctype: Translation
-    match: { language: ar, source_text: "One Dozen = 12 Nos; saved automatically." }
+    match: { language: ar, source_text: "One دستة = 12 قطعة; saved automatically." }
     set: { translated_text: "الدستة = 12 قطعة؛ تُحفظ تلقائيًا." }
   - doctype: Translation
     match: { language: ar, source_text: "Item {0} created with opening stock" }
@@ -5044,7 +5079,7 @@ records:
     match: { language: ar, source_text: "Optional. Written to the Wholesale price list." }
     set: { translated_text: "اختياري. يُكتب في قائمة أسعار الجملة." }
   - doctype: Translation
-    match: { language: ar, source_text: "Selling price per Dozen. 1 Dozen = 12 Nos; the per-Nos Standard Selling price is created automatically (rate / 12)." }
+    match: { language: ar, source_text: "Selling price per دستة. 1 دستة = 12 قطعة; the per-قطعة Standard Selling price is created automatically (rate / 12)." }
     set: { translated_text: "سعر البيع للدستة. الدستة = 12 قطعة؛ يُنشأ سعر البيع القياسي للقطعة تلقائيًا (السعر ÷ 12)." }
   - doctype: Translation
     match: { language: ar, source_text: "Scan or type a barcode; leave blank to auto-generate an internal EAN-13 (starts with 20)." }
@@ -5993,10 +6028,10 @@ records:
     match: { language: ar, source_text: "Share" }
     set: { translated_text: "مشاركة" }
   - doctype: Translation
-    match: { language: ar, source_text: "Opening Stock (Dozen)" }
+    match: { language: ar, source_text: "Opening Stock (دستة)" }
     set: { translated_text: "المخزون الافتتاحي (دستة)" }
   - doctype: Translation
-    match: { language: ar, source_text: "Quantity (Dozen)" }
+    match: { language: ar, source_text: "Quantity (دستة)" }
     set: { translated_text: "الكمية (دستة)" }
   - doctype: Translation
     match: { language: ar, source_text: "Source Warehouse" }
@@ -6005,14 +6040,14 @@ records:
     match: { language: ar, source_text: "Create Item & Add Line" }
     set: { translated_text: "إنشاء الصنف وإضافة سطر" }
   - doctype: Translation
-    match: { language: ar, source_text: "Opening stock is posted in Dozen at the buying price, using the company's Temporary Opening account." }
+    match: { language: ar, source_text: "Opening stock is posted in دستة at the buying price, using the company's Temporary Opening account." }
     set: { translated_text: "يُرحَّل المخزون الافتتاحي بالدستة بسعر الشراء عبر حساب الافتتاحي المؤقت للشركة." }
   - doctype: Translation
     match: { language: ar, source_text: "Set a valuation rate or a selling price before posting opening stock" }
     set: { translated_text: "حدد سعر التقييم أو سعر البيع قبل ترحيل المخزون الافتتاحي." }
   - doctype: Translation
-    match: { language: ar, source_text: "Store WhatsApp number" }
-    set: { translated_text: "رقم واتساب المتجر" }
+    match: { language: ar, source_text: "Telegram Channel Username" }
+    set: { translated_text: "اسم مستخدم قناة تيليجرام" }
   - doctype: Translation
     match: { language: ar, source_text: "Edit in full" }
     set: { translated_text: "تعديل في النموذج الكامل" }
@@ -6038,10 +6073,10 @@ records:
     match: { language: ar, source_text: "Print Labels — {0}" }
     set: { translated_text: "طباعة الملصقات — {0}" }
   - doctype: Translation
-    match: { language: ar, source_text: "Per Dozen. Used as the opening-stock valuation." }
+    match: { language: ar, source_text: "Per دستة. Used as the opening-stock valuation." }
     set: { translated_text: "للدستة. يُستخدم كتقييم المخزون الافتتاحي." }
   - doctype: Translation
-    match: { language: ar, source_text: "Per Dozen. Kept in the Wholesale price list (Nos = Dozen / 12)." }
+    match: { language: ar, source_text: "Per دستة. Kept in the Wholesale price list (قطعة = دستة / 12)." }
     set: { translated_text: "للدستة. يُحفظ في قائمة أسعار الجملة (القطعة = الدستة ÷ 12)." }
   # Glossary alignment: Item = صنف, Warehouse = مخزن (docs/19 section 8).
   - doctype: Translation
@@ -6199,7 +6234,7 @@ records:
     match: { language: ar, source_text: "Manager PIN salt is malformed; re-run the Dukkan Guard seed script." }
     set: { translated_text: "ملح رقم المدير السري غير صالح؛ أعد تشغيل سكربت تهيئة Dukkan Guard." }
   - doctype: Translation
-    match: { language: ar, source_text: "Minimum quantity for {0} is {1} Dozen in steps of {2} Dozen (current {3} Dozen)." }
+    match: { language: ar, source_text: "Minimum quantity for {0} is {1} دستة in steps of {2} دستة (current {3} دستة)." }
     set: { translated_text: "الحد الأدنى لكمية {0} هو {1} دستة بخطوات {2} دستة (الحالي {3} دستة)." }
   - doctype: Translation
     match: { language: ar, source_text: "Mode of Payment {0} has no account for {1}" }
@@ -7030,7 +7065,7 @@ records:
     set: { translated_text: "يجب أن يكون حد الخصم بين 0 و100." }
   - doctype: Translation
     match: { language: ar, source_text: "The WhatsApp number is too long." }
-    set: { translated_text: "رقم واتساب طويل جدًا." }
+    delete: true
   - doctype: Translation
     match: { language: ar, source_text: "Dukkan settings updated: {0}" }
     set: { translated_text: "تم تحديث إعدادات دكان: {0}" }
@@ -7046,9 +7081,6 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Settings" }
     set: { translated_text: "الإعدادات" }
-  - doctype: Translation
-    match: { language: ar, source_text: "Loading…" }
-    set: { translated_text: "جارٍ التحميل…" }
   - doctype: Translation
     match: { language: ar, source_text: "Open" }
     set: { translated_text: "فتح" }
@@ -7203,7 +7235,7 @@ records:
     match: { language: ar, source_text: "Quantity" }
     set: { translated_text: "الكمية" }
   - doctype: Translation
-    match: { language: ar, source_text: "Quantity in Dozen must be a whole number" }
+    match: { language: ar, source_text: "Quantity in دستة must be a whole number" }
     set: { translated_text: "يجب أن تكون الكمية بالدستة عددًا صحيحًا" }
   - doctype: Translation
     match: { language: ar, source_text: "Quantity must be greater than zero" }
@@ -7296,10 +7328,10 @@ records:
     match: { language: ar, source_text: "Payment Mode" }
     set: { translated_text: "طريقة الدفع" }
   - doctype: Translation
-    match: { language: ar, source_text: "Qty (Dozen)" }
+    match: { language: ar, source_text: "Qty (دستة)" }
     set: { translated_text: "الكمية (دستة)" }
   - doctype: Translation
-    match: { language: ar, source_text: "Rate / Dozen" }
+    match: { language: ar, source_text: "Rate / دستة" }
     set: { translated_text: "السعر / دستة" }
   - doctype: Translation
     match: { language: ar, source_text: "Receipt" }
@@ -7507,19 +7539,19 @@ records:
     match: { language: ar, source_text: "Price UOM" }
     set: { translated_text: "وحدة السعر" }
   - doctype: Translation
-    match: { language: ar, source_text: "Select how the item prices are entered: per Dozen or per Nos." }
+    match: { language: ar, source_text: "Select how the item prices are entered: per دستة or per قطعة." }
     set: { translated_text: "اختر طريقة إدخال أسعار الصنف: للدستة أم للقطعة." }
   - doctype: Translation
-    match: { language: ar, source_text: "Buying Price (EGP/Nos)" }
+    match: { language: ar, source_text: "Buying Price (EGP/قطعة)" }
     set: { translated_text: "سعر الشراء (جنيه/قطعة)" }
   - doctype: Translation
-    match: { language: ar, source_text: "Wholesale Price (EGP/Nos)" }
+    match: { language: ar, source_text: "Wholesale Price (EGP/قطعة)" }
     set: { translated_text: "سعر الجملة (جنيه/قطعة)" }
   - doctype: Translation
     match: { language: ar, source_text: "UOM" }
     set: { translated_text: "وحدة القياس" }
   - doctype: Translation
-    match: { language: ar, source_text: "UOM must be Dozen or Nos" }
+    match: { language: ar, source_text: "UOM must be دستة or قطعة" }
     set: { translated_text: "وحدة القياس يجب أن تكون دستة أو قطعة" }
   - doctype: Translation
     match: { language: ar, source_text: "Outstanding before" }
@@ -7533,6 +7565,108 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Outstanding after payment" }
     set: { translated_text: "المستحق بعد الدفع" }
+
+  # DEC-183: opening balances, Telegram channel QR and Arabic UOM labels.
+  # Draft translations; native Arabic review requested in the PR.
+  # The first DEC-183 draft of the settings description never matched the
+  # DocType text (and Frappe strips <username> on save), so it is deleted.
+  - doctype: Translation
+    match: { language: ar, source_text: "Enter only the Telegram channel username (e.g., 'mychannel' or '@mychannel'). The app will construct https://t.me/<username> for the QR code." }
+    delete: true
+  - doctype: Translation
+    match: { language: ar, source_text: "Enter only the channel username (e.g., 'mychannel' or '@mychannel'). The app builds the Telegram channel link from it for the QR code." }
+    set: { translated_text: "أدخل اسم مستخدم القناة فقط (مثل 'mychannel' أو '@mychannel'). ينشئ التطبيق رابط القناة على تيليجرام من اسم المستخدم لرمز QR." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enter only the Telegram channel username (e.g., 'mychannel' or '@mychannel'). No spaces or full URLs." }
+    set: { translated_text: "أدخل اسم مستخدم قناة تيليجرام فقط (مثل 'mychannel' أو '@mychannel'). بدون مسافات أو روابط كاملة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Telegram Channel" }
+    set: { translated_text: "قناتنا على تيليجرام" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Add Opening Balance" }
+    set: { translated_text: "إضافة رصيد افتتاحي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Add Opening Balance for {0}" }
+    set: { translated_text: "إضافة رصيد افتتاحي لـ {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Create Opening Entry" }
+    set: { translated_text: "إنشاء قيد افتتاحي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Creating opening balance entry..." }
+    set: { translated_text: "جارٍ إنشاء قيد الرصيد الافتتاحي..." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Opening balance entry {0} created" }
+    set: { translated_text: "تم إنشاء قيد الرصيد الافتتاحي {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Could not create opening balance entry" }
+    set: { translated_text: "تعذّر إنشاء قيد الرصيد الافتتاحي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enter the amount the customer owes you (receivable)." }
+    set: { translated_text: "أدخل المبلغ المستحق لك على العميل (مدين)." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enter the amount you owe the supplier (payable)." }
+    set: { translated_text: "أدخل المبلغ المستحق للمورد عليك (دائن)." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enter an amount greater than zero." }
+    set: { translated_text: "أدخل مبلغًا أكبر من صفر." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Opening Balance must be greater than zero" }
+    set: { translated_text: "يجب أن يكون الرصيد الافتتاحي أكبر من صفر" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Opening balance for {0}" }
+    set: { translated_text: "رصيد افتتاحي لـ {0}" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select an existing {0}" }
+    set: { translated_text: "اختر {0} موجودًا" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Account {0} does not exist. Create the Opening Balance Equity account first." }
+    set: { translated_text: "الحساب {0} غير موجود. أنشئ حساب «أرصدة افتتاحية» أولًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Configure the party account before posting opening balances" }
+    set: { translated_text: "اضبط حساب الطرف قبل ترحيل الأرصدة الافتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Set the default company before posting opening balances" }
+    set: { translated_text: "اضبط الشركة الافتراضية قبل ترحيل الأرصدة الافتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "You do not have permission to create opening balances" }
+    set: { translated_text: "ليس لديك صلاحية إنشاء أرصدة افتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Default Unit of Measure" }
+    set: { translated_text: "وحدة القياس الافتراضية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Default Unit of Measure must be دستة or قطعة" }
+    set: { translated_text: "يجب أن تكون وحدة القياس الافتراضية دستة أو قطعة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Opening Balances" }
+    set: { translated_text: "الأرصدة الافتتاحية" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Amount Owed" }
+    set: { translated_text: "المبلغ المستحق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Enter a positive amount; the party type decides receivable vs payable." }
+    set: { translated_text: "أدخل مبلغًا موجبًا؛ نوع الطرف يحدد ما إذا كان مدينًا أم دائنًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Record what a customer already owed you, or what you already owed a supplier, before this system started. Each entry posts a balanced Journal Entry against Opening Balance Equity — no invoice or stock is created." }
+    set: { translated_text: "سجّل ما كان العميل مدينًا لك به، أو ما كنت مدينًا به لمورد، قبل بدء هذا النظام. كل قيد يُرحَّل كقيد يومية متوازن مقابل حساب الأرصدة الافتتاحية — دون إنشاء فاتورة أو مخزون." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select a {0} first." }
+    set: { translated_text: "اختر {0} أولًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Inventory Operations" }
+    set: { translated_text: "عمليات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Inventory Operations / عمليات المخزون" }
+    set: { translated_text: "عمليات المخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "New Journal Entry" }
+    set: { translated_text: "قيد يومية جديد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "دستة" }
+    set: { translated_text: "دستة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "قطعة" }
+    set: { translated_text: "قطعة" }
+
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Dukkan
   # switcher tile (custom_reports) opens /desk/dukkan after login.
@@ -7617,7 +7751,7 @@ record_sweeps:
   - doctype: UOM
     match: { enabled: 1 }
     set: { enabled: 0 }
-    keep: [Dozen, Nos]
+    keep: [دستة, قطعة]
   # DEC-173: disable every Letter Head (1.1); backfill party billing currency and allow-SO/DN flags (2.1/3.1).
   # DEC-180: unset the default first — ERPNext refuses to disable the letter
   # head that is still marked default, so on a fresh site (Grey is default)

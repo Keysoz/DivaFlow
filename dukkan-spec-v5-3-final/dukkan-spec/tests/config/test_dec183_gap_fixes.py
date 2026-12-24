@@ -71,7 +71,11 @@ def test_accepted_warehouse_drives_purchase_row_defaults() -> None:
     assert 'frappe.db.get_all(\n\t\t\t"Item",' in events
     hooks = (GUARD / "hooks.py").read_text(encoding="utf-8")
     assert '"dukkan_guard.events.prepare_purchase_receipt"' in hooks
-    assert '"dukkan_guard.events.prepare_stock_entry"' in hooks
+    # Warehouses must be set before ERPNext's controller validates (Stock Entry
+    # throws "Target warehouse is mandatory" in its own validate, which runs
+    # before the validate doc-event hooks), so both run on before_validate.
+    assert '"before_validate": "dukkan_guard.events.prepare_purchase_receipt"' in hooks
+    assert '"before_validate": "dukkan_guard.events.prepare_stock_entry"' in hooks
     assert "المحل" in events
 
 

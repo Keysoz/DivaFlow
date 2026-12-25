@@ -1,0 +1,325 @@
+From eb4d38ac7f60aea9966c5469189d61bb6b998fb1 Mon Sep 17 00:00:00 2001
+From: Dukkan Patches <patches@dukkan.local>
+Date: Mon, 14 Dec 2026 21:46:40 +0000
+Subject: [PATCH] feat(pos): manager PIN approval dialog for discounts
+ (DEC-153)
+
+---
+ POS/src/components/sale/ManagerPinDialog.vue |  79 ++++++++++++
+ POS/src/composables/useInvoice.js            | 120 +++++++++++++++++++
+ POS/src/pages/POSSale.vue                    |   4 +
+ POS/src/stores/posUI.js                      |  22 ++++
+ pos_next/translations/ar.csv                 |   7 ++
+ 5 files changed, 232 insertions(+)
+ create mode 100644 POS/src/components/sale/ManagerPinDialog.vue
+
+diff --git a/POS/src/components/sale/ManagerPinDialog.vue b/POS/src/components/sale/ManagerPinDialog.vue
+new file mode 100644
+index 0000000..1f2e7c7
+--- /dev/null
++++ b/POS/src/components/sale/ManagerPinDialog.vue
+@@ -0,0 +1,79 @@
++<template>
++	<Dialog v-model="show" :options="{ title: __('Manager approval required'), size: 'md' }">
++		<template #body-content>
++			<div class="flex flex-col gap-4">
++				<p class="text-sm text-gray-700">
++					{{ __("Enter the manager PIN to approve this discount") }}
++				</p>
++				<div>
++					<label class="block text-sm font-medium text-gray-700 mb-2 text-start">
++						{{ __("Manager PIN") }}
++					</label>
++					<Input
++						v-model="pin"
++						type="password"
++						:placeholder="__('Manager PIN')"
++						autocomplete="off"
++						@keyup.enter="confirm"
++					/>
++				</div>
++				<div>
++					<label class="block text-sm font-medium text-gray-700 mb-2 text-start">
++						{{ __("Reason (optional)") }}
++					</label>
++					<Input v-model="reason" type="text" :placeholder="__('Reason (optional)')" />
++				</div>
++				<p v-if="uiStore.managerPinError" class="text-sm text-red-600">
++					{{ __(uiStore.managerPinError) }}
++				</p>
++				<div class="flex justify-end gap-2">
++					<Button @click="cancel">
++						{{ __("Cancel") }}
++					</Button>
++					<Button theme="blue" variant="solid" @click="confirm">
++						{{ __("Approve discount") }}
++					</Button>
++				</div>
++			</div>
++		</template>
++	</Dialog>
++</template>
++
++<script setup>
++import { Button, Dialog, Input } from "frappe-ui";
++import { computed, ref, watch } from "vue";
++import { usePOSUIStore } from "@/stores/posUI";
++
++const uiStore = usePOSUIStore();
++const pin = ref("");
++const reason = ref("");
++
++const show = computed({
++	get: () => uiStore.showManagerPinDialog,
++	set: (value) => {
++		if (!value) cancel();
++	},
++});
++
++watch(
++	() => uiStore.showManagerPinDialog,
++	(open) => {
++		if (open) {
++			pin.value = "";
++			reason.value = "";
++		}
++	}
++);
++
++function confirm() {
++	if (!pin.value) {
++		uiStore.managerPinError = __("Enter the manager PIN");
++		return;
++	}
++	uiStore.resolveManagerPin({ pin: pin.value, reason: reason.value || "" });
++}
++
++function cancel() {
++	uiStore.resolveManagerPin(null);
++}
++</script>
+diff --git a/POS/src/composables/useInvoice.js b/POS/src/composables/useInvoice.js
+index 34b2258..2c90b2d 100644
+--- a/POS/src/composables/useInvoice.js
++++ b/POS/src/composables/useInvoice.js
+@@ -2,6 +2,8 @@ import { createResource } from "frappe-ui";
+ import { computed, ref, toRaw } from "vue";
+ import { isOffline, getCachedItem } from "@/utils/offline";
+ import { useSerialNumberStore } from "@/stores/serialNumber";
++import { usePOSUIStore } from "@/stores/posUI";
++import { ensureCSRFToken } from "@/utils/csrf";
+ import { CoalescingMutex } from "@/utils/mutex";
+ import { logger } from "@/utils/logger";
+ import { roundCurrency } from "@/utils/currency";
+@@ -70,6 +72,114 @@ export function useInvoice() {
+ 		},
+ 	});
+ 
++
++	// dukkan_guard manager-PIN discount approval (DEC-153): when the server
++	// rejects a submit solely because the discount exceeds the cashier
++	// limit, collect the manager PIN, mint a single-use approval token via
++	// approve_discount, and retry the submit with the token header. The
++	// server re-validates percent/amount against the approval record.
++	const approveDiscountResource = createResource({
++		url: "dukkan_guard.api.approve_discount",
++		makeParams(params) {
++			return {
++				pin: params.pin,
++				reason: params.reason || "",
++				discount_percent: params.discount_percent,
++				amount: params.amount,
++				voucher_doctype: "Sales Invoice",
++				voucher_name: params.voucher_name || "",
++			};
++		},
++		auto: false,
++	});
++
++	function isDiscountApprovalError(error) {
++		const text = [
++			error.message || "",
++			JSON.stringify(error._server_messages || ""),
++			JSON.stringify(error.messages || []),
++			String(error.exception || ""),
++			String(error.data || ""),
++		].join(" ");
++		return (
++			text.includes("manager PIN approval") ||
++			text.includes("اعتماد برقم المدير السري")
++		);
++	}
++
++	function computeInvoiceDiscount(invoiceDoc) {
++		let priceTotal = 0;
++		for (const item of invoiceDoc.items || []) {
++			const listRate = Number(item.price_list_rate || item.rate || 0);
++			priceTotal += listRate * Number(item.qty || 0);
++		}
++		if (priceTotal <= 0) return null;
++		const netTotal = Number(invoiceDoc.net_total || 0) - Number(invoiceDoc.discount_amount || 0);
++		const amount = priceTotal - netTotal;
++		if (amount <= 0) return null;
++		return { amount, percent: (amount / priceTotal) * 100 };
++	}
++
++	async function submitInvoiceWithToken(invoiceDoc, submitData, token) {
++		await ensureCSRFToken();
++		const csrf = window.csrf_token;
++		const formData = new FormData();
++		formData.append("invoice", JSON.stringify(invoiceDoc));
++		formData.append("data", JSON.stringify(submitData || {}));
++		const response = await fetch("/api/method/pos_next.api.invoices.submit_invoice", {
++			method: "POST",
++			credentials: "include",
++			headers: {
++				"X-Dukkan-Override-Token": token,
++				...(csrf ? { "X-Frappe-CSRF-Token": decodeURIComponent(csrf) } : {}),
++			},
++			body: formData,
++		});
++		const payload = await response.json().catch(() => ({}));
++		if (!response.ok) {
++			throw new Error(
++				(payload && payload.exc && String(payload.exc)) || `submit failed (${response.status})`
++			);
++		}
++		return payload.message;
++	}
++
++	async function retryWithManagerPin(invoiceDoc, submitData) {
++		const uiStore = usePOSUIStore();
++		const discount = computeInvoiceDiscount(invoiceDoc);
++		if (!discount) return null;
++		for (let attempt = 0; attempt < 3; attempt++) {
++			const pinData = await uiStore.requestManagerPin();
++			if (!pinData) return null;
++			uiStore.managerPinError = "";
++			let approval = null;
++			try {
++				approval = await approveDiscountResource.submit({
++					pin: pinData.pin,
++					reason: pinData.reason || "",
++					discount_percent: Math.min(100, discount.percent + 0.05),
++					amount: discount.amount + 0.05,
++					voucher_name: invoiceDoc.name,
++				});
++			} catch (approveError) {
++				uiStore.managerPinError = __("Invalid manager PIN");
++				continue;
++			}
++			const token = approval && approval.token;
++			if (!token) {
++				uiStore.managerPinError = __("Invalid manager PIN");
++				continue;
++			}
++			try {
++				return await submitInvoiceWithToken(invoiceDoc, submitData, token);
++			} catch (retryError) {
++				console.error("Submit with manager approval failed:", retryError);
++				return null;
++			}
++		}
++		return null;
++	}
++
+ 	const validateCartItemsResource = createResource({
+ 		url: "pos_next.api.invoices.validate_cart_items",
+ 		makeParams({ items, pos_profile }) {
+@@ -1109,6 +1219,16 @@ export function useInvoice() {
+ 						console.log("After attaching, error.messages:", error.messages);
+ 					}
+ 
++					// dukkan_guard: discount above the cashier limit needs a
++					// manager PIN approval before the sale can submit (DEC-153).
++					if (isDiscountApprovalError(error)) {
++						const retryResult = await retryWithManagerPin(invoiceDoc, submitData);
++						if (retryResult) {
++							resetInvoice();
++							return retryResult;
++						}
++					}
++
+ 					throw error;
+ 				}
+ 			} catch (error) {
+diff --git a/POS/src/pages/POSSale.vue b/POS/src/pages/POSSale.vue
+index e090e94..176b949 100644
+--- a/POS/src/pages/POSSale.vue
++++ b/POS/src/pages/POSSale.vue
+@@ -584,6 +584,9 @@
+ 				@discount-removed="handleDiscountRemoved"
+ 			/>
+ 
++			<!-- Manager PIN approval (dukkan_guard discount override) -->
++			<ManagerPinDialog />
++
+ 			<!-- Offers Dialog -->
+ 			<OffersDialog
+ 				ref="offersDialogRef"
+@@ -1070,6 +1073,7 @@ import ManagementSlider from "@/components/pos/ManagementSlider.vue";
+ import POSHeader from "@/components/pos/POSHeader.vue";
+ import BatchSerialDialog from "@/components/sale/BatchSerialDialog.vue";
+ import CouponDialog from "@/components/sale/CouponDialog.vue";
++import ManagerPinDialog from "@/components/sale/ManagerPinDialog.vue";
+ import CreateCustomerDialog from "@/components/sale/CreateCustomerDialog.vue";
+ import CustomerDialog from "@/components/sale/CustomerDialog.vue";
+ import DraftInvoicesDialog from "@/components/sale/DraftInvoicesDialog.vue";
+diff --git a/POS/src/stores/posUI.js b/POS/src/stores/posUI.js
+index d64f361..f7f0a42 100644
+--- a/POS/src/stores/posUI.js
++++ b/POS/src/stores/posUI.js
+@@ -27,6 +27,24 @@ export const usePOSUIStore = defineStore("posUI", () => {
+ 	const { isOpen: showLogoutDialog } = useDialog("logout");
+ 	const { isOpen: showItemSelectionDialog } = useDialog("itemSelection");
+ 	const { isOpen: showErrorDialog } = useDialog("invoiceError");
++	const { isOpen: showManagerPinDialog } = useDialog("managerPin");
++
++	// Manager PIN approval (dukkan_guard discount override, DEC-153):
++	// requestManagerPin() resolves with { pin, reason } or null on cancel.
++	const managerPinError = ref("");
++	const managerPinResolver = ref(null);
++	function requestManagerPin() {
++		return new Promise((resolve) => {
++			managerPinResolver.value = resolve;
++			showManagerPinDialog.value = true;
++		});
++	}
++	function resolveManagerPin(value) {
++		const resolve = managerPinResolver.value;
++		managerPinResolver.value = null;
++		showManagerPinDialog.value = false;
++		if (resolve) resolve(value);
++	}
+ 
+ 	// Global dialog state
+ 	const { isAnyDialogOpen } = useDialogState();
+@@ -183,6 +201,10 @@ export const usePOSUIStore = defineStore("posUI", () => {
+ 		showLogoutDialog,
+ 		showItemSelectionDialog,
+ 		showErrorDialog,
++		showManagerPinDialog,
++		managerPinError,
++		requestManagerPin,
++		resolveManagerPin,
+ 		isAnyDialogOpen,
+ 		errorDialogTitle,
+ 		errorDialogMessage,
+diff --git a/pos_next/translations/ar.csv b/pos_next/translations/ar.csv
+index 354bb98..2529123 100644
+--- a/pos_next/translations/ar.csv
++++ b/pos_next/translations/ar.csv
+@@ -1599,3 +1599,10 @@ Points applied: {0}. Please pay remaining {1} with {2},تم خصم النقاط:
+ "Held sales","المبيعات المعلقة",""
+ "New sale","بيع جديد",""
+ "Undo","تراجع",""
++"Manager approval required","يلزم اعتماد المدير",""
++"Enter the manager PIN to approve this discount","أدخل الرقم السري للمدير لاعتماد هذا الخصم",""
++"Manager PIN","الرقم السري للمدير",""
++"Reason (optional)","السبب (اختياري)",""
++"Approve discount","اعتماد الخصم",""
++"Invalid manager PIN","الرقم السري للمدير غير صحيح",""
++"Enter the manager PIN","أدخل الرقم السري للمدير",""
+-- 
+2.47.3
+

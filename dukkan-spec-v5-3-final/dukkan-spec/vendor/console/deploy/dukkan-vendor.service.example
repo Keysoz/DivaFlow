@@ -1,0 +1,23 @@
+# Example systemd user unit for the Dukkan vendor console.
+# Copy it to ~/.config/systemd/user/dukkan-vendor.service and adjust
+# WorkingDirectory if the repository lives elsewhere.
+[Unit]
+Description=Dukkan vendor console (127.0.0.1:8090)
+Documentation=file://%h/DukkanFlow/dukkan-spec-v5-3-final/dukkan-spec/docs/31-vendor-console.md
+After=network.target
+# Stay inactive until `dukkan-vendor init` has written the configuration.
+ConditionPathExists=%h/.local/share/dukkan-vendor/config.json
+
+[Service]
+Type=simple
+WorkingDirectory=%h/DukkanFlow/dukkan-spec-v5-3-final/dukkan-spec
+ExecStart=%h/.local/bin/uv run dukkan-vendor serve
+Restart=on-failure
+RestartSec=10
+# The ledger, backups and exported keys are private to the vendor account.
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target

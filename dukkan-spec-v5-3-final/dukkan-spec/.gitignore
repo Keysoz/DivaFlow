@@ -1,0 +1,35 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.env
+.env.*
+!.env.example
+!.env.prod.example
+node_modules/
+dist/
+build/
+*.egg-info/
+.DS_Store
+logs/*.log
+!logs/.gitkeep
+
+# TASK-LIC-01: the vendor private key and issued customer keys never enter the repo.
+license-private-key.pem
+dukkan-license-private*
+*.license-key
+*.key
+licenses/
+# VEN-01: the vendor console keeps its SQLite ledger and backups outside the repo.
+.dukkan-vendor/
+vendor/console/*.db
+vendor/console/backups/
+
+# Local Backup Center GUI bridge dir (host agent <-> backend container)
+infra/compose/backup-control/
+backup-control/
+local-backups/

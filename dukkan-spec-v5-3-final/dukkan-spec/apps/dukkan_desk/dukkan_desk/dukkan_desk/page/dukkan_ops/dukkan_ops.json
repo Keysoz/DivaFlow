@@ -1,0 +1,50 @@
+{
+ "content": null,
+ "creation": "2026-12-14 22:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Page",
+ "idx": 0,
+ "modified": "2026-12-14 22:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Dukkan Desk",
+ "name": "dukkan-ops",
+ "owner": "Administrator",
+ "page_name": "dukkan-ops",
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Stock User"
+  },
+  {
+   "role": "Stock Manager"
+  },
+  {
+   "role": "Purchase User"
+  },
+  {
+   "role": "Purchase Manager"
+  },
+  {
+   "role": "Sales User"
+  },
+  {
+   "role": "Sales Manager"
+  },
+  {
+   "role": "Accounts User"
+  },
+  {
+   "role": "Accounts Manager"
+  },
+  {
+   "role": "POSNext Cashier"
+  }
+ ],
+ "script": null,
+ "standard": "Yes",
+ "style": null,
+ "system_page": 0,
+ "title": "Inventory Operations"
+}

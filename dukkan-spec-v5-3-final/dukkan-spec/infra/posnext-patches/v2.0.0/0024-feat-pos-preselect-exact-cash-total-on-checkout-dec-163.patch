@@ -1,0 +1,246 @@
+From 7546fb208690ee0838147ba6d5cef8f4d380b968 Mon Sep 17 00:00:00 2001
+From: Dukkan Patches <patches@dukkan.local>
+Date: Wed, 16 Dec 2026 22:35:38 +0000
+Subject: [PATCH] feat(pos): preselect exact cash total so Complete Payment is
+ one click (DEC-163)
+
+On checkout with Cash selected, the exact remaining total is now pre-selected in the amount field (the first quick-amount button renders selected) and Complete Payment is enabled immediately; clicking it tenders the pending amount and completes in the same click. Cash only, nothing tendered while other methods are active, and the preset is replaced (not appended to) by the next typed digit.
+---
+ POS/src/components/sale/PaymentDialog.vue | 97 +++++++++++++++++++++--
+ POS/src/composables/usePaymentNumpad.js   | 14 ++++
+ 2 files changed, 104 insertions(+), 7 deletions(-)
+
+diff --git a/POS/src/components/sale/PaymentDialog.vue b/POS/src/components/sale/PaymentDialog.vue
+index bf6fe3e..6738251 100644
+--- a/POS/src/components/sale/PaymentDialog.vue
++++ b/POS/src/components/sale/PaymentDialog.vue
+@@ -1356,9 +1356,11 @@
+ 								:class="[
+ 									'font-semibold rounded-lg border-2 transition-all',
+ 									isCompactMode ? 'px-2 py-2 text-sm' : 'px-2 py-2 text-sm',
+-									isQuickAmountDisabled(amount)
+-										? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed'
+-										: 'bg-white border-gray-200 hover:border-blue-400 hover:bg-blue-50 text-gray-700 hover:text-blue-600',
++									isQuickAmountSelected(amount)
++										? 'bg-blue-50 border-blue-500 text-blue-700 hover:border-blue-600'
++										: isQuickAmountDisabled(amount)
++											? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed'
++											: 'bg-white border-gray-200 hover:border-blue-400 hover:bg-blue-50 text-gray-700 hover:text-blue-600',
+ 								]"
+ 							>
+ 								{{ formatCurrency(amount) }}
+@@ -1405,9 +1407,11 @@
+ 									:class="[
+ 										'font-semibold rounded border transition-colors',
+ 										isSmallMobile ? 'py-1 text-[10px]' : 'py-1.5 text-xs',
+-										isQuickAmountDisabled(amount)
+-											? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed'
+-											: 'bg-white border-gray-200 text-gray-700 active:bg-blue-50 active:border-blue-400',
++										isQuickAmountSelected(amount)
++											? 'bg-blue-50 border-blue-500 text-blue-700 active:bg-blue-100'
++											: isQuickAmountDisabled(amount)
++												? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed'
++												: 'bg-white border-gray-200 text-gray-700 active:bg-blue-50 active:border-blue-400',
+ 									]"
+ 								>
+ 									{{ formatCurrency(amount) }}
+@@ -2243,6 +2247,11 @@ const paymentMethodsResource = createResource({
+ 			const defaultMethod = paymentMethods.value.find((m) => m.default);
+ 			lastSelectedMethod.value = defaultMethod || paymentMethods.value[0];
+ 		}
++		// Methods may arrive after the dialog opened: pre-select the exact
++		// total for Cash so Complete Payment is ready (DEC-163 follow-up).
++		if (props.modelValue) {
++			preselectExactCashAmount(lastSelectedMethod.value);
++		}
+ 		// Identify wallet payment methods
+ 		identifyWalletPaymentMethods();
+ 	},
+@@ -2613,6 +2622,9 @@ async function loadPaymentMethods() {
+ 					const defaultMethod = paymentMethods.value.find((m) => m.default);
+ 					lastSelectedMethod.value = defaultMethod || paymentMethods.value[0];
+ 				}
++				if (props.modelValue) {
++					preselectExactCashAmount(lastSelectedMethod.value);
++				}
+ 			}
+ 		} else {
+ 			// Load from server when online
+@@ -2865,6 +2877,22 @@ const canComplete = computed(() => {
+ 		return totalPaid.value <= roundCurrency(props.grandTotal) + 0.01;
+ 	}
+ 
++	// Pending cash tender (Dukkan, DEC-163 follow-up): on checkout the exact
++	// remaining total is pre-selected in the amount field for Cash, but no
++	// payment entry exists yet. Complete Payment is enabled right away and
++	// tenders that amount on click (see completePayment), so the cashier
++	// can pay in one click. Entries-empty guard keeps a stale preset from
++	// re-tendering after a partial payment.
++	if (
++		paymentEntries.value.length === 0 &&
++		lastSelectedMethod.value &&
++		isCashPaymentMethod(lastSelectedMethod.value) &&
++		remainingAmount.value > 0 &&
++		roundCurrency(numpadValue.value) >= remainingAmount.value
++	) {
++		return true;
++	}
++
+ 	// If partial payment is allowed, can complete with any amount > 0
+ 	if (props.allowPartialPayment) {
+ 		return totalPaid.value > 0 && paymentEntries.value.length > 0;
+@@ -2904,6 +2932,18 @@ function isQuickAmountDisabled(amount) {
+ 	);
+ }
+ 
++// Whether a quick amount is the pre-selected pending tender (Dukkan,
++// DEC-163 follow-up): no entries yet and the amount field holds that
++// exact quick amount, so its button renders as selected.
++function isQuickAmountSelected(amount) {
++	return (
++		paymentEntries.value.length === 0 &&
++		lastSelectedMethod.value &&
++		isCashPaymentMethod(lastSelectedMethod.value) &&
++		roundCurrency(numpadValue.value) === roundCurrency(amount)
++	);
++}
++
+ // Preload payment methods and sales persons when posProfile is set.
+ // Watches both posProfile AND enableSalesPersons to fix a race condition:
+ // posProfile is available immediately (from shiftStore), but POS settings
+@@ -2987,6 +3027,10 @@ watch(show, (newVal) => {
+ 			lastSelectedMethod.value = defaultMethod || paymentMethods.value[0];
+ 		}
+ 
++		// Dukkan (DEC-163 follow-up): pre-select the exact invoice total for
++		// Cash so the cashier can click Complete Payment directly.
++		preselectExactCashAmount(lastSelectedMethod.value);
++
+ 		if (creditEnabled) {
+ 			log.debug(
+ 				"[PaymentDialog] Customer credit/balance refetch triggered, current balance:",
+@@ -3020,6 +3064,8 @@ watch(show, (newVal) => {
+ function selectPaymentMethod(method) {
+ 	lastSelectedMethod.value = method;
+ 	log.debug("[PaymentDialog] Selected payment method:", method.mode_of_payment);
++	// Keep the exact total pre-selected for Cash when nothing is tendered yet.
++	preselectExactCashAmount(method);
+ }
+ 
+ // "Pay on Receivable Account": choose the account that holds the unpaid balance (the
+@@ -3053,6 +3099,21 @@ function getDefaultNonWalletMethod() {
+ 	return paymentMethods.value.find((m) => !isWalletPaymentMethod(m.mode_of_payment));
+ }
+ 
++// Dukkan (DEC-163 follow-up): pre-select the exact remaining total in the
++// amount field when Cash is the active method and nothing is tendered yet,
++// so the first quick-amount button shows as selected and Complete Payment
++// can be clicked directly (it tenders the pending amount first). Cash only:
++// non-cash tenders go through their own Add/quick-amount flow unchanged,
++// and wallet methods must never tender beyond the points balance.
++function preselectExactCashAmount(method) {
++	if (!method || paymentEntries.value.length > 0) return;
++	if (!isCashPaymentMethod(method) || isWalletPaymentMethod(method.mode_of_payment)) return;
++	const remaining = roundCurrency(remainingAmount.value);
++	if (remaining <= 0) return;
++	setNumpadValue(remaining);
++	mobileCustomAmount.value = remaining.toFixed(2);
++}
++
+ // Helper to switch to next payment method after partial wallet payment
+ function switchToNextPaymentMethod(partialAmount) {
+ 	const nextMethod = getDefaultNonWalletMethod();
+@@ -3364,7 +3425,7 @@ function clearAll() {
+ 	customAmount.value = "";
+ }
+ 
+-function completePayment() {
++async function completePayment() {
+ 	log.debug("[PaymentDialog] Complete payment called:", {
+ 		canComplete: canComplete.value,
+ 		totalPaid: totalPaid.value,
+@@ -3384,6 +3445,28 @@ function completePayment() {
+ 		return;
+ 	}
+ 
++	// Pending cash tender (Dukkan, DEC-163 follow-up): the amount field holds
++	// the pre-selected exact total but no entry exists yet. Tender it first,
++	// then complete in the same click. If the tender is rejected (e.g. the
++	// large-overpayment confirmation is cancelled), stay in the dialog with
++	// the amount still selected. An amount above the total tenders in full
++	// and the remainder is change, exactly as tapping a quick amount does.
++	if (
++		paymentEntries.value.length === 0 &&
++		remainingAmount.value > 0 &&
++		lastSelectedMethod.value &&
++		isCashPaymentMethod(lastSelectedMethod.value) &&
++		roundCurrency(numpadValue.value) >= remainingAmount.value
++	) {
++		await addCustomPayment(lastSelectedMethod.value, numpadValue.value);
++		await nextTick();
++		if (remainingAmount.value > 0) {
++			return;
++		}
++		numpadClear();
++		mobileCustomAmount.value = "";
++	}
++
+ 	// "Pay on Receivable Account": the chosen account holds the unpaid balance (the invoice's
+ 	// debit_to). Tendered payments are real money; whatever is left (grand_total − tendered)
+ 	// stays outstanding on that account — it is NOT a payment row.
+diff --git a/POS/src/composables/usePaymentNumpad.js b/POS/src/composables/usePaymentNumpad.js
+index 0d4624d..aeff0e1 100644
+--- a/POS/src/composables/usePaymentNumpad.js
++++ b/POS/src/composables/usePaymentNumpad.js
+@@ -7,6 +7,10 @@ import { ref, computed, onMounted, onUnmounted } from "vue";
+ 
+ export function usePaymentNumpad(options = {}) {
+ 	const numpadDisplay = ref("");
++	// True while the display holds a value preset via setNumpadValue (e.g. the
++	// exact invoice total pre-selected on checkout, DEC-163). The next typed
++	// digit replaces the preset instead of appending to its ".00" decimals.
++	let presetPending = false;
+ 
+ 	const numpadValue = computed(() => {
+ 		const val = Number.parseFloat(numpadDisplay.value);
+@@ -18,6 +22,13 @@ export function usePaymentNumpad(options = {}) {
+ 	 * @param {string} char - Character to add ('0'-'9', '.', '00')
+ 	 */
+ 	function numpadInput(char) {
++		if (presetPending) {
++			presetPending = false;
++			if (/^[0-9]$/.test(char)) {
++				numpadDisplay.value = "";
++			}
++		}
++
+ 		// Prevent multiple decimal points
+ 		if (char === "." && numpadDisplay.value.includes(".")) {
+ 			return;
+@@ -44,6 +55,7 @@ export function usePaymentNumpad(options = {}) {
+ 	 * Remove the last character from numpad display
+ 	 */
+ 	function numpadBackspace() {
++		presetPending = false;
+ 		numpadDisplay.value = numpadDisplay.value.slice(0, -1);
+ 	}
+ 
+@@ -51,6 +63,7 @@ export function usePaymentNumpad(options = {}) {
+ 	 * Clear the numpad display
+ 	 */
+ 	function numpadClear() {
++		presetPending = false;
+ 		numpadDisplay.value = "";
+ 	}
+ 
+@@ -64,6 +77,7 @@ export function usePaymentNumpad(options = {}) {
+ 		} else {
+ 			numpadDisplay.value = String(value);
+ 		}
++		presetPending = true;
+ 	}
+ 
+ 	// Keyboard input handling
+-- 
+2.47.3
+

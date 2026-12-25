@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="{{ lang_code }}"{% if is_rtl %} dir="rtl"{% endif %}>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex, nofollow">
+	<title>{{ _("Dukkan Setup") }}</title>
+	<style>
+		:root {
+			--brand: var(--primary-color, #171717);
+			--brand-dark: var(--gray-800, #383838);
+			--surface: var(--surface-base, #ffffff);
+			--bg: var(--gray-50, #f8f8f8);
+			--text: var(--text-color, #171717);
+			--muted: var(--text-muted, #525252);
+			--border: var(--border-color, #e2e2e2);
+			--danger: var(--red-600, #ce2c2c);
+			--danger-bg: var(--red-50, #fff5f5);
+			--success-bg: var(--green-50, #f0faf3);
+			--radius: 10px;
+		}
+		* { box-sizing: border-box; }
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: var(--bg);
+			color: var(--text);
+			font-family: Inter, "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", "DejaVu Sans", Tahoma, Arial, sans-serif;
+			line-height: 1.5;
+			display: flex;
+			justify-content: center;
+			align-items: flex-start;
+			padding: 24px 16px;
+		}
+		.card {
+			width: 100%;
+			max-width: 620px;
+			background: var(--surface);
+			border-radius: var(--radius);
+			box-shadow: 0 10px 30px rgba(0, 0, 0, .08);
+			overflow: hidden;
+		}
+		.card__header {
+			background: var(--brand);
+			color: #fff;
+			padding: 24px;
+		}
+		.card__header h1 { margin: 0 0 4px; font-size: 1.4rem; }
+		.card__header p { margin: 0; opacity: .9; font-size: .95rem; }
+		.card__body { padding: 24px; }
+		.lang {
+			display: flex;
+			gap: 8px;
+			justify-content: flex-end;
+			margin-block-end: 16px;
+		}
+		.lang a {
+			padding: 4px 12px;
+			border: 1px solid var(--border);
+			border-radius: 999px;
+			color: var(--muted);
+			text-decoration: none;
+			font-size: .85rem;
+		}
+		.lang a.is-active { background: var(--brand); border-color: var(--brand); color: #fff; }
+		.field { margin-block-end: 16px; }
+		.field label { display: block; font-weight: 600; font-size: .9rem; margin-block-end: 6px; }
+		.field input[type="text"],
+		.field input[type="email"],
+		.field input[type="tel"],
+		.field input[type="url"],
+		.field select,
+		.field textarea {
+			width: 100%;
+			padding: 9px 11px;
+			border: 1px solid var(--border);
+			border-radius: 8px;
+			font: inherit;
+			background: #fff;
+		}
+		.field input:focus,
+		.field select:focus,
+		.field textarea:focus { outline: 2px solid var(--brand); border-color: var(--brand); }
+		.field input:disabled { background: var(--gray-100, #f3f3f3); color: var(--muted); cursor: not-allowed; }
+		.field small { display: block; margin-block-start: 4px; color: var(--muted); font-size: .8rem; }
+		.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+		@media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+		.logo-row { display: flex; align-items: center; gap: 16px; }
+		.logo-preview {
+			width: 72px; height: 72px;
+			border: 1px dashed var(--border);
+			border-radius: 8px;
+			display: flex; align-items: center; justify-content: center;
+			overflow: hidden;
+			background: var(--gray-50, #f8f8f8);
+			color: var(--muted);
+			font-size: .7rem;
+			text-align: center;
+		}
+		.logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+		.actions { display: flex; gap: 12px; justify-content: flex-end; margin-block-start: 24px; }
+		button, .btn-link {
+			border: 0;
+			border-radius: 8px;
+			padding: 10px 18px;
+			font: inherit;
+			font-weight: 600;
+			cursor: pointer;
+			text-decoration: none;
+			display: inline-block;
+		}
+		.btn-primary { background: var(--brand); color: #fff; }
+		.btn-primary:hover { background: var(--brand-dark); }
+		.btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+		.btn-ghost { background: var(--gray-100, #f3f3f3); color: var(--text); }
+		.notice { padding: 14px 16px; border-radius: 8px; margin-block-end: 16px; }
+		.notice--error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--red-200, #ffd8d8); }
+		.notice--ok { background: var(--success-bg); color: var(--green-600, #268c5c); border: 1px solid var(--green-300, #a8e6be); }
+		.notice[hidden] { display: none; }
+		.muted { color: var(--muted); font-size: .9rem; }
+		.hidden { display: none !important; }
+		details.more { border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; margin-block-end: 16px; }
+		details.more summary { font-weight: 600; cursor: pointer; }
+		details.more .details-body { margin-block-start: 16px; }
+		.onboarding { margin-block-start: 24px; }
+		.onboarding h2 { font-size: 1.1rem; margin: 0 0 4px; }
+		.onboarding ul { list-style: none; margin: 16px 0; padding: 0; }
+		.onboarding li { padding: 10px 0; border-block-end: 1px solid var(--border); }
+		.onboarding .step-state { font-weight: 700; margin-inline-end: 8px; }
+		.onboarding .step-done { color: var(--green-600, #268c5c); }
+		.onboarding form { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
+		.onboarding form input { flex: 1 1 160px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
+	</style>
+</head>
+<body>
+	<main class="card">
+		<header class="card__header">
+			<h1>{{ _("Welcome to Dukkan") }}</h1>
+			<p>{{ _("Confirm your company details to finish setting up this store.") }}</p>
+		</header>
+
+		<div class="card__body">
+			<nav class="lang" aria-label="{{ _('Language') }}">
+				<a href="/dukkan-setup?lang=ar" class="{{ 'is-active' if lang_code == 'ar' else '' }}">{{ _("Arabic") }}</a>
+				<a href="/dukkan-setup?lang=en" class="{{ 'is-active' if lang_code == 'en' else '' }}">{{ _("English") }}</a>
+			</nav>
+
+			{% if setup_complete and not setup_pending_config %}
+				<div class="notice notice--ok">{{ _("Setup is already complete.") }}</div>
+				<div class="actions">
+					<a class="btn-primary" href="/app">{{ _("Open dashboard") }}</a>
+				</div>
+			{% elif not is_manager %}
+				<div class="notice notice--error">{{ _("Only a System Manager can finish setup.") }}</div>
+				<div class="actions">
+					<a class="btn-ghost" href="/app">{{ _("Open dashboard") }}</a>
+				</div>
+			{% else %}
+				<div id="form-error" class="notice notice--error" hidden></div>
+
+				{% if not setup_complete %}
+				<form id="setup-form" novalidate>
+					<div class="field">
+						<label for="company_name">{{ _("Company Name") }}</label>
+						<input type="text" id="company_name" name="company_name" autocomplete="organization" required>
+						<small id="company_name-hint" class="hidden">{{ _("The company name cannot change after the first transaction.") }}</small>
+					</div>
+
+					<div class="field">
+						<label for="abbr">{{ _("Company Abbreviation") }}</label>
+						<input type="text" id="abbr" name="abbr" maxlength="8" style="text-transform: uppercase" required>
+						<small id="abbr-suggest-hint">{{ _("Suggested from the company name.") }}</small>
+						<small id="abbr-hint" class="hidden">{{ _("The company abbreviation cannot change after the first transaction.") }}</small>
+					</div>
+
+					<div class="field">
+						<label for="phone">{{ _("Phone") }}</label>
+						<input type="tel" id="phone" name="phone" autocomplete="tel">
+					</div>
+
+					<details class="more" id="more-details">
+						<summary>{{ _("More details (optional)") }}</summary>
+						<div class="details-body">
+
+					<div class="field">
+						<label for="logo-file">{{ _("Logo") }}</label>
+						<div class="logo-row">
+							<div class="logo-preview" id="logo-preview">{{ _("No logo") }}</div>
+							<div>
+								<input type="file" id="logo-file" accept="image/png,image/jpeg">
+								<small>{{ _("PNG or JPEG, up to 2 MB.") }}</small>
+							</div>
+						</div>
+					</div>
+
+					<div class="field">
+						<label for="address_line1">{{ _("Address line 1") }}</label>
+						<input type="text" id="address_line1" name="address_line1" autocomplete="address-line1">
+					</div>
+
+					<div class="field">
+						<label for="address_line2">{{ _("Address line 2") }}</label>
+						<input type="text" id="address_line2" name="address_line2" autocomplete="address-line2">
+					</div>
+
+					<div class="grid">
+						<div class="field">
+							<label for="city">{{ _("City") }}</label>
+							<select id="city" name="city" autocomplete="address-level2">
+								{% for city in cities %}
+								<option value="{{ city }}"{% if city == "Cairo" %} selected{% endif %}>{{ city }}</option>
+								{% endfor %}
+							</select>
+						</div>
+						<div class="field">
+							<label for="country">{{ _("Country") }}</label>
+							<select id="country" name="country" autocomplete="country-name">
+								{% for country in countries %}
+								<option value="{{ country }}"{% if country == "Egypt" %} selected{% endif %}>{{ country }}</option>
+								{% endfor %}
+							</select>
+						</div>
+					</div>
+
+					<div class="field">
+						<label for="email">{{ _("Email") }}</label>
+						<input type="email" id="email" name="email" autocomplete="email">
+					</div>
+
+					<div class="grid">
+						<div class="field">
+							<label for="website">{{ _("Website") }}</label>
+							<input type="url" id="website" name="website" autocomplete="url">
+						</div>
+						<div class="field">
+							<label for="tax_id">{{ _("Tax ID") }}</label>
+							<input type="text" id="tax_id" name="tax_id">
+						</div>
+					</div>
+
+					<div class="field">
+						<label for="description">{{ _("Description") }}</label>
+						<textarea id="description" name="description" rows="3"></textarea>
+					</div>
+
+						</div>
+					</details>
+
+					<div class="actions">
+						<a class="btn-ghost" href="/app">{{ _("Cancel") }}</a>
+						<button type="submit" class="btn-primary" id="submit-btn">{{ _("Save and finish") }}</button>
+					</div>
+				</form>
+				{% endif %}
+
+				<div id="setup-progress" class="hidden" role="status" aria-live="polite">
+					<div id="setup-progress-message" class="notice notice--ok">{{ _("Configuring your store…") }}</div>
+					<p class="muted">{{ _("This can take a few minutes. Keep this page open.") }}</p>
+					<div id="setup-progress-error" class="notice notice--error" hidden></div>
+					<div class="actions">
+						<button type="button" class="btn-ghost hidden" id="retry-btn">{{ _("Retry configuration") }}</button>
+						<button type="button" class="btn-ghost hidden" id="repair-btn">{{ _("Repair layout") }}</button>
+						<a class="btn-primary hidden" id="open-dashboard" href="/app">{{ _("Open dashboard") }}</a>
+					</div>
+
+					<div id="onboarding" class="onboarding hidden">
+						<h2>{{ _("First steps") }}</h2>
+						<p class="muted">{{ _("Finish these steps to start selling.") }}</p>
+						<ul>
+							<li>
+								<span class="step-state" id="step-license-state">—</span>
+								<a href="/dukkan-license">{{ _("Activate license") }}</a>
+							</li>
+							<li>
+								<span class="step-state" id="step-pin-state">—</span>
+								<span>{{ _("Manager PIN") }}</span>
+								<form id="pin-form">
+									<input type="password" id="manager-pin" autocomplete="new-password" aria-label="{{ _('Manager PIN') }}">
+									<input type="password" id="manager-pin-confirm" autocomplete="new-password" aria-label="{{ _('Confirm password') }}">
+									<button type="submit" class="btn-ghost">{{ _("Set manager PIN") }}</button>
+								</form>
+							</li>
+							<li>
+								<span class="step-state" id="step-cashier-state">—</span>
+								<span>{{ _("Add cashier") }}</span>
+								<form id="cashier-form">
+									<input type="text" id="cashier-name" autocomplete="name" placeholder="{{ _('Full name') }}" aria-label="{{ _('Full name') }}">
+									<input type="email" id="cashier-email" autocomplete="email" placeholder="{{ _('Email') }}" aria-label="{{ _('Email') }}">
+									<input type="password" id="cashier-password" autocomplete="new-password" placeholder="{{ _('Password') }}" aria-label="{{ _('Password') }}">
+									<button type="submit" class="btn-ghost">{{ _("Add cashier") }}</button>
+								</form>
+							</li>
+							<li>
+								<span class="step-state" id="step-items-state">—</span>
+								<a href="/app/dukkan-item-import">{{ _("Import items") }}</a>
+							</li>
+							<li>
+								<span class="step-state" id="step-pos-state">—</span>
+								<a href="/pos/">{{ _("Open POS") }}</a>
+							</li>
+						</ul>
+						<div id="onboarding-error" class="notice notice--error" hidden></div>
+					</div>
+				</div>
+			{% endif %}
+		</div>
+	</main>
+
+	{% if is_manager and (not setup_complete or setup_pending_config) %}
+	<script>
+		(function () {
+			"use strict";
+
+			var CSRF = {{ csrf_token|tojson }};
+			var TOKEN = {{ token|tojson }};
+			var form = document.getElementById("setup-form");
+			var errorBox = document.getElementById("form-error");
+			var submitBtn = document.getElementById("submit-btn");
+			var progressBox = document.getElementById("setup-progress");
+			var progressMessage = document.getElementById("setup-progress-message");
+			var progressError = document.getElementById("setup-progress-error");
+			var retryBtn = document.getElementById("retry-btn");
+			var repairBtn = document.getElementById("repair-btn");
+			var dashboardBtn = document.getElementById("open-dashboard");
+			var onboardingBox = document.getElementById("onboarding");
+			var onboardingError = document.getElementById("onboarding-error");
+			var logoData = null;
+			var profile = {};
+			var pollTimer = null;
+			var startedAt = 0;
+			var MAX_WAIT_MS = 10 * 60 * 1000;
+
+			function showError(message) {
+				errorBox.textContent = message;
+				errorBox.hidden = false;
+			}
+
+			function stripHtml(text) {
+				return String(text == null ? "" : text).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+			}
+
+			function serverMessage(payload) {
+				var messages = payload && payload._server_messages;
+				var parsed = messages;
+				if (typeof messages === "string") {
+					try { parsed = JSON.parse(messages); } catch (e) { parsed = null; }
+				}
+				if (Array.isArray(parsed) && parsed.length) {
+					try {
+						var first = typeof parsed[0] === "string" ? JSON.parse(parsed[0]) : parsed[0];
+						if (first && first.message) { return stripHtml(first.message); }
+					} catch (e) { /* fall through */ }
+				}
+				if (payload && payload.message) { return stripHtml(payload.message); }
+				if (payload && payload.exception) { return stripHtml(payload.exception); }
+				if (payload && payload.raw) {
+					var raw = stripHtml(payload.raw);
+					if (raw) { return raw.slice(0, 300); }
+				}
+				return null;
+			}
+
+			function api(method, args) {
+				var body = new URLSearchParams();
+				Object.keys(args || {}).forEach(function (key) {
+					body.append(key, args[key]);
+				});
+				return fetch("/api/method/" + method, {
+					method: "POST",
+					credentials: "same-origin",
+					headers: {
+						"Content-Type": "application/x-www-form-urlencoded",
+						"X-Frappe-CSRF-Token": CSRF,
+						"Accept": "application/json"
+					},
+					body: body.toString()
+				}).then(function (response) {
+					return response.text().then(function (text) {
+						var payload = {};
+						try { payload = text ? JSON.parse(text) : {}; } catch (e) { payload = { raw: text }; }
+						if (!response.ok || (payload && payload.exc_type)) {
+							var message = serverMessage(payload) || ("HTTP " + response.status + ": " + stripHtml(text).slice(0, 300));
+							throw new Error(message || "{{ _('An error occurred. Please try again.') }}");
+						}
+						return payload.message;
+					});
+				});
+			}
+
+			function setValue(id, value) {
+				var el = document.getElementById(id);
+				if (!el || value === undefined || value === null) { return; }
+				if (el.tagName === "SELECT" && value && !Array.prototype.some.call(el.options, function (opt) { return opt.value === value; })) {
+					var extra = document.createElement("option");
+					extra.value = value;
+					extra.textContent = value;
+					el.appendChild(extra);
+				}
+				el.value = value;
+			}
+
+			function prefill(data) {
+				profile = data || {};
+				setValue("company_name", profile.company_name);
+				setValue("abbr", profile.abbr);
+				setValue("phone", profile.phone);
+				setValue("email", profile.email);
+				setValue("website", profile.website);
+				setValue("tax_id", profile.tax_id);
+				setValue("description", profile.description);
+				if (profile.address) {
+					setValue("address_line1", profile.address.address_line1);
+					setValue("address_line2", profile.address.address_line2);
+					setValue("city", profile.address.city || "Cairo");
+					setValue("country", profile.address.country || "Egypt");
+				}
+				if (profile.logo) {
+					var preview = document.getElementById("logo-preview");
+					preview.innerHTML = "";
+					var img = document.createElement("img");
+					img.src = profile.logo;
+					img.alt = "";
+					preview.appendChild(img);
+				}
+				if (profile.can_change_name === false && document.getElementById("company_name")) {
+					document.getElementById("company_name").disabled = true;
+					document.getElementById("company_name-hint").classList.remove("hidden");
+				}
+				if (profile.can_change_abbr === false && document.getElementById("abbr")) {
+					document.getElementById("abbr").disabled = true;
+					document.getElementById("abbr-hint").classList.remove("hidden");
+				}
+			}
+
+			function showProgress() {
+				if (form) { form.classList.add("hidden"); }
+				progressBox.classList.remove("hidden");
+			}
+
+			function setProgressMessage(text) {
+				progressMessage.textContent = text;
+			}
+
+			function stopPolling() {
+				if (pollTimer) {
+					clearInterval(pollTimer);
+					pollTimer = null;
+				}
+			}
+
+			function showRetry(message, offerRepair) {
+				stopPolling();
+				if (message) {
+					progressError.textContent = message;
+					progressError.hidden = false;
+				}
+				retryBtn.classList.remove("hidden");
+				if (offerRepair && repairBtn) { repairBtn.classList.remove("hidden"); }
+			}
+
+			function stepLabel(step) {
+				if (step === "config") { return "{{ _('Store configuration') }}"; }
+				if (step === "desk") { return "{{ _('Desk layout') }}"; }
+				return "{{ _('Setup') }}";
+			}
+
+			function pollStatus() {
+				api("dukkan_guard.api.get_setup_status", {}).then(function (state) {
+					var config = (state && state.config) || {};
+					if (config.status === "ok") {
+						stopPolling();
+						progressError.hidden = true;
+						setProgressMessage("{{ _('Configuration is complete.') }}");
+						retryBtn.classList.add("hidden");
+						if (repairBtn) { repairBtn.classList.add("hidden"); }
+						dashboardBtn.classList.remove("hidden");
+						loadOnboarding();
+					} else if (config.status === "partial") {
+						// One step failed and the other applied: name the step so
+						// the owner can report it, and offer the fast repair.
+						showRetry(
+							stepLabel(config.step) + " — " + String(config.error || "").slice(0, 300),
+							true
+						);
+					} else if (config.status === "failed" || config.status === "stuck") {
+						showRetry(config.error || "{{ _('The configuration failed. Retry or check the error log.') }}", true);
+					} else if (Date.now() - startedAt > MAX_WAIT_MS) {
+						showRetry("{{ _('The configuration is taking longer than expected. You can retry.') }}", true);
+					}
+				}).catch(function () {
+					// A transient network error: keep polling, the worker may still be running.
+				});
+			}
+
+			function startPolling() {
+				if (!startedAt) { startedAt = Date.now(); }
+				showProgress();
+				setProgressMessage("{{ _('Configuring your store…') }}");
+				pollStatus();
+				if (!pollTimer) { pollTimer = setInterval(pollStatus, 3000); }
+			}
+
+			// Arabic company names must still produce a usable abbreviation:
+			// ERPNext embeds it in account and warehouse names, so it has to be
+			// Latin letters or digits. A name with no Latin characters used to
+			// leave the field empty and the owner saw a bare validation error.
+			// Keyed by Unicode code point so the template keeps no Arabic
+			// literals outside a translation call (i18n lint).
+			var ARABIC_LATIN = {
+				"\u0627": "A", "\u0623": "A", "\u0625": "A", "\u0622": "A",
+				"\u0628": "B", "\u062a": "T", "\u062b": "TH", "\u062c": "G",
+				"\u062d": "H", "\u062e": "KH", "\u062f": "D", "\u0630": "Z",
+				"\u0631": "R", "\u0632": "Z", "\u0633": "S", "\u0634": "SH",
+				"\u0635": "S", "\u0636": "D", "\u0637": "T", "\u0638": "Z",
+				"\u0639": "A", "\u063a": "G", "\u0641": "F", "\u0642": "Q",
+				"\u0643": "K", "\u0644": "L", "\u0645": "M", "\u0646": "N",
+				"\u0647": "H", "\u0648": "W", "\u064a": "Y", "\u0649": "Y",
+				"\u0629": "H", "\u0621": "", "\u0626": "Y", "\u0624": "W"
+			};
+
+			function transliterate(name) {
+				var text = String(name || "");
+				var out = "";
+				for (var i = 0; i < text.length; i += 1) {
+					var ch = text.charAt(i);
+					if (Object.prototype.hasOwnProperty.call(ARABIC_LATIN, ch)) {
+						out += ARABIC_LATIN[ch];
+					} else if (/[A-Za-z0-9]/.test(ch)) {
+						out += ch;
+					} else {
+						out += " ";
+					}
+				}
+				return out;
+			}
+
+			function suggestAbbr(name) {
+				var words = transliterate(name).toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+				if (!words.length) { return ""; }
+				if (words.length === 1) {
+					return words[0].length >= 3 ? words[0].slice(0, 3) : words[0];
+				}
+				var initials = words.map(function (word) { return word.charAt(0); }).join("");
+				if (initials.length < 3) {
+					initials = (initials + words[0]).slice(0, 3);
+				}
+				return initials.slice(0, 8);
+			}
+
+			var abbrTouched = false;
+			var abbrInput = document.getElementById("abbr");
+			var nameInput = document.getElementById("company_name");
+			if (abbrInput) {
+				abbrInput.addEventListener("input", function () { abbrTouched = true; });
+			}
+			if (nameInput && abbrInput) {
+				nameInput.addEventListener("input", function () {
+					if (!abbrTouched) { abbrInput.value = suggestAbbr(nameInput.value); }
+				});
+			}
+
+			function setStepState(id, done) {
+				var el = document.getElementById(id);
+				if (!el) { return; }
+				el.textContent = done ? "✓" : "—";
+				el.classList.toggle("step-done", !!done);
+			}
+
+			function showOnboardingError(message) {
+				if (!onboardingError) { return; }
+				onboardingError.textContent = message || "";
+				onboardingError.hidden = !message;
+			}
+
+			function loadOnboarding() {
+				if (!onboardingBox) { return; }
+				onboardingBox.classList.remove("hidden");
+				api("dukkan_guard.api.get_onboarding_status", {}).then(function (state) {
+					state = state || {};
+					setStepState("step-license-state", state.license_active);
+					setStepState("step-pin-state", state.manager_pin_set);
+					setStepState("step-cashier-state", (state.cashier_count || 0) > 0);
+					setStepState("step-items-state", state.has_items);
+					setStepState("step-pos-state", state.pos_ready);
+				}).catch(function (error) {
+					showOnboardingError(error.message);
+				});
+			}
+
+			var pinForm = document.getElementById("pin-form");
+			if (pinForm) {
+				pinForm.addEventListener("submit", function (event) {
+					event.preventDefault();
+					showOnboardingError(null);
+					var pin = document.getElementById("manager-pin").value;
+					var confirmPin = document.getElementById("manager-pin-confirm").value;
+					if (pin !== confirmPin) {
+						showOnboardingError("{{ _('Passwords do not match.') }}");
+						return;
+					}
+					api("dukkan_guard.api.set_manager_pin", { pin: pin }).then(function () {
+						document.getElementById("manager-pin").value = "";
+						document.getElementById("manager-pin-confirm").value = "";
+						loadOnboarding();
+					}).catch(function (error) { showOnboardingError(error.message); });
+				});
+			}
+
+			var cashierForm = document.getElementById("cashier-form");
+			if (cashierForm) {
+				cashierForm.addEventListener("submit", function (event) {
+					event.preventDefault();
+					showOnboardingError(null);
+					api("dukkan_guard.api.add_cashier", {
+						full_name: document.getElementById("cashier-name").value.trim(),
+						email: document.getElementById("cashier-email").value.trim(),
+						password: document.getElementById("cashier-password").value
+					}).then(function () {
+						document.getElementById("cashier-password").value = "";
+						loadOnboarding();
+					}).catch(function (error) { showOnboardingError(error.message); });
+				});
+			}
+
+			var logoInput = document.getElementById("logo-file");
+			if (logoInput) {
+			logoInput.addEventListener("change", function (event) {
+				var file = event.target.files && event.target.files[0];
+				if (!file) { return; }
+				if (file.size > 2 * 1024 * 1024) {
+					showError("{{ _('The logo must be smaller than 2 MB.') }}");
+					event.target.value = "";
+					return;
+				}
+				var reader = new FileReader();
+				reader.onload = function () {
+					logoData = reader.result;
+					var preview = document.getElementById("logo-preview");
+					preview.innerHTML = "";
+					var img = document.createElement("img");
+					img.src = logoData;
+					img.alt = "";
+					preview.appendChild(img);
+				};
+				reader.readAsDataURL(file);
+			});
+			}
+
+			if (form) {
+			form.addEventListener("submit", function (event) {
+				event.preventDefault();
+				errorBox.hidden = true;
+
+				if (!document.getElementById("company_name").value.trim()) {
+					showError("{{ _('Company Name') }}");
+					return;
+				}
+				if (!document.getElementById("abbr").value.trim()) {
+					showError("{{ _('Company Abbreviation') }}");
+					return;
+				}
+				if (!/^[A-Z0-9]{1,8}$/.test(document.getElementById("abbr").value.trim().toUpperCase())) {
+					showError("{{ _('The abbreviation must be 1 to 8 uppercase letters or digits.') }}");
+					return;
+				}
+
+				var payload = {
+					company_name: document.getElementById("company_name").value.trim(),
+					abbr: document.getElementById("abbr").value.trim().toUpperCase(),
+					phone: document.getElementById("phone").value.trim(),
+					email: document.getElementById("email").value.trim(),
+					website: document.getElementById("website").value.trim(),
+					tax_id: document.getElementById("tax_id").value.trim(),
+					description: document.getElementById("description").value.trim(),
+					address: {
+						address_line1: document.getElementById("address_line1").value.trim(),
+						address_line2: document.getElementById("address_line2").value.trim(),
+						city: document.getElementById("city").value.trim(),
+						country: document.getElementById("country").value.trim()
+					}
+				};
+				if (logoData) { payload.logo = logoData; }
+
+				submitBtn.disabled = true;
+				submitBtn.textContent = "{{ _('Saving...') }}";
+
+				// Always request a fresh token: the page may have been open longer
+				// than the token TTL, or another tab may have replaced it.
+				api("dukkan_guard.api.get_setup_token", {})
+					.then(function (data) {
+						TOKEN = data.token;
+						return api("dukkan_guard.api.complete_setup", {
+							token: TOKEN,
+							profile_data: JSON.stringify(payload)
+						});
+					})
+					.then(function () {
+						startPolling();
+					})
+					.catch(function (error) {
+						showError(error.message);
+						submitBtn.disabled = false;
+						submitBtn.textContent = "{{ _('Save and finish') }}";
+					});
+			});
+			}
+
+			retryBtn.addEventListener("click", function () {
+				retryBtn.disabled = true;
+				progressError.hidden = true;
+				api("dukkan_guard.api.retry_setup_configuration", {}).then(function () {
+					retryBtn.disabled = false;
+					retryBtn.classList.add("hidden");
+					startedAt = Date.now();
+					startPolling();
+				}).catch(function (error) {
+					retryBtn.disabled = false;
+					showRetry(error.message, true);
+				});
+			});
+
+			if (repairBtn) {
+				repairBtn.addEventListener("click", function () {
+					repairBtn.disabled = true;
+					progressError.hidden = true;
+					setProgressMessage("{{ _('Re-applying the desk layout…') }}");
+					api("dukkan_guard.api.repair_layout", {}).then(function (result) {
+						repairBtn.disabled = false;
+						repairBtn.classList.add("hidden");
+						if (result && (result.status === "ok" || result.status === "skipped")) {
+							setProgressMessage("{{ _('Desk layout repaired.') }}");
+							dashboardBtn.classList.remove("hidden");
+						} else {
+							showRetry((result && result.error) || "{{ _('The desk layout could not be applied.') }}", true);
+						}
+					}).catch(function (error) {
+						repairBtn.disabled = false;
+						showRetry(error.message, true);
+					});
+				});
+			}
+
+			if ({{ 'true' if setup_complete else 'false' }}) {
+				startPolling();
+			} else {
+				api("dukkan_guard.api.get_company_profile", {}).then(prefill).catch(function (error) {
+					showError(error.message);
+				});
+			}
+		})();
+	</script>
+	{% endif %}
+</body>
+</html>

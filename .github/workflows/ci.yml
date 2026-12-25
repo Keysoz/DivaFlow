@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: diva-spec-v5-3-final/diva-spec
+        working-directory: dukkan-spec-v5-3-final/dukkan-spec
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: diva-spec-v5-3-final/diva-spec
+        working-directory: dukkan-spec-v5-3-final/dukkan-spec
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
@@ -49,4 +49,4 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks (working tree and history)
-        run: make -C diva-spec-v5-3-final/diva-spec secret-scan
+        run: make -C dukkan-spec-v5-3-final/dukkan-spec secret-scan

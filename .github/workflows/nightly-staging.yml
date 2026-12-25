@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: diva-spec-v5-3-final/diva-spec
+        working-directory: dukkan-spec-v5-3-final/dukkan-spec
     env:
       ERPNEXT_URL: ${{ secrets.STAGING_ERP_URL }}
       ERPNEXT_USER: ${{ secrets.STAGING_ERP_USER }}

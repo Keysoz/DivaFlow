@@ -1,0 +1,94 @@
+/*
+ * Dukkan design tokens - "Dukkan Navy and Gold" (DEC-92).
+ *
+ * Single source of truth for the Dukkan palette, typography, spacing and radius.
+ * Light values live on :root; dark values apply with [data-theme="dark"] or the
+ * operating system preference unless the app pins [data-theme="light"].
+ *
+ * Rules: never hard-code a color in an app, never use gold #C9A24B for text on
+ * a light background, and keep every text pair at WCAG AA (4.5:1).
+ * The matching JSON and the contrast test live in this folder.
+ */
+
+:root {
+	color-scheme: light;
+
+	/* Palette - light */
+	--dukkan-color-page: #f4f6f8;
+	--dukkan-color-panel: #ffffff;
+	--dukkan-color-text: #14233a;
+	--dukkan-color-text-secondary: #4a5a70;
+	--dukkan-color-primary: #1f3a5f;
+	--dukkan-color-on-primary: #ffffff;
+	--dukkan-color-gold: #c9a24b;
+	--dukkan-color-on-gold: #14233a;
+	--dukkan-color-success: #1f7a6d;
+	--dukkan-color-warning: #9a6208;
+	--dukkan-color-error: #a8281f;
+	--dukkan-color-border: #d9dee6;
+
+	/* Typography - bundled locally, no CDN */
+	--dukkan-font-sans: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+	--dukkan-font-brand: "Cormorant Garamond", "Times New Roman", serif;
+	--dukkan-text-xs: 0.75rem;
+	--dukkan-text-sm: 0.875rem;
+	--dukkan-text-base: 1rem;
+	--dukkan-text-lg: 1.25rem;
+	--dukkan-text-xl: 1.5rem;
+	--dukkan-text-2xl: 2rem;
+	--dukkan-text-3xl: 2.5rem;
+	--dukkan-line-tight: 1.2;
+	--dukkan-line-normal: 1.5;
+
+	/* Spacing */
+	--dukkan-space-1: 0.25rem;
+	--dukkan-space-2: 0.5rem;
+	--dukkan-space-3: 0.75rem;
+	--dukkan-space-4: 1rem;
+	--dukkan-space-5: 1.5rem;
+	--dukkan-space-6: 2rem;
+	--dukkan-space-7: 3rem;
+	--dukkan-space-8: 4rem;
+
+	/* Radius */
+	--dukkan-radius-sm: 0.25rem;
+	--dukkan-radius-md: 0.5rem;
+	--dukkan-radius-lg: 0.75rem;
+	--dukkan-radius-pill: 999px;
+}
+
+[data-theme="dark"] {
+	color-scheme: dark;
+
+	--dukkan-color-page: #0f1b2d;
+	--dukkan-color-panel: #16263d;
+	--dukkan-color-text: #eaeff6;
+	--dukkan-color-text-secondary: #a9b6c9;
+	--dukkan-color-primary: #d6b25e;
+	--dukkan-color-on-primary: #0f1b2d;
+	--dukkan-color-gold: #d6b25e;
+	--dukkan-color-on-gold: #0f1b2d;
+	--dukkan-color-success: #6fd0bb;
+	--dukkan-color-warning: #e6b45a;
+	--dukkan-color-error: #f09a92;
+	--dukkan-color-border: #2a3b55;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme="light"]) {
+		color-scheme: dark;
+
+		--dukkan-color-page: #0f1b2d;
+		--dukkan-color-panel: #16263d;
+		--dukkan-color-text: #eaeff6;
+		--dukkan-color-text-secondary: #a9b6c9;
+		--dukkan-color-primary: #d6b25e;
+		--dukkan-color-on-primary: #0f1b2d;
+		--dukkan-color-gold: #d6b25e;
+		--dukkan-color-on-gold: #0f1b2d;
+		--dukkan-color-success: #6fd0bb;
+		--dukkan-color-warning: #e6b45a;
+		--dukkan-color-error: #f09a92;
+		--dukkan-color-border: #2a3b55;
+	}
+}

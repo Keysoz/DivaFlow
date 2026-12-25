@@ -1,0 +1,19 @@
+[Unit]
+Description=Dukkan compose stack
+Documentation=file:///opt/dukkan/README.txt
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/dukkan
+Environment=TZ=Africa/Cairo
+ExecStart=/opt/dukkan/boot.sh
+ExecStop=/usr/bin/docker compose --env-file /opt/dukkan/.env -f /opt/dukkan/store.prod.yml down
+TimeoutStartSec=0
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

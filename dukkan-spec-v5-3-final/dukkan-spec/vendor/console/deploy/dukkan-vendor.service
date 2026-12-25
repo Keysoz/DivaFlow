@@ -1,0 +1,26 @@
+[Unit]
+Description=Dukkan vendor console (127.0.0.1:8090)
+Documentation=file:///opt/dukkan-vendor/docs/31-vendor-console.md
+After=network.target
+# Stay inactive until install-service.sh has run `dukkan-vendor init`.
+ConditionPathExists=/var/lib/dukkan-vendor/config.json
+
+[Service]
+Type=simple
+User=dukkan-vendor
+Group=dukkan-vendor
+EnvironmentFile=/etc/dukkan-vendor/env
+WorkingDirectory=/opt/dukkan-vendor
+ExecStart=/opt/dukkan-vendor/.venv/bin/dukkan-vendor serve --host 127.0.0.1 --port 8090
+Restart=on-failure
+RestartSec=5
+# The ledger, exports and configuration are private to the service account.
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/dukkan-vendor
+
+[Install]
+WantedBy=multi-user.target

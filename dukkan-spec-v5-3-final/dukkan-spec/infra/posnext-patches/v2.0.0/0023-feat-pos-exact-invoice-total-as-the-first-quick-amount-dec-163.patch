@@ -1,0 +1,75 @@
+From 5c30fdef745addbd10c6dfd017a38c0e20848295 Mon Sep 17 00:00:00 2001
+From: Dukkan Patches <patches@dukkan.local>
+Date: Wed, 16 Dec 2026 01:56:03 +0000
+Subject: [PATCH] feat(pos): exact invoice total as the first quick amount
+ (DEC-163)
+
+---
+ POS/src/components/sale/PaymentDialog.vue | 10 +++-------
+ POS/src/composables/useQuickAmounts.js    | 18 ++++++++----------
+ 2 files changed, 11 insertions(+), 17 deletions(-)
+
+diff --git a/POS/src/components/sale/PaymentDialog.vue b/POS/src/components/sale/PaymentDialog.vue
+index ee71d01..bf6fe3e 100644
+--- a/POS/src/components/sale/PaymentDialog.vue
++++ b/POS/src/components/sale/PaymentDialog.vue
+@@ -2890,13 +2890,9 @@ const paymentButtonText = computed(() => {
+ 	return __("Complete Payment");
+ });
+ 
+-// Use quick amounts composable for smart amount suggestions
+-// Cash methods show rounded/ceil amounts (physical denominations),
+-// non-cash methods show the exact fractional amount
+-const isLastMethodCash = computed(() => {
+-	return !lastSelectedMethod.value || isCashPaymentMethod(lastSelectedMethod.value);
+-});
+-const { quickAmounts } = useQuickAmounts(remainingAmount, isLastMethodCash);
++// Use quick amounts composable for smart amount suggestions. The exact invoice
++// total is the first suggestion for every method (Dukkan, DEC-163 follow-up).
++const { quickAmounts } = useQuickAmounts(remainingAmount);
+ 
+ // Whether a quick amount button should be disabled in exact-amount mode
+ // Non-cash methods can only pay the exact remaining — no rounding allowed
+diff --git a/POS/src/composables/useQuickAmounts.js b/POS/src/composables/useQuickAmounts.js
+index 59739fa..08559e4 100644
+--- a/POS/src/composables/useQuickAmounts.js
++++ b/POS/src/composables/useQuickAmounts.js
+@@ -9,16 +9,15 @@ import { roundCurrency } from "@/utils/currency";
+ /**
+  * Create quick amounts suggestions based on remaining amount
+  * @param {ComputedRef<number>} remainingAmount - Remaining amount to pay
+- * @param {ComputedRef<boolean>} isCash - Whether the selected payment method is cash
+  * @returns {Object} Computed quick amounts array
+  */
+-export function useQuickAmounts(remainingAmount, isCash) {
++export function useQuickAmounts(remainingAmount) {
+ 	/**
+-	 * Generate smart quick amount suggestions
+-	 * - Cash: starts with ceil (whole denomination), since cash is physical
+-	 * - Non-cash: starts with exact fractional amount (digital transfer)
+-	 * - Adds rounded amounts based on common denominations
+-	 * - Maintains meaningful spacing between suggestions
++	 * Generate quick amount suggestions.
++	 * - The exact invoice total always comes first, cash included, so one tap
++	 *   pays the bill without forcing change.
++	 * - Rounded amounts are added from common denominations, with meaningful
++	 *   spacing between suggestions.
+ 	 */
+ 	const quickAmounts = computed(() => {
+ 		const remaining = remainingAmount.value;
+@@ -26,10 +25,9 @@ export function useQuickAmounts(remainingAmount, isCash) {
+ 			return [10, 20, 50, 100];
+ 		}
+ 
+-		const cash = isCash ? isCash.value : true;
+ 		const amounts = new Set();
+-		// Cash payments use ceil (physical denominations), non-cash use exact amount
+-		const exactAmount = cash ? Math.ceil(remaining) : roundCurrency(remaining);
++		// Dukkan: exact total first for every method (the vendor used ceil for cash).
++		const exactAmount = roundCurrency(remaining);
+ 
+ 		// Always include the primary amount first
+ 		amounts.add(exactAmount);
+-- 
+2.47.3
+

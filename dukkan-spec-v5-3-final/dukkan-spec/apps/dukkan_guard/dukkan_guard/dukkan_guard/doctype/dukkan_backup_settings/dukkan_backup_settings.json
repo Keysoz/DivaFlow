@@ -1,0 +1,136 @@
+{
+ "actions": [],
+ "creation": "2026-12-21 00:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "section_break_thresholds",
+  "rpo_threshold_hours",
+  "restore_test_due_days",
+  "section_break_notify",
+  "notify_recipients",
+  "section_break_cloud",
+  "cloud_enabled",
+  "cloud_remote",
+  "cloud_folder",
+  "cloud_daily",
+  "cloud_weekly",
+  "cloud_monthly",
+  "cloud_connected"
+ ],
+ "fields": [
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "section_break_thresholds",
+   "fieldtype": "Section Break",
+   "label": "Thresholds"
+  },
+  {
+   "fieldname": "rpo_threshold_hours",
+   "fieldtype": "Int",
+   "label": "Max backup age (hours)",
+   "default": "24",
+   "description": "Alert when the newest backup is older than this (RPO target)."
+  },
+  {
+   "fieldname": "restore_test_due_days",
+   "fieldtype": "Int",
+   "label": "Restore test due (days)",
+   "default": "30"
+  },
+  {
+   "fieldname": "section_break_notify",
+   "fieldtype": "Section Break",
+   "label": "Notifications"
+  },
+  {
+   "fieldname": "notify_recipients",
+   "fieldtype": "Data",
+   "label": "Notify recipients (emails, comma separated)",
+   "description": "Failure alerts are emailed here. Leave empty to only record alerts."
+  },
+  {
+   "fieldname": "section_break_cloud",
+   "fieldtype": "Section Break",
+   "label": "Google Drive cloud sync"
+  },
+  {
+   "fieldname": "cloud_enabled",
+   "fieldtype": "Check",
+   "label": "Cloud sync enabled",
+   "default": "0",
+   "description": "Mirror of the host setting DUKKAN_CLOUD_ENABLED. Change it in Backup Center."
+  },
+  {
+   "fieldname": "cloud_remote",
+   "fieldtype": "Data",
+   "label": "Cloud remote name",
+   "default": "gdrive",
+   "description": "rclone remote on the store host (never a credential)."
+  },
+  {
+   "fieldname": "cloud_folder",
+   "fieldtype": "Data",
+   "label": "Drive folder",
+   "default": "DukkanStore-Backups"
+  },
+  {
+   "fieldname": "cloud_daily",
+   "fieldtype": "Int",
+   "label": "Cloud daily retention",
+   "default": "7"
+  },
+  {
+   "fieldname": "cloud_weekly",
+   "fieldtype": "Int",
+   "label": "Cloud weekly retention",
+   "default": "4"
+  },
+  {
+   "fieldname": "cloud_monthly",
+   "fieldtype": "Int",
+   "label": "Cloud monthly retention",
+   "default": "3"
+  },
+  {
+   "fieldname": "cloud_connected",
+   "fieldtype": "Check",
+   "label": "Cloud connected",
+   "default": "0",
+   "description": "Mirror of the host agent connection state. Tokens never enter Frappe."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-21 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Dukkan Guard",
+ "name": "Dukkan Backup Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 0,
+   "email": 0,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 0,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1,
+ "issingle": 1
+}

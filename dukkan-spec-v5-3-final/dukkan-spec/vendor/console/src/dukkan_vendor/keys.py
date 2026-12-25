@@ -15,6 +15,6 @@ DEFAULT_PORT = 8090
 # loopback by default. A vendor who runs it on a VM and opens it from the host
 # browser sets "host": "0.0.0.0" in config.json (or passes --host), on trusted
 # networks only; the packaged systemd unit stays on 127.0.0.1.
-DEFAULT_HOST = "0.0.0.0"
+DEFAULT_HOST = "127.0.0.1"
 
 PAYMENT_METHODS = ("instapay", "vodafone_cash", "fawry", "bank", "cash")

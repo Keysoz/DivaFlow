@@ -55,7 +55,7 @@ def test_agent_publishes_container_readable_files_and_tracks_failures() -> None:
     # Failed jobs report "failed", never a false "done".
     assert "job-$name.exit" in agent and "JOB_EXIT_FILE" in agent
     assert "printf 'failed' >\"$STATE_DIR/job-$name.done\"" in agent
-    assert 'for name in cloud_sync backup restore_test restore_production' in agent
+    assert "for name in cloud_sync backup restore_test restore_production" in agent
 
 
 def test_google_client_and_test_flow_hardening() -> None:

@@ -89,8 +89,8 @@ def test_timezone_pinned_in_containers_scripts_and_units() -> None:
         assert "Environment=TZ=Africa/Cairo" in _read(unit)
     assert "timedatectl set-timezone Africa/Cairo" in _read("scripts/wsl/install-linux-backup.sh")
     assert "BACKUP_TZ" in _read("scripts/wsl/restore-test.sh")
-    assert "TZ=\"$BACKUP_TZ\" date +%Y-%m-%d" in _read("scripts/wsl/restore-test.sh")
-    assert "TZ=\"$gfs_tz\"" in _read("scripts/wsl/backup-lib.sh")
+    assert 'TZ="$BACKUP_TZ" date +%Y-%m-%d' in _read("scripts/wsl/restore-test.sh")
+    assert 'TZ="$gfs_tz"' in _read("scripts/wsl/backup-lib.sh")
 
 
 def test_backup_center_health_uses_aware_utc_and_cairo_keys() -> None:

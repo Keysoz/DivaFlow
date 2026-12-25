@@ -369,4 +369,3 @@ override_doctype_class = {
 # Backup Center uses the standard Frappe Page (`dukkan-backup-center`) whose
 # page JS calls the whitelisted backup_center endpoints directly. The former
 # custom_routes/whitelisted_methods blocks were never read by Frappe (DEC-185).
-

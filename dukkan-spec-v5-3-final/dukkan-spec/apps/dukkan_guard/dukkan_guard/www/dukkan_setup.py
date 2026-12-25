@@ -58,15 +58,12 @@ def get_context(context: dict) -> None:
 	from rules_engine.options import EGYPT_CITIES
 
 	try:
-		countries = (
-			frappe.get_all(
-				"Country",
-				pluck="name",
-				order_by="name asc",
-				limit_page_length=0,
-			)
-			or ["Egypt"]
-		)
+		countries = frappe.get_all(
+			"Country",
+			pluck="name",
+			order_by="name asc",
+			limit_page_length=0,
+		) or ["Egypt"]
 	except Exception:
 		countries = ["Egypt"]
 	if "Egypt" not in countries:

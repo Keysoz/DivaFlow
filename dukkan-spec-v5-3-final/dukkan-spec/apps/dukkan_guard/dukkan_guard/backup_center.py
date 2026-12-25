@@ -244,8 +244,8 @@ def import_status(payload: dict[str, Any]) -> str:
 	if "cloud_status" in payload:
 		updates["cloud_status"] = cloud_status
 		if cloud_status == "verified":
-			updates["cloud_verified_at"] = (
-				_parse_dt(payload.get("checked_at_utc")) or now_utc().replace(tzinfo=None)
+			updates["cloud_verified_at"] = _parse_dt(payload.get("checked_at_utc")) or now_utc().replace(
+				tzinfo=None
 			)
 	if "windows_status" in payload:
 		updates["windows_status"] = windows_status
@@ -738,13 +738,7 @@ def request_backup_cloud_action(action: str, payload: str | dict[str, Any] = "{}
 	else:
 		parsed = payload
 	cleaned = _validate_cloud_payload(action, parsed)
-	timeout = (
-		35
-		if action == "cloud_connect_start"
-		else 10
-		if action == "cloud_connect_paste"
-		else 25
-	)
+	timeout = 35 if action == "cloud_connect_start" else 10 if action == "cloud_connect_paste" else 25
 	result = _control_request(action, cleaned, timeout=timeout)
 	if action in _MUTATING_ACTIONS:
 		_audit_backup_action(action)
@@ -820,7 +814,9 @@ def get_backup_center_data() -> dict[str, Any]:
 		last_restore_test["test_date"] = str(last_restore_test["test_date"])
 	for run in runs:
 		if isinstance(run, dict):
-			run["created_cairo"] = _cairo_display(run.get("created_utc")) or str(run.get("created_local") or "")
+			run["created_cairo"] = _cairo_display(run.get("created_utc")) or str(
+				run.get("created_local") or ""
+			)
 	recent_failures = frappe.get_all(
 		RUN_DOCTYPE,
 		filters=[["local_status", "!=", "ok"], ["local_status", "!=", ""]],

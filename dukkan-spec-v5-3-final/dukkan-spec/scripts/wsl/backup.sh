@@ -18,9 +18,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=backup-lib.sh
 source "$SCRIPT_DIR/backup-lib.sh"
 
-if [ -f /etc/dukkan-backup/config.env ]; then
+# Explicit env config wins (dev installs); production default is /etc/...
+CONFIG_ENV="${DUKKAN_BACKUP_CONFIG_ENV:-/etc/dukkan-backup/config.env}"
+if [ -f "$CONFIG_ENV" ]; then
 	# shellcheck disable=SC1091
-	source /etc/dukkan-backup/config.env
+	source "$CONFIG_ENV"
 fi
 
 SITE="${DUKKAN_SITE:-dukkan.local}"

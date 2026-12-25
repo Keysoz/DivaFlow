@@ -70,13 +70,27 @@ powershell -File C:\Dukkan\payload\install.ps1 -Action Restore -BackupFile <decr
 
 This stops the app services, restores into `dukkan.local` via `/opt/dukkan/restore.sh`, and restarts the stack. Afterwards: confirm `/api/method/ping`, POS opens, create a test sale, and record the incident + timings in this runbook's log (§7).
 
+## 4b. Daily schedule on every platform (DEC-184)
+
+| Platform | Local backup | Cloud sync | Owner |
+|---|---|---|---|
+| Windows store | `Dukkan Backup` task 02:00 | `Dukkan Cloud Sync` task 02:30 | Windows Task Scheduler → `wsl.exe` into the distro |
+| Native Linux store | `dukkan-backup.timer` 02:00 (`Persistent=true`) | `dukkan-cloud-sync.timer` 02:30 | systemd (installed by `scripts/wsl/install-linux-backup.sh`, run with sudo) |
+| Dev host | `dukkan-backup.timer` (user unit) 02:00 | `dukkan-cloud-sync.timer` (user unit) 02:30 | `scripts/wsl/install-dev-backup-timers.sh` (no sudo, repo-relative paths) |
+
+`Persistent=true` runs a missed backup at next boot/login — the Linux equivalent of Windows `StartWhenAvailable`. Check with `systemctl status dukkan-backup.timer` (system) or `systemctl --user status dukkan-backup.timer` (dev).
+
+**Restore from the UI (preferred, DEC-184):** open **Backup Center** → **Restore** panel:
+- **Restore test:** pick a backup → Run restore test. The host agent decrypts with the host age key file (`/etc/dukkan-backup/age-private.key` on a store; dev: `local-backups/age-private.key`) into a fresh isolated site, verifies counts, drops it, and records a `Dukkan Backup Restore Test`. The key itself never enters the browser, Frappe, or a log.
+- **Restore production:** type `dukkan.local` to unlock, then confirm. The agent first takes a safety backup of the live site, then stops the app services, restores, restarts, and verifies. There is no undo — use the restore test first.
+
 ## 5. Enabling Google Drive (per store admin, ~10 minutes)
 
 **From the app (DEC-181, preferred):** open **Backup Center** (`/desk/dukkan-backup-center`) as System Manager and use the **Google Drive cloud backup** panel: Connect Google Drive → sign in with the store's Google account in the browser (paste-code fallback is shown if the browser callback cannot reach the distro) → enable cloud sync, set the Drive folder and retention → Save → Test connection → Run cloud sync now. The host Backup Agent executes allowlisted actions only; the token stays in `/root/.config/rclone/rclone.conf` on the store host and never enters Frappe.
 
 Manual equivalent (recovery / headless):
 
-1. Use a Google account the store controls (dedicated backup account recommended), 2-step verification on. The vendor never sees these credentials.
+1. Use a Google account the store controls (dedicated backup account recommended), 2-step verification on. The vendor never sees these credentials. Recommended: create your **own Google OAuth client** (Google Cloud Console → APIs & Services → Credentials → OAuth client ID, Desktop app) and publish the consent screen to **In production** — the shared rclone client can hit quota/rate limits, and a client left in *Testing* mode can see its refresh token expire after ~7 days, silently stopping sync. Put the values only in the host config (`DUKKAN_GOOGLE_CLIENT_ID` / `DUKKAN_GOOGLE_CLIENT_SECRET` in `/etc/dukkan-backup/config.env`); the agent passes them to rclone and never returns them. Request the `drive.file` scope so rclone can only see files it creates.
 2. In the distro: `wsl -d dukkan -u root` then `rclone config` → new remote `gdrive` → Google Drive → browser sign-in (token stays in `/root/.config/rclone/rclone.conf`).
 3. In `/etc/dukkan-backup/config.env` set `DUKKAN_CLOUD_ENABLED=1`, then run `/opt/dukkan/cloud-sync.sh` once manually and confirm `verified` in `/srv/dukkan-backups/status/<id>.cloud.json` and the Backup Center.
 4. Free-quota reality: check the account's actual quota in Drive settings; the sync stops cleanly (status `insufficient_quota`, nothing deleted) rather than forcing space.

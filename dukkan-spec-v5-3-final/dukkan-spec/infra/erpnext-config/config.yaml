@@ -5678,6 +5678,66 @@ records:
     match: { language: ar, source_text: 'Local retention' }
     set: { translated_text: 'الاحتفاظ المحلي' }
   - doctype: Translation
+    match: { language: ar, source_text: 'Local backup' }
+    set: { translated_text: 'النسخ الاحتياطي المحلي' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Daily backup runs automatically at 02:00. Use Back up now for an extra local backup.' }
+    set: { translated_text: 'تعمل النسخة الاحتياطية اليومية تلقائيًا في الثانية صباحًا. استخدم النسخ الاحتياطي الآن لنسخة محلية إضافية.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Restore' }
+    set: { translated_text: 'الاستعادة' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Restore test runs in an isolated site and does not touch production.' }
+    set: { translated_text: 'يعمل اختبار الاستعادة في موقع معزول ولا يمس الإنتاج.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Choose a backup' }
+    set: { translated_text: 'اختر نسخة احتياطية' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Run restore test' }
+    set: { translated_text: 'تشغيل اختبار الاستعادة' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Restore test' }
+    set: { translated_text: 'اختبار الاستعادة' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Production restore' }
+    set: { translated_text: 'استعادة الإنتاج' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Production restore takes a safety backup first, then replaces live data. This cannot be undone.' }
+    set: { translated_text: 'تأخذ استعادة الإنتاج نسخة أمان أولًا ثم تستبدل البيانات الحية. لا يمكن التراجع عن هذا.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Type dukkan.local to enable production restore' }
+    set: { translated_text: 'اكتب dukkan.local لتفعيل استعادة الإنتاج' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Restore production' }
+    set: { translated_text: 'استعادة الإنتاج' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Run an isolated restore test for this backup? Production is not touched.' }
+    set: { translated_text: 'تشغيل اختبار استعادة معزول لهذه النسخة؟ لن يتم مساس الإنتاج.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Restore production from this backup? A safety backup runs first, then live data is replaced. This cannot be undone.' }
+    set: { translated_text: 'استعادة الإنتاج من هذه النسخة؟ ستؤخذ نسخة أمان أولًا ثم تُستبدل البيانات الحية. لا يمكن التراجع عن هذا.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Backup started.' }
+    set: { translated_text: 'بدأ النسخ الاحتياطي.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Restore test started.' }
+    set: { translated_text: 'بدأ اختبار الاستعادة.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Production restore started.' }
+    set: { translated_text: 'بدأت استعادة الإنتاج.' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid backup ID' }
+    set: { translated_text: 'معرّف نسخة احتياطية غير صالح' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Invalid restore target site' }
+    set: { translated_text: 'موقع هدف الاستعادة غير صالح' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Restore test must target an isolated site, not production' }
+    set: { translated_text: 'يجب أن يستهدف اختبار الاستعادة موقعًا معزولًا لا الإنتاج' }
+  - doctype: Translation
+    match: { language: ar, source_text: 'Type the site name to confirm production restore' }
+    set: { translated_text: 'اكتب اسم الموقع لتأكيد استعادة الإنتاج' }
+  - doctype: Translation
     match: { language: ar, source_text: 'Monthly retention' }
     set: { translated_text: 'الاحتفاظ الشهري' }
   - doctype: Translation

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Dukkan local backup (02:00 host local time)
+
+[Timer]
+OnCalendar=*-*-* 02:00:00
+Persistent=true
+RandomizedDelaySec=5min
+Unit=dukkan-backup.service
+
+[Install]
+WantedBy=timers.target

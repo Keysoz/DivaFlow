@@ -234,9 +234,6 @@ scheduler_events = {
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "dukkan_guard.event.get_events"
-# }
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
@@ -365,4 +362,9 @@ override_doctype_class = {
 }
 custom_routes = {
 	"/desk/dukkan-backup-center": "dukkan_guard.backup_center_page.backup_center_page",
+}
+whitelisted_methods = {
+	"dukkan_guard.backup_center.get_backup_center_data": 1,
+	"dukkan_guard.backup_center.get_backup_cloud_status": 1,
+	"dukkan_guard.backup_center.request_backup_cloud_action": 1,
 }

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Dukkan cloud sync (02:30 host local time)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=5min
+Unit=dukkan-cloud-sync.service
+
+[Install]
+WantedBy=timers.target

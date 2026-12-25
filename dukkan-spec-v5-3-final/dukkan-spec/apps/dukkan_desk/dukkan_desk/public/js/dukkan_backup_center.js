@@ -29,12 +29,43 @@ window.dukkan_backup_center = {
 			".dukkan-bc .bc-row{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:8px 0}" +
 			".dukkan-bc .bc-row label{display:flex;flex-direction:column;font-size:12px;gap:4px}" +
 			".dukkan-bc .bc-auth{margin:10px 0;padding:10px;border:1px dashed var(--border-color,#dfe3ea);border-radius:8px}" +
-			".dukkan-bc .bc-msg{margin:8px 0;min-height:18px}";
+			".dukkan-bc .bc-msg{margin:8px 0;min-height:18px}" +
+			".dukkan-bc select{padding:4px 8px}" +
+			".dukkan-bc .bc-prod{border-color:#b42318}" +
+			".dukkan-bc .bc-danger-note{color:#b42318;font-weight:600}";
 		container.prepend(style);
 		const $page = $(`
 			<div class="dukkan-bc">
 				<div class="cards"></div>
 				<p class="hint cloud-hint"></p>
+				<h3>${__("Local backup")}</h3>
+				<div class="bc-cloud">
+					<p class="hint">${__("Daily backup runs automatically at 02:00. Use Back up now for an extra local backup.")}</p>
+					<div class="bc-actions">
+						<button class="btn btn-primary btn-sm bc-local-backup">${__("Back up now")}</button>
+						<button class="btn btn-default btn-sm bc-local-refresh">${__("Refresh")}</button>
+					</div>
+					<p class="bc-msg bc-local-msg"></p>
+				</div>
+				<h3>${__("Restore")}</h3>
+				<div class="bc-cloud">
+					<p class="hint">${__("Restore test runs in an isolated site and does not touch production.")}</p>
+					<div class="bc-row">
+						<label>${__("Choose a backup")}<select class="bc-restore-select"></select></label>
+						<button class="btn btn-default btn-sm bc-restore-test">${__("Run restore test")}</button>
+					</div>
+					<div class="bc-prod" style="border:1px solid var(--border-color,#dfe3ea);border-radius:8px;padding:10px;margin-top:10px">
+						<p class="bc-danger-note">${__("Production restore")}</p>
+						<p class="hint">${__("Production restore takes a safety backup first, then replaces live data. This cannot be undone.")}</p>
+						<div class="bc-row">
+							<label>${__("Type dukkan.local to enable production restore")}
+								<input type="text" class="bc-prod-confirm" autocomplete="off" placeholder="dukkan.local">
+							</label>
+							<button class="btn btn-danger btn-sm bc-restore-prod" disabled>${__("Restore production")}</button>
+						</div>
+					</div>
+					<p class="bc-msg bc-restore-msg"></p>
+				</div>
 				<h3>${__("Google Drive cloud backup")}</h3>
 				<div class="bc-cloud">
 					<p class="bc-cloud-state">—</p>
@@ -113,7 +144,7 @@ window.dukkan_backup_center = {
 			if (c.quota && c.quota.total_bytes != null) {
 				parts.push(`${__("Free")}: ${fmtBytes(c.quota.free_bytes)} / ${fmtBytes(c.quota.total_bytes)}`);
 			}
-			for (const jobName of ["cloud_sync", "backup"]) {
+			for (const jobName of ["cloud_sync", "backup", "restore_test", "restore_production"]) {
 				const job = (s.jobs || {})[jobName];
 				if (job && job.state === "running") parts.push(`${jobName}: ${__("Running")}`);
 				else if (job && job.state === "done") parts.push(`${jobName}: ${__("Done")}`);
@@ -205,6 +236,50 @@ window.dukkan_backup_center = {
 			});
 		}
 
+		const $localMsg = $page.find(".bc-local-msg");
+		const $restoreMsg = $page.find(".bc-restore-msg");
+		const setPanelMsg = ($el, text, isFail) => {
+			$el.text(text || "").toggleClass("fail", !!isFail);
+		};
+
+		// Poll a host-agent job until it finishes. Backups/restores run for
+		// minutes on the host, so the button click only starts them; this
+		// watcher reports Running/Done/Failed and refreshes the dashboard.
+		function pollJob(job, $el, onDone) {
+			let ticks = 0;
+			const timer = setInterval(() => {
+				ticks += 1;
+				runAction("cloud_job_poll", { job }, (res) => {
+					if (res.state === "done") {
+						clearInterval(timer);
+						setPanelMsg($el, `${__("Done")}${res.message ? " — " + res.message : ""}`, false);
+						if (onDone) onDone();
+					} else if (res.state === "failed" || res.state === "error") {
+						clearInterval(timer);
+						setPanelMsg($el, res.message || __("Request failed."), true);
+						if (onDone) onDone();
+					} else if (ticks >= 180) {
+						clearInterval(timer);
+						setPanelMsg($el, res.message || __("Running"), false);
+					} else {
+						setPanelMsg($el, __("Running"), false);
+					}
+				});
+			}, 5000);
+		}
+
+		function startRestoreTest(backupId) {
+			if (!backupId) return;
+			frappe.confirm(__("Run an isolated restore test for this backup? Production is not touched."), () => {
+				runAction("restore_test_run", { backup_id: backupId }, (res) => {
+					setPanelMsg($restoreMsg, res.message || __("Restore test started."), !res.ok);
+					if (res.ok && res.state === "running") {
+						pollJob("restore_test", $restoreMsg, () => loadDashboard());
+					}
+				});
+			});
+		}
+
 		$page.find(".bc-connect").on("click", () => {
 			runAction("cloud_connect_start", { scope: "drive.file" }, (res) => {
 				if (res.state === "already_connected") {
@@ -278,11 +353,60 @@ window.dukkan_backup_center = {
 			});
 		});
 
-		frappe.call({
+		$page.find(".bc-local-backup").on("click", () => {
+			runAction("backup_now", {}, (res) => {
+				setPanelMsg($localMsg, res.message || __("Backup started."), !res.ok);
+				if (res.ok && res.state === "running") {
+					pollJob("backup", $localMsg, () => {
+						loadDashboard();
+						loadCloud();
+					});
+				}
+			});
+		});
+		$page.find(".bc-local-refresh").on("click", () => {
+			loadDashboard();
+			loadCloud();
+		});
+		$page.find(".bc-restore-test").on("click", () => {
+			startRestoreTest($page.find(".bc-restore-select").val());
+		});
+		$page.on("click", ".bc-row-restore", (e) => {
+			startRestoreTest($(e.currentTarget).attr("data-backup-id"));
+		});
+		$page.find(".bc-prod-confirm").on("input", (e) => {
+			const ok = $(e.currentTarget).val().trim() === "dukkan.local";
+			$page.find(".bc-restore-prod").prop("disabled", !ok);
+		});
+		$page.find(".bc-restore-prod").on("click", () => {
+			const backupId = $page.find(".bc-restore-select").val();
+			if (!backupId) return;
+			frappe.confirm(
+				__("Restore production from this backup? A safety backup runs first, then live data is replaced. This cannot be undone."),
+				() => {
+					runAction(
+						"restore_production_run",
+						{ backup_id: backupId, confirm_site: $page.find(".bc-prod-confirm").val().trim() },
+						(res) => {
+							setPanelMsg($restoreMsg, res.message || __("Production restore started."), !res.ok);
+							$page.find(".bc-prod-confirm").val("");
+							$page.find(".bc-restore-prod").prop("disabled", true);
+							if (res.ok && res.state === "running") {
+								pollJob("restore_production", $restoreMsg, () => loadDashboard());
+							}
+						}
+					);
+				}
+			);
+		});
+
+		function loadDashboard() {
+			frappe.call({
 			method: "dukkan_guard.backup_center.get_backup_center_data",
 			callback(r) {
 				const d = r.message || {};
 				const cards = $page.find(".cards");
+				cards.empty();
 				const card = (label, value) =>
 					$("<div>").addClass("card").append($("<span>").text(label), $("<b>").text(value == null ? "—" : value));
 				cards.append(
@@ -303,6 +427,7 @@ window.dukkan_backup_center = {
 
 				const failures = d.recent_failures || [];
 				const $fail = $page.find(".failures");
+				$fail.empty();
 				if (!failures.length) {
 					$fail.append($("<p>").text(__("No failures recorded")));
 				} else {
@@ -320,6 +445,20 @@ window.dukkan_backup_center = {
 
 				const runs = d.runs || [];
 				const $runs = $page.find(".runs");
+				$runs.empty();
+				// Populate the Restore picker (newest first, as returned).
+				const $sel = $page.find(".bc-restore-select");
+				const prevSel = $sel.val();
+				$sel.empty();
+				for (const r of runs) {
+					if (!r.backup_id) continue;
+					$sel.append(
+						$("<option>")
+							.val(r.backup_id)
+							.text(`${r.backup_id} — ${esc(r.created_utc || r.created_local || "")} — ${esc(r.local_status || "")}`)
+					);
+				}
+				if (prevSel && $sel.find(`option[value="${prevSel}"]`).length) $sel.val(prevSel);
 				if (!runs.length) {
 					$runs.append($("<p>").text(__("No backups recorded yet")));
 				} else {
@@ -328,16 +467,19 @@ window.dukkan_backup_center = {
 							(r) =>
 								`<tr><td>${esc(r.backup_id)}</td><td>${esc(r.created_utc || r.created_local)}</td>` +
 								`<td>${esc(r.local_status)}</td><td>${esc(r.cloud_status)}</td><td>${esc(r.windows_status)}</td>` +
-								`<td>${esc(r.size_bytes)}</td></tr>`
+								`<td>${esc(r.size_bytes)}</td>` +
+								`<td><button class="btn btn-xs btn-default bc-row-restore" data-backup-id="${esc(r.backup_id)}">${__("Restore test")}</button></td></tr>`
 						)
 						.join("");
 					$runs.html(
 						`<table><tr><th>${__("Backup ID")}</th><th>${__("Created")}</th><th>${__("Local")}</th>` +
-							`<th>${__("Cloud")}</th><th>${__("Windows")}</th><th>${__("Size (bytes)")}</th></tr>${rows}</table>`
+							`<th>${__("Cloud")}</th><th>${__("Windows")}</th><th>${__("Size (bytes)")}</th><th></th></tr>${rows}</table>`
 					);
 				}
 			},
-		});
+			});
+		}
+		loadDashboard();
 		loadCloud();
 	},
 };

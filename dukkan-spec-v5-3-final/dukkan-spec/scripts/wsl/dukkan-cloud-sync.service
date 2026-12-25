@@ -1,0 +1,9 @@
+[Unit]
+Description=Dukkan Google Drive cloud sync (opt-in per store)
+After=network-online.target dukkan-backup.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dukkan/cloud-sync.sh
+User=root

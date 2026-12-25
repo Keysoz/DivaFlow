@@ -31,6 +31,8 @@ EXPECTED_ACTIONS = {
     "cloud_test",
     "cloud_sync_now",
     "backup_now",
+    "restore_test_run",
+    "restore_production_run",
     "cloud_job_poll",
     "get_status",
 }

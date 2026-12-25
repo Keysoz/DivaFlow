@@ -33,8 +33,11 @@ if [ -n "$PRIVATE" ]; then
     ARGS+=(--with-private-files "/restore/$PRIVATE_NAME")
 fi
 
-cd /opt/dukkan
+COMPOSE_DIR="${DUKKAN_COMPOSE_DIR:-/opt/dukkan}"
+COMPOSE_FILE="${DUKKAN_COMPOSE_FILE:-$COMPOSE_DIR/store.prod.yml}"
+COMPOSE_ENV_FILE="${DUKKAN_ENV_FILE:-$COMPOSE_DIR/.env}"
+cd "$COMPOSE_DIR"
 DB_NAME="$(basename "$DB")"
-exec docker compose --env-file .env -f store.prod.yml run --rm --no-deps \
+exec docker compose --env-file "$COMPOSE_ENV_FILE" -f "$COMPOSE_FILE" run --rm --no-deps \
     -v "$SRC":/restore \
     backend bench --site dukkan.local restore "/restore/$DB_NAME" "${ARGS[@]}"

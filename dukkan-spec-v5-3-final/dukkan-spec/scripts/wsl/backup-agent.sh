@@ -10,7 +10,8 @@
 #
 # Allowlist only: cloud_connect_start, cloud_connect_poll,
 # cloud_connect_paste, cloud_disconnect, cloud_save_settings, cloud_test,
-# cloud_sync_now, backup_now, cloud_job_poll, get_status. Request fields
+# cloud_sync_now, backup_now, restore_test_run, restore_production_run,
+# cloud_job_poll, get_status. Request fields
 # are validated with jq + regexes; no request value is ever passed to a
 # shell unsanitised, and no token or pasted code is ever written to a
 # response, status file, or log. OAuth tokens stay in rclone's config
@@ -23,11 +24,22 @@ CONFIG_ENV="${DUKKAN_BACKUP_CONFIG_ENV:-/etc/dukkan-backup/config.env}"
 RCLONE_CONFIG_FILE="${DUKKAN_RCLONE_CONFIG:-$HOME/.config/rclone/rclone.conf}"
 CLOUD_SYNC_SCRIPT="${DUKKAN_CLOUD_SYNC_SCRIPT:-/opt/dukkan/cloud-sync.sh}"
 BACKUP_JOB_SCRIPT="${DUKKAN_BACKUP_JOB_SCRIPT:-/opt/dukkan/backup-job.sh}"
+RESTORE_TEST_SCRIPT="${DUKKAN_RESTORE_TEST_SCRIPT:-/opt/dukkan/restore-test.sh}"
+RESTORE_PRODUCTION_SCRIPT="${DUKKAN_RESTORE_PRODUCTION_SCRIPT:-/opt/dukkan/restore-production.sh}"
+BACKUP_ROOT="${DUKKAN_BACKUP_ROOT:-/srv/dukkan-backups}"
+AGE_PRIVATE_KEY_FILE="${DUKKAN_AGE_PRIVATE_KEY_FILE:-/etc/dukkan-backup/age-private.key}"
 CONNECT_TIMEOUT="${DUKKAN_CONNECT_TIMEOUT:-600}"
 
 mkdir -p "$CONTROL_DIR/requests" "$CONTROL_DIR/responses" "$STATE_DIR" \
 	"$(dirname "$CONFIG_ENV")" "$(dirname "$RCLONE_CONFIG_FILE")" 2>/dev/null || true
-chmod 755 "$CONTROL_DIR" 2>/dev/null || true
+# The backend container writes request files as uid 1000 (group root) and must
+# read responses/status.json back. mktemp files are 0600, so the shared dirs
+# are group-writable/setgid (2775) and every file this agent publishes is
+# chmodded 0664 in atomic_write/cfg_set before the rename (DEC-184).
+chmod 2775 "$CONTROL_DIR" "$CONTROL_DIR/requests" "$CONTROL_DIR/responses" 2>/dev/null || true
+if getent group root >/dev/null 2>&1; then
+	chgrp root "$CONTROL_DIR" "$CONTROL_DIR/requests" "$CONTROL_DIR/responses" 2>/dev/null || true
+fi
 
 # Single instance (systemd unit and Windows task may both try to start it).
 exec 9>"$STATE_DIR/agent.lock"
@@ -71,7 +83,7 @@ cfg_set() {
 	else
 		printf '%s=%s\n' "$key" "$value" >"$tmp"
 	fi
-	chmod 644 "$tmp" 2>/dev/null || true
+	chmod 664 "$tmp" 2>/dev/null || true
 	mv -f "$tmp" "$CONFIG_ENV"
 }
 
@@ -83,6 +95,12 @@ valid_folder() {
 	[[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9\ _.-]{0,63}$ ]] && [[ "$1" != *".."* ]]
 }
 valid_int() { [[ "$1" =~ ^[0-9]+$ ]] && [ "$1" -ge 0 ] && [ "$1" -le 365 ]; }
+valid_backup_id() { [[ "$1" =~ ^[0-9]{8}T[0-9]{6}Z$ ]]; }
+valid_target_site() {
+	[[ "$1" =~ ^[a-z0-9][a-z0-9-]*$ ]] && [ "$1" != "dukkan.local" ] && [ "$1" != "${DUKKAN_SITE:-dukkan.local}" ]
+}
+google_client_id() { cfg_get DUKKAN_GOOGLE_CLIENT_ID "$(cfg_get DUKKAN_RCLONE_CLIENT_ID "")"; }
+google_client_secret() { cfg_get DUKKAN_GOOGLE_CLIENT_SECRET "$(cfg_get DUKKAN_RCLONE_CLIENT_SECRET "")"; }
 
 rclone_cmd() {
 	if [ -f "$RCLONE_CONFIG_FILE" ]; then
@@ -110,6 +128,9 @@ atomic_write() {
 	# atomic_write <path> <content>
 	local path="$1" content="$2" tmp
 	tmp="$(mktemp "$(dirname "$path")/.tmp.XXXXXX")" || return 1
+	# mktemp creates 0600 root-owned files; the backend container (uid 1000)
+	# must be able to read status.json/responses, so open them up before rename.
+	chmod 664 "$tmp" 2>/dev/null || true
 	printf '%s\n' "$content" >"$tmp" && mv -f "$tmp" "$path"
 }
 
@@ -154,7 +175,9 @@ publish_status() {
 	jobs_json="$(jq -n \
 		--argjson cloud_sync "$(job_state cloud_sync)" \
 		--argjson backup "$(job_state backup)" \
-		'{cloud_sync:$cloud_sync, backup:$backup}')"
+		--argjson restore_test "$(job_state restore_test)" \
+		--argjson restore_production "$(job_state restore_production)" \
+		'{cloud_sync:$cloud_sync, backup:$backup, restore_test:$restore_test, restore_production:$restore_production}')"
 
 	refresh_quota
 	quota_part="null"
@@ -205,29 +228,47 @@ job_state() {
 }
 
 start_job() {
-	# start_job <name> <script>
+	# start_job <name> <script> [args...]>. Exit code is captured by a watcher
+	# subshell so a failed job reports state "failed" (never a false "done").
 	local name="$1" script="$2"
+	shift 2
 	if [ "$(job_state "$name" | jq -r .state)" = "running" ]; then
 		return 2
 	fi
-	[ -x "$script" ] || { log "job $name: script missing: $script"; return 1; }
-	rm -f "$STATE_DIR/job-$name.done"
+	[ -f "$script" ] || { log "job $name: script missing: $script"; return 1; }
+	# Tolerate a readable-but-not-executable checkout (e.g. backup-job.sh in
+	# a fresh clone): run it through bash instead of refusing to start.
+	local -a job_cmd=()
+	if [ -x "$script" ]; then job_cmd=("$script"); else job_cmd=(bash "$script"); fi
+	rm -f "$STATE_DIR/job-$name.done" "$STATE_DIR/job-$name.exit"
 	printf '%s' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$STATE_DIR/job-$name.started"
-	CONFIG_ENV="$CONFIG_ENV" setsid --wait bash -c 'set -a; [ -f "$CONFIG_ENV" ] && . "$CONFIG_ENV"; exec "$@"' \
-		_ "$script" >"$STATE_DIR/job-$name.out" 2>&1 </dev/null &
+	# The wrapper (not a watcher subshell, which cannot wait() for a sibling)
+	# records the real exit code before exiting.
+	JOB_DONE_FILE="$STATE_DIR/job-$name.done" JOB_EXIT_FILE="$STATE_DIR/job-$name.exit" \
+	CONFIG_ENV="$CONFIG_ENV" setsid --wait bash -c '
+		set -a; [ -f "$CONFIG_ENV" ] && . "$CONFIG_ENV"; set +a
+		"$@"; rc=$?
+		printf "%s" "$rc" >"$JOB_EXIT_FILE" 2>/dev/null
+		if [ "$rc" = "0" ]; then printf "done" >"$JOB_DONE_FILE"; else printf "failed" >"$JOB_DONE_FILE"; fi
+		exit "$rc"
+	' _ "${job_cmd[@]}" "$@" >"$STATE_DIR/job-$name.out" 2>&1 </dev/null &
 	printf '%s' "$!" >"$STATE_DIR/job-$name.pid"
 	return 0
 }
 
 check_jobs() {
 	local name pid
-	for name in cloud_sync backup; do
+	for name in cloud_sync backup restore_test restore_production; do
 		pid="$(cat "$STATE_DIR/job-$name.pid" 2>/dev/null || true)"
 		[ -n "$pid" ] || continue
 		if ! kill -0 "$pid" 2>/dev/null && [ ! -f "$STATE_DIR/job-$name.done" ]; then
-			# setsid pid is the shell; its exit is hard to observe portably —
-			# treat a missing process with a stale pidfile as done.
-			printf 'done' >"$STATE_DIR/job-$name.done"
+			if [ -f "$STATE_DIR/job-$name.exit" ]; then
+				if [ "$(cat "$STATE_DIR/job-$name.exit" 2>/dev/null)" = "0" ]; then printf 'done' >"$STATE_DIR/job-$name.done"; else printf 'failed' >"$STATE_DIR/job-$name.done"; fi
+			else
+				# Pid vanished with no recorded exit (killed/agent restart):
+				# never report it as a successful run.
+				printf 'failed' >"$STATE_DIR/job-$name.done"
+			fi
 		fi
 	done
 }
@@ -314,12 +355,26 @@ handle_request() {
 				return 0
 			fi
 			kill_connect_session
+			if ! command -v "$RCLONE_BIN" >/dev/null 2>&1 && [ ! -x "$RCLONE_BIN" ]; then
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"rclone binary not found on this host. Install the Dukkan payload rclone first."}'
+				return 0
+			fi
 			: >"$STATE_DIR/connect.out"
 			touch_connect_pending
 			printf '%s' "$scope" >"$STATE_DIR/connect.scope"
 			printf '%s' "$remote" >"$STATE_DIR/connect.remote"
+			# Own Google OAuth client (DEC-184): optional per-store client in
+			# callers pass from config.env only; never returned/logged. Without
+			# them rclone's shared default client is used (testing-mode expiry
+			# risk documented in the runbook).
+			local -a client_args=()
+			local cid csecret
+			cid="$(google_client_id)"
+			csecret="$(google_client_secret)"
+			[ -n "$cid" ] && client_args+=("client_id=$cid")
+			[ -n "$csecret" ] && client_args+=("client_secret=$csecret")
 			setsid --wait "$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" config create \
-				"$remote" drive "scope=$scope" >"$STATE_DIR/connect.out" 2>&1 </dev/null &
+				"$remote" drive "scope=$scope" "${client_args[@]}" >"$STATE_DIR/connect.out" 2>&1 </dev/null &
 			printf '%s' "$!" >"$STATE_DIR/connect.pid"
 			# Wait briefly for rclone to print the sign-in URL.
 			for _ in $(seq 1 20); do
@@ -341,7 +396,13 @@ handle_request() {
 				local token_json
 				token_json="$(grep -oE '\{"access_token".*\}' "$STATE_DIR/connect.out" 2>/dev/null | tail -1)"
 				if [ -n "$token_json" ] && printf '%s' "$token_json" | jq -e '.access_token' >/dev/null 2>&1; then
-					rclone_cmd config create "$remote" drive "token=$token_json" "scope=$scope" >/dev/null 2>&1 || true
+					local -a tok_client_args=()
+					local tok_cid tok_csecret
+					tok_cid="$(google_client_id)"
+					tok_csecret="$(google_client_secret)"
+					[ -n "$tok_cid" ] && tok_client_args+=("client_id=$tok_cid")
+					[ -n "$tok_csecret" ] && tok_client_args+=("client_secret=$tok_csecret")
+					rclone_cmd config create "$remote" drive "token=$token_json" "scope=$scope" "${tok_client_args[@]}" >/dev/null 2>&1 || true
 					: >"$STATE_DIR/connect.out"
 					kill_connect_session
 				fi
@@ -454,7 +515,8 @@ handle_request() {
 				respond "$id" "$action" '{"ok":false,"state":"error","message":"Remote is not connected yet."}'
 				return 0
 			fi
-			out="$(timeout 30 bash -c 'rclone_cmd lsd "$1"' _ "${remote}:" 2>&1)"
+			# Call the binary directly: timeout(1) cannot exec a shell function.
+			out="$(timeout 30 "$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" lsd "${remote}:" 2>&1)"
 			rc=$?
 			if [ $rc -ne 0 ]; then
 				respond "$id" "$action" "$(jq -n --arg message "$(sanitize "$out")" \
@@ -485,10 +547,68 @@ handle_request() {
 				respond "$id" "$action" '{"ok":false,"state":"error","message":"Backup script is not available."}'
 			fi
 			;;
+		restore_test_run)
+			local backup_id target_site archive
+			backup_id="$(printf '%s' "$payload" | jq -r '.backup_id // ""')"
+			target_site="$(printf '%s' "$payload" | jq -r '.target_site // ""')"
+			valid_backup_id "$backup_id" || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Invalid backup ID."}'
+				return 0
+			}
+			valid_target_site "$target_site" || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Invalid restore target site."}'
+				return 0
+			}
+			archive="$BACKUP_ROOT/daily/dukkan-backup-${backup_id}.tar.age"
+			[ -s "$archive" ] || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Backup archive is not on this host."}'
+				return 0
+			}
+			[ -s "$AGE_PRIVATE_KEY_FILE" ] || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Age private key file is not on this host. Place it at the configured key path first."}'
+				return 0
+			}
+			if start_job restore_test "$RESTORE_TEST_SCRIPT" "$archive" "$AGE_PRIVATE_KEY_FILE" "$target_site"; then
+				respond "$id" "$action" '{"ok":true,"state":"running","message":"Restore test started."}'
+			elif [ $? -eq 2 ]; then
+				respond "$id" "$action" '{"ok":true,"state":"running","message":"A restore test is already running."}'
+			else
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Restore test script is not available."}'
+			fi
+			;;
+		restore_production_run)
+			local backup_id confirm_site archive
+			backup_id="$(printf '%s' "$payload" | jq -r '.backup_id // ""')"
+			confirm_site="$(printf '%s' "$payload" | jq -r '.confirm_site // ""')"
+			valid_backup_id "$backup_id" || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Invalid backup ID."}'
+				return 0
+			}
+			[ "$confirm_site" = "${DUKKAN_SITE:-dukkan.local}" ] || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Type the site name to confirm production restore."}'
+				return 0
+			}
+			archive="$BACKUP_ROOT/daily/dukkan-backup-${backup_id}.tar.age"
+			[ -s "$archive" ] || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Backup archive is not on this host."}'
+				return 0
+			}
+			[ -s "$AGE_PRIVATE_KEY_FILE" ] || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Age private key file is not on this host. Place it at the configured key path first."}'
+				return 0
+			}
+			if start_job restore_production "$RESTORE_PRODUCTION_SCRIPT" "$archive" "$AGE_PRIVATE_KEY_FILE"; then
+				respond "$id" "$action" '{"ok":true,"state":"running","message":"Production restore started. A safety backup runs first."}'
+			elif [ $? -eq 2 ]; then
+				respond "$id" "$action" '{"ok":true,"state":"running","message":"A production restore is already running."}'
+			else
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Production restore script is not available."}'
+			fi
+			;;
 		cloud_job_poll)
 			local job
 			job="$(printf '%s' "$payload" | jq -r '.job // "cloud_sync"')"
-			case "$job" in cloud_sync | backup) ;; *) job="cloud_sync" ;; esac
+			case "$job" in cloud_sync | backup | restore_test | restore_production) ;; *) job="cloud_sync" ;; esac
 			check_jobs
 			respond "$id" "$action" "$(jq -n --argjson job "$(job_state "$job")" \
 				'{ok:true,state:$job.state,message:$job.message,started_at:$job.started_at}')"

@@ -426,6 +426,8 @@ CLOUD_ACTIONS = frozenset(
 		"cloud_test",
 		"cloud_sync_now",
 		"backup_now",
+		"restore_test_run",
+		"restore_production_run",
 		"cloud_job_poll",
 		"get_status",
 	}
@@ -495,9 +497,31 @@ def _validate_cloud_payload(action: str, payload: Any) -> dict[str, Any]:
 			cleaned["token"] = token.strip()
 	elif action == "cloud_job_poll":
 		job = payload.get("job") or "cloud_sync"
-		if job not in ("cloud_sync", "backup"):
+		if job not in ("cloud_sync", "backup", "restore_test", "restore_production"):
 			frappe.throw(_("Invalid backup job"))
 		cleaned["job"] = job
+	elif action in ("restore_test_run", "restore_production_run"):
+		backup_id = payload.get("backup_id")
+		if not isinstance(backup_id, str) or not _BACKUP_ID_RE.match(backup_id):
+			frappe.throw(_("Invalid backup ID"))
+		cleaned["backup_id"] = backup_id
+		if action == "restore_test_run":
+			target = payload.get("target_site")
+			if target:
+				if not isinstance(target, str) or not re.match(r"^[a-z0-9][a-z0-9-]*$", target):
+					frappe.throw(_("Invalid restore target site"))
+				if target == "dukkan.local":
+					frappe.throw(_("Restore test must target an isolated site, not production"))
+				cleaned["target_site"] = target
+			else:
+				cleaned["target_site"] = f"restore-{backup_id.lower()}-{uuid.uuid4().hex[:6]}"
+		else:
+			# Production restore is destructive: the caller must type the exact
+			# production site name. The agent re-checks it and takes a safety
+			# backup before restoring (DEC-184).
+			if payload.get("confirm_site") != "dukkan.local":
+				frappe.throw(_("Type the site name to confirm production restore"))
+			cleaned["confirm_site"] = "dukkan.local"
 	return cleaned
 
 
@@ -518,6 +542,10 @@ def _control_request(action: str, payload: dict[str, Any], timeout: float = 25) 
 	tmp_path = requests_dir / f".tmp-{request_id}.json"
 	final_path = requests_dir / f"{request_id}.json"
 	tmp_path.write_text(body, encoding="utf-8")
+	try:
+		tmp_path.chmod(0o664)
+	except OSError:
+		pass
 	tmp_path.replace(final_path)
 	response_path = responses_dir / f"{request_id}.json"
 	deadline = time.time() + timeout
@@ -629,7 +657,12 @@ def _sanitize_cloud_status(data: Any) -> dict[str, Any] | None:
 			"weekly": _int(local.get("weekly"), 8),
 			"monthly": _int(local.get("monthly"), 12),
 		},
-		"jobs": {"cloud_sync": _job("cloud_sync"), "backup": _job("backup")},
+		"jobs": {
+			"cloud_sync": _job("cloud_sync"),
+			"backup": _job("backup"),
+			"restore_test": _job("restore_test"),
+			"restore_production": _job("restore_production"),
+		},
 	}
 
 

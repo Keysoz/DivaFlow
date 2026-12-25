@@ -118,6 +118,13 @@ cp "$ROOT/scripts/backup-sync.ps1" "$PAYLOAD/backup-sync.ps1"
 cp "$ROOT/scripts/wsl/cloud-sync.sh" "$PAYLOAD/cloud-sync.sh"
 cp "$ROOT/scripts/wsl/backup-agent.sh" "$PAYLOAD/backup-agent.sh"
 cp "$ROOT/scripts/wsl/dukkan-backup-agent.service" "$PAYLOAD/dukkan-backup-agent.service"
+cp "$ROOT/scripts/wsl/restore-production.sh" "$PAYLOAD/restore-production.sh"
+cp "$ROOT/scripts/wsl/restore.sh" "$PAYLOAD/restore.sh"
+cp "$ROOT/scripts/wsl/dukkan-backup.service" "$PAYLOAD/dukkan-backup.service"
+cp "$ROOT/scripts/wsl/dukkan-backup.timer" "$PAYLOAD/dukkan-backup.timer"
+cp "$ROOT/scripts/wsl/dukkan-cloud-sync.service" "$PAYLOAD/dukkan-cloud-sync.service"
+cp "$ROOT/scripts/wsl/dukkan-cloud-sync.timer" "$PAYLOAD/dukkan-cloud-sync.timer"
+cp "$ROOT/scripts/wsl/install-linux-backup.sh" "$PAYLOAD/install-linux-backup.sh"
 docker run --rm --entrypoint cat dukkan-wsl-rootfs:latest /usr/bin/age > "$PAYLOAD/age"
 docker run --rm --entrypoint cat dukkan-wsl-rootfs:latest /usr/bin/rclone > "$PAYLOAD/rclone"
 chmod 755 "$PAYLOAD/rclone"
@@ -127,7 +134,7 @@ grep -oE 'age1[0-9a-z]{58}' "$ROOT/infra/images/wsl/Dockerfile" | head -1 > "$PA
 EXPECTED_PAYLOAD=(
     install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
     build-assets.sh dukkan-setup.html start.sh rootfs.tar images.tar
-    backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service
+    backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service restore-production.sh restore.sh dukkan-backup.service dukkan-backup.timer dukkan-cloud-sync.service dukkan-cloud-sync.timer install-linux-backup.sh
 )
 
 echo "==> Checking the payload before compressing"
@@ -141,7 +148,7 @@ tar -tf "$PAYLOAD/rootfs.tar" opt/dukkan/start.sh >/dev/null 2>&1 || {
     echo "rootfs.tar does not contain opt/dukkan/start.sh" >&2
     exit 1
 }
-for f in opt/dukkan/backup.sh opt/dukkan/backup-job.sh opt/dukkan/cloud-sync.sh opt/dukkan/restore-test.sh opt/dukkan/backup-agent.sh; do
+for f in opt/dukkan/backup.sh opt/dukkan/backup-job.sh opt/dukkan/cloud-sync.sh opt/dukkan/restore-test.sh opt/dukkan/backup-agent.sh opt/dukkan/restore-production.sh; do
     tar -tf "$PAYLOAD/rootfs.tar" "$f" >/dev/null 2>&1 || {
         echo "rootfs.tar does not contain $f" >&2
         exit 1
@@ -152,7 +159,7 @@ done
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
         build-assets.sh dukkan-setup.html start.sh rootfs.tar images.tar \
-        backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service > SHA256SUMS
+        backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service restore-production.sh restore.sh dukkan-backup.service dukkan-backup.timer dukkan-cloud-sync.service dukkan-cloud-sync.timer install-linux-backup.sh > SHA256SUMS
     sha256sum -c SHA256SUMS >/dev/null
 )
 

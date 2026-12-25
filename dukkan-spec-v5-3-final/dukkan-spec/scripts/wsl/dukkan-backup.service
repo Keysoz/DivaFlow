@@ -1,0 +1,9 @@
+[Unit]
+Description=Dukkan nightly encrypted local backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dukkan/backup-job.sh
+User=root

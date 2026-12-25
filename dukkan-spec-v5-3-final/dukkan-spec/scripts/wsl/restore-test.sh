@@ -115,5 +115,39 @@ done
 compose exec -T backend bench --site "$TARGET_SITE" version >/dev/null 2>&1 \
 	&& printf 'OK restored site reports versions\n' || { printf 'FAIL version check\n'; FAILED=1; }
 
-[ "$FAILED" = "0" ] || die "restore verification failed"
+# Record the outcome in the Backup Center (best effort, DEC-184): idempotent
+# upsert by test_id. Runs as the site user via bench execute; never fails the
+# restore test itself, and never carries the age key or any secret.
+record_result() {
+	local overall="$1"
+	command -v jq >/dev/null 2>&1 || return 0
+	[ -f "$COMPOSE_FILE" ] || return 0
+	local backup_id test_id
+	backup_id="$(basename "$ARCHIVE" | sed 's/^dukkan-backup-//; s/\.tar\.age$//')"
+	test_id="restore-$(date -u +%Y%m%dT%H%M%SZ)-${TARGET_SITE}"
+	local status db_status pub_status priv_status compat_status func_status
+	if [ "$overall" = "Pass" ]; then
+		db_status="ok"; pub_status="ok"; priv_status="ok"; compat_status="ok"; func_status="ok"
+	else
+		db_status="failed"; pub_status="failed"; priv_status="failed"; compat_status="failed"; func_status="failed"
+	fi
+	compose exec -T backend bench --site "$SOURCE_SITE" execute \
+		dukkan_guard.backup_center.import_restore_test \
+		--kwargs "$(jq -cn \
+			--arg test_id "$test_id" --arg backup_id "$backup_id" \
+			--arg test_date "$(date -u +%Y-%m-%d)" --arg target_site "$TARGET_SITE" \
+			--arg database_status "$db_status" --arg public_files_status "$pub_status" \
+			--arg private_files_status "$priv_status" --arg app_compatibility "$compat_status" \
+			--arg functional_status "$func_status" --arg overall_result "$overall" \
+			--arg notes "Isolated restore test via Backup Center" \
+			'{payload:{test_id:$test_id, backup_id:$backup_id, test_date:$test_date, target_site:$target_site, database_status:$database_status, public_files_status:$public_files_status, private_files_status:$private_files_status, app_compatibility:$app_compatibility, functional_status:$functional_status, overall_result:$overall_result, notes:$notes}}')" \
+		>/dev/null 2>&1 \
+		|| printf 'WARNING: Backup Center restore-test record failed (will not retry)\n'
+}
+
+if [ "$FAILED" != "0" ]; then
+	record_result "Fail"
+	die "restore verification failed"
+fi
+record_result "Pass"
 printf 'PASS: archive decrypted and restored to isolated site %s\n' "$TARGET_SITE"

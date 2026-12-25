@@ -314,6 +314,12 @@ jinja = {
 # Document events
 # ---------------
 doc_events = {
+	"User": {
+		"validate": "dukkan_guard.events.force_cairo_user_timezone",
+	},
+	"DefaultValue": {
+		"validate": "dukkan_guard.events.force_cairo_default_timezone",
+	},
 	"Sales Invoice": {
 		"validate": "dukkan_guard.events.validate_sales_invoice",
 		"before_submit": "dukkan_guard.events.validate_sales_invoice",
@@ -360,11 +366,7 @@ awesomebar_search = ["dukkan_guard.desk_api.awesomebar_search"]
 override_doctype_class = {
 	"Report": "dukkan_guard.report_override.DukkanReport",
 }
-custom_routes = {
-	"/desk/dukkan-backup-center": "dukkan_guard.backup_center_page.backup_center_page",
-}
-whitelisted_methods = {
-	"dukkan_guard.backup_center.get_backup_center_data": 1,
-	"dukkan_guard.backup_center.get_backup_cloud_status": 1,
-	"dukkan_guard.backup_center.request_backup_cloud_action": 1,
-}
+# Backup Center uses the standard Frappe Page (`dukkan-backup-center`) whose
+# page JS calls the whitelisted backup_center endpoints directly. The former
+# custom_routes/whitelisted_methods blocks were never read by Frappe (DEC-185).
+

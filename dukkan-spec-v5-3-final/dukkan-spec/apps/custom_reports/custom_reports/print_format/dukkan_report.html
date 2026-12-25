@@ -90,7 +90,17 @@
 		(firstWithCurrency && firstWithCurrency.currency) ||
 		(frappe.boot.sysdefaults && frappe.boot.sysdefaults.currency) ||
 		"EGP";
-	var printed = frappe.datetime.str_to_user(frappe.datetime.now_datetime());
+	/* DEC-185: always render the print timestamp in the store timezone
+	   (Africa/Cairo), independent of the workstation's browser timezone. */
+	var printed = new Intl.DateTimeFormat(frappe.boot && frappe.boot.lang === "ar" ? "ar-EG" : "en-GB", {
+		timeZone: "Africa/Cairo",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		hour12: false
+	}).format(new Date());
 	var visibleFilters = [];
 	Object.keys(filters || {}).forEach(function (key) {
 		var value = filters[key];

@@ -28,11 +28,16 @@ gfs_select_keep() {
 		keep["${sorted[$i]}"]=1
 	done
 
+	# Weekly/monthly buckets follow the store business timezone (Africa/Cairo),
+	# not the UTC date embedded in the archive ID: a 02:00 Cairo backup in DST
+	# is 23:00 UTC on the previous day (DEC-185).
+	local gfs_tz="${DUKKAN_BACKUP_TZ:-Africa/Cairo}"
 	local -A seen_week=() seen_month=()
-	local weeks_seen=0 months_seen=0 week month ymd
+	local weeks_seen=0 months_seen=0 week month stamp local_date
 	for id in "${sorted[@]}"; do
-		ymd="${id:0:4}-${id:4:2}-${id:6:2}"
-		week="$(date -u -d "$ymd" +%G-W%V)"
+		stamp="${id:0:4}-${id:4:2}-${id:6:2} ${id:9:2}:${id:11:2}:${id:13:2} UTC"
+		local_date="$(TZ="$gfs_tz" date -d "$stamp" +%Y-%m-%d 2>/dev/null || printf '%s' "${id:0:4}-${id:4:2}-${id:6:2}")"
+		week="$(TZ="$gfs_tz" date -d "$stamp" +%G-W%V 2>/dev/null || printf '%s' "${id:0:4}-W${id:4:2}")"
 		if [ -z "${seen_week[$week]:-}" ]; then
 			seen_week["$week"]=1
 			weeks_seen=$((weeks_seen + 1))
@@ -40,7 +45,7 @@ gfs_select_keep() {
 				keep["$id"]=1
 			fi
 		fi
-		month="${id:0:6}"
+		month="${local_date:0:7}"
 		if [ -z "${seen_month[$month]:-}" ]; then
 			seen_month["$month"]=1
 			months_seen=$((months_seen + 1))

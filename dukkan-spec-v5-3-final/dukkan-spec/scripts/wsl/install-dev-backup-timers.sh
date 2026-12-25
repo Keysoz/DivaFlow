@@ -11,6 +11,15 @@
 #   journalctl --user -u dukkan-backup-agent -f    # agent log
 set -euo pipefail
 
+# Timers use host-local OnCalendar; warn early when the dev host is not on
+# store time (the Docker/app containers are pinned separately).
+if command -v timedatectl >/dev/null 2>&1; then
+	host_tz="$(timedatectl show -p Timezone --value 2>/dev/null || true)"
+	if [ -n "$host_tz" ] && [ "$host_tz" != "Africa/Cairo" ]; then
+		echo "WARNING: host timezone is $host_tz; timers still use OnCalendar host local time. Run: sudo timedatectl set-timezone Africa/Cairo" >&2
+	fi
+fi
+
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PAYLOAD="$REPO/dist/installer/payload"
 COMPOSE_DIR="$REPO/infra/compose"
@@ -57,7 +66,8 @@ Environment=AGE_BIN=$PAYLOAD/age
 Environment=RCLONE_BIN=$PAYLOAD/rclone
 Environment=DUKKAN_BACKUP_CONFIG_ENV=$BACKUPS_ROOT/config.env
 Environment=DUKKAN_BACKUP_LOG=$BACKUPS_ROOT/backup.log
-Environment=DUKKAN_SKIP_START=1"
+Environment=DUKKAN_SKIP_START=1
+Environment=TZ=Africa/Cairo"
 
 cat > "$UNIT_DIR/dukkan-backup-agent.service" <<EOF
 [Unit]
@@ -96,7 +106,7 @@ EOF
 
 cat > "$UNIT_DIR/dukkan-backup.timer" <<'EOF'
 [Unit]
-Description=Daily Dukkan local backup (dev, 02:00 local)
+Description=Daily Dukkan local backup (dev, 02:00 Africa/Cairo)
 
 [Timer]
 OnCalendar=*-*-* 02:00:00

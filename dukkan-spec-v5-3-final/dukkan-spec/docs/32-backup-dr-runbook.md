@@ -6,6 +6,8 @@ Targets (not guarantees): **RPO 24 hours** (lose at most one day), **RTO 4–8 h
 
 | Stage | Tool | Location | Schedule |
 |---|---|---|---|
+All schedules run in **Africa/Cairo** (the installers set the Linux/WSL host timezone; containers pin `TZ=Africa/Cairo`; the Windows installer warns if Windows is not Egypt Standard Time). Stored instants remain UTC and the Backup Center displays Cairo time.
+
 | Encrypted backup | `/opt/dukkan/backup.sh` (bench backup → tar → age) | distro `/srv/dukkan-backups/daily`, manifests in `/srv/dukkan-backups/manifests` | Windows task `Dukkan Backup`, daily 02:00 (`StartWhenAvailable`) |
 | External copy | `backup-sync.ps1` (SHA-256 verified) | owner-configured external disk (`C:\Dukkan\backup-sync.json`) | Windows task `Dukkan Backup Sync`, daily 03:00 |
 | Cloud copy (opt-in per store) | `/opt/dukkan/cloud-sync.sh` (rclone) | that store admin's own Google Drive `DukkanStore-Backups/` | Windows task `Dukkan Cloud Sync`, daily 02:30 |
@@ -86,7 +88,7 @@ This stops the app services, restores into `dukkan.local` via `/opt/dukkan/resto
 
 ## 5. Enabling Google Drive (per store admin, ~10 minutes)
 
-**From the app (DEC-181, preferred):** open **Backup Center** (`/desk/dukkan-backup-center`) as System Manager and use the **Google Drive cloud backup** panel: Connect Google Drive → sign in with the store's Google account in the browser (paste-code fallback is shown if the browser callback cannot reach the distro) → enable cloud sync, set the Drive folder and retention → Save → Test connection → Run cloud sync now. The host Backup Agent executes allowlisted actions only; the token stays in `/root/.config/rclone/rclone.conf` on the store host and never enters Frappe.
+**From the app (DEC-181, preferred):** open **Backup Center** (`/desk/dukkan-backup-center`) as System Manager and use the **Google Drive cloud backup** panel: Connect Google Drive → sign in with the store's Google account in the browser (copy the sign-in link if needed; paste the redirect code back) **or** paste a Google OAuth token JSON (`access_token` + `refresh_token`) in the token box and click Connect with token → enable cloud sync, choose the discovered Drive folder (or root) and retention → Save → Test connection → Run cloud sync now. The host Backup Agent executes allowlisted actions only; the token stays in `/root/.config/rclone/rclone.conf` on the store host and never enters Frappe.
 
 Manual equivalent (recovery / headless):
 

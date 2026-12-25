@@ -21,6 +21,9 @@ import frappe
 from frappe import _
 from frappe.utils import flt, now_datetime
 from rules_engine import (
+	COUNT_REASONS,
+	EGYPT_CITIES,
+	EXPENSE_CATEGORIES,
 	LEGACY_WAREHOUSE_BASES,
 	PRICE_LIST_BUYING,
 	PRICE_LIST_SELLING,
@@ -31,6 +34,7 @@ from rules_engine import (
 	variance_needs_reason,
 )
 from rules_engine.barcode import BarcodeError, bar_spans, barcode_modules
+from rules_engine.clock import format_cairo
 from rules_engine.units import is_dozen_uom, is_whole_dozen
 
 from dukkan_guard.idempotency import IdempotencyGuard
@@ -211,6 +215,15 @@ def get_ops_options() -> dict:
 			order_by="supplier_name asc",
 			limit_page_length=0,
 		),
+		"customers": frappe.get_all(
+			"Customer",
+			filters={"disabled": 0},
+			fields=["name", "customer_name"],
+			order_by="customer_name asc",
+			limit_page_length=0,
+		),
+		"expense_categories": list(EXPENSE_CATEGORIES),
+		"count_reasons": list(COUNT_REASONS),
 		"payment_modes": frappe.get_all(
 			"Mode of Payment", pluck="name", order_by="name asc", limit_page_length=0
 		),
@@ -810,7 +823,14 @@ def ops_overview(warehouse: str = "") -> dict:
 		"low_stock": low_stock,
 		"in_transit": in_transit,
 		"in_transit_warehouse": transit,
-		"recent": [{"subject": r.subject, "creation": str(r.creation), "user": r.user} for r in recent],
+		"recent": [
+			{
+				"subject": r.subject,
+				"creation": format_cairo(r.creation),
+				"user": r.user,
+			}
+			for r in recent
+		],
 	}
 
 

@@ -4,7 +4,7 @@ The only component that talks to ERPNext. Every endpoint except /health requires
 a bearer token; POS Next talks to ERPNext directly on the store LAN.
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -912,7 +912,7 @@ def ops_expense(
     }
     if payload.company:
         doc["company"] = payload.company
-    doc["posting_date"] = payload.posting_date or date.today().isoformat()
+    doc["posting_date"] = payload.posting_date or cairo_business_date(datetime.now(UTC)).isoformat()
     try:
         created = client.create_journal_entry(doc)
     except Exception as exc:

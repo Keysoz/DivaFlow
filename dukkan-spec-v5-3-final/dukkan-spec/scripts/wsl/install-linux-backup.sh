@@ -65,8 +65,16 @@ for unit in dukkan-backup-agent.service dukkan-backup.service dukkan-backup.time
 	install -m 0644 "$SRC/$unit" "/etc/systemd/system/$unit"
 done
 
+# DEC-185: timers use host-local OnCalendar, so pin the host timezone to
+# Africa/Cairo (systemd does not accept a timezone suffix in OnCalendar here).
+if command -v timedatectl >/dev/null 2>&1; then
+	timedatectl set-timezone Africa/Cairo 2>/dev/null || true
+fi
+ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime 2>/dev/null || true
+printf 'Africa/Cairo\n' > /etc/timezone 2>/dev/null || true
+
 systemctl daemon-reload
 systemctl enable --now dukkan-backup-agent.service dukkan-backup.timer dukkan-cloud-sync.timer
 
-echo "Dukkan backup stack installed: agent + daily 02:00 backup + 02:30 cloud timers enabled."
+echo "Dukkan backup stack installed: agent + daily 02:00 Cairo backup + 02:30 Cairo cloud timers enabled (host timezone Africa/Cairo)."
 echo "Check: systemctl status dukkan-backup-agent dukkan-backup.timer dukkan-cloud-sync.timer"

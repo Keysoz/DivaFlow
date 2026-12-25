@@ -135,7 +135,7 @@ record_result() {
 		dukkan_guard.backup_center.import_restore_test \
 		--kwargs "$(jq -cn \
 			--arg test_id "$test_id" --arg backup_id "$backup_id" \
-			--arg test_date "$(date -u +%Y-%m-%d)" --arg target_site "$TARGET_SITE" \
+			--arg test_date "$(TZ="$BACKUP_TZ" date +%Y-%m-%d)" --arg target_site "$TARGET_SITE" \
 			--arg database_status "$db_status" --arg public_files_status "$pub_status" \
 			--arg private_files_status "$priv_status" --arg app_compatibility "$compat_status" \
 			--arg functional_status "$func_status" --arg overall_result "$overall" \

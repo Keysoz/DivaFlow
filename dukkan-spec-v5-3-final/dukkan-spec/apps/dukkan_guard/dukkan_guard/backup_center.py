@@ -22,6 +22,14 @@ from typing import Any
 
 import frappe  # type: ignore[import-not-found]
 from frappe import _
+from rules_engine.clock import (
+	cairo_date,
+	cairo_today,
+	format_cairo,
+	now_utc,
+	parse_utc,
+	to_cairo,
+)
 
 RUN_DOCTYPE = "Dukkan Backup Run"
 ALERT_DOCTYPE = "Dukkan Backup Alert"
@@ -79,6 +87,11 @@ def _parse_dt(value: Any) -> datetime | None:
 	if parsed.tzinfo:
 		return parsed.astimezone(UTC).replace(tzinfo=None)
 	return parsed
+
+
+def _cairo_display(value: Any) -> str:
+	"""Return an instant rendered in Africa/Cairo (empty when unparseable)."""
+	return format_cairo(value)
 
 
 def _read_json(path: Path) -> Any:
@@ -200,7 +213,7 @@ def import_status(payload: dict[str, Any]) -> str:
 	# Run-independent status files (no matching backup id) still raise an alert.
 	if backup_id == "cloud":
 		if cloud_status in CLOUD_FAILURE_STATUSES:
-			day_key = frappe.utils.now_datetime().strftime("%Y-%m-%d")
+			day_key = cairo_today()
 			key = f"cloud_global_{cloud_status}:{day_key}"
 			if not frappe.db.exists(ALERT_DOCTYPE, {"dedupe_key": key}):
 				_alert(
@@ -212,7 +225,7 @@ def import_status(payload: dict[str, Any]) -> str:
 		return ""
 	if backup_id == "none":
 		if windows_status in WINDOWS_FAILURE_STATUSES:
-			day_key = frappe.utils.now_datetime().strftime("%Y-%m-%d")
+			day_key = cairo_today()
 			key = f"windows_global_{windows_status}:{day_key}"
 			if not frappe.db.exists(ALERT_DOCTYPE, {"dedupe_key": key}):
 				_alert(
@@ -232,7 +245,7 @@ def import_status(payload: dict[str, Any]) -> str:
 		updates["cloud_status"] = cloud_status
 		if cloud_status == "verified":
 			updates["cloud_verified_at"] = (
-				_parse_dt(payload.get("checked_at_utc")) or frappe.utils.now_datetime()
+				_parse_dt(payload.get("checked_at_utc")) or now_utc().replace(tzinfo=None)
 			)
 	if "windows_status" in payload:
 		updates["windows_status"] = windows_status
@@ -252,7 +265,7 @@ def import_restore_test(payload: dict[str, Any]) -> str:
 	values = {
 		"test_id": test_id,
 		"backup_id": str(payload.get("backup_id") or ""),
-		"test_date": str(payload.get("test_date") or frappe.utils.today()),
+		"test_date": str(payload.get("test_date") or cairo_today()),
 		"target_site": str(payload.get("target_site") or ""),
 		"database_status": str(payload.get("database_status") or ""),
 		"public_files_status": str(payload.get("public_files_status") or ""),
@@ -313,10 +326,12 @@ def check_health() -> None:
 	enabled = settings.enabled
 	if enabled is not None and not int(enabled or 0):
 		return
-	now = frappe.utils.now_datetime()
-	now_naive = now.replace(tzinfo=None) if now.tzinfo else now
+	# Manifest timestamps are UTC; business day/week keys and restore-test
+	# dates are Africa/Cairo (DEC-185). Never compare naive local against UTC.
+	now = now_utc()
+	now_cairo = to_cairo(now)
 	rpo_hours = int(settings.rpo_threshold_hours or 24)
-	today_key = now.strftime("%Y-%m-%d")
+	today_key = now_cairo.strftime("%Y-%m-%d")
 
 	latest = frappe.db.get_value(
 		RUN_DOCTYPE,
@@ -335,8 +350,8 @@ def check_health() -> None:
 			)
 	else:
 		backup_id, created_utc, local_status, cloud_status, windows_status = latest
-		created = _parse_dt(created_utc)
-		if created and (now_naive - created) > timedelta(hours=rpo_hours):
+		created = parse_utc(created_utc)
+		if created and (now - created) > timedelta(hours=rpo_hours):
 			key = f"missing_backup:{today_key}"
 			if not frappe.db.exists(ALERT_DOCTYPE, {"dedupe_key": key}):
 				_alert(
@@ -387,10 +402,10 @@ def check_health() -> None:
 	test_due = True
 	if last_test:
 		last_test_date = _parse_dt(last_test)
-		if last_test_date and (now.date() - last_test_date.date()).days < due_days:
+		if last_test_date and (now_cairo.date() - last_test_date.date()).days < due_days:
 			test_due = False
 	if test_due:
-		week_key = now.strftime("%G-W%V")
+		week_key = now_cairo.strftime("%G-W%V")
 		key = f"restore_test_overdue:{week_key}"
 		if not frappe.db.exists(ALERT_DOCTYPE, {"dedupe_key": key}):
 			_alert(
@@ -421,6 +436,8 @@ CLOUD_ACTIONS = frozenset(
 		"cloud_connect_start",
 		"cloud_connect_poll",
 		"cloud_connect_paste",
+		"cloud_connect_token",
+		"cloud_list_folders",
 		"cloud_disconnect",
 		"cloud_save_settings",
 		"cloud_test",
@@ -432,7 +449,13 @@ CLOUD_ACTIONS = frozenset(
 		"get_status",
 	}
 )
-_MUTATING_ACTIONS = CLOUD_ACTIONS - {"cloud_job_poll", "get_status", "cloud_test", "cloud_connect_poll"}
+_MUTATING_ACTIONS = CLOUD_ACTIONS - {
+	"cloud_job_poll",
+	"get_status",
+	"cloud_test",
+	"cloud_connect_poll",
+	"cloud_list_folders",
+}
 _REMOTE_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 _FOLDER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$")
 _REQUEST_MAX_BYTES = 16384
@@ -480,7 +503,7 @@ def _validate_cloud_payload(action: str, payload: Any) -> dict[str, Any]:
 				if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 365:
 					frappe.throw(_("Retention values must be whole numbers between 0 and 365"))
 				cleaned[key] = value
-	elif action in ("cloud_connect_start", "cloud_connect_paste"):
+	elif action in ("cloud_connect_start", "cloud_connect_paste", "cloud_connect_token"):
 		scope = payload.get("scope") or "drive.file"
 		if scope not in ("drive.file", "drive"):
 			frappe.throw(_("Invalid Drive scope"))
@@ -494,6 +517,11 @@ def _validate_cloud_payload(action: str, payload: Any) -> dict[str, Any]:
 			token = payload.get("token")
 			if not isinstance(token, str) or not token.strip() or len(token) > 4096:
 				frappe.throw(_("Paste the code from the Google redirect page"))
+			cleaned["token"] = token.strip()
+		if action == "cloud_connect_token":
+			token = payload.get("token")
+			if not isinstance(token, str) or not token.strip() or len(token) > 8192:
+				frappe.throw(_("Paste the Google OAuth token JSON"))
 			cleaned["token"] = token.strip()
 	elif action == "cloud_job_poll":
 		job = payload.get("job") or "cloud_sync"
@@ -621,10 +649,12 @@ def _sanitize_cloud_status(data: Any) -> dict[str, Any] | None:
 	def _job(name: str) -> dict[str, Any]:
 		job = jobs_raw.get(name) if isinstance(jobs_raw.get(name), dict) else {}
 		state = job.get("state") if job.get("state") in ("idle", "running", "done", "failed") else "idle"
+		started_at = str(job.get("started_at") or "")[:32]
 		return {
 			"state": state,
 			"id": str(job.get("id") or "")[:64],
-			"started_at": str(job.get("started_at") or "")[:32],
+			"started_at": started_at,
+			"started_at_cairo": _cairo_display(started_at),
 			"message": str(job.get("message") or "")[:300],
 		}
 
@@ -632,8 +662,11 @@ def _sanitize_cloud_status(data: Any) -> dict[str, Any] | None:
 		return int(value) if isinstance(value, int) and not isinstance(value, bool) else default
 
 	local = data.get("local") if isinstance(data.get("local"), dict) else {}
+	updated_at_utc = str(data.get("updated_at_utc") or "")[:32]
+	connect_started = str(connect.get("started_at") or "")[:32]
 	return {
-		"updated_at_utc": str(data.get("updated_at_utc") or "")[:32],
+		"updated_at_utc": updated_at_utc,
+		"updated_at_cairo": _cairo_display(updated_at_utc),
 		"cloud": {
 			"enabled": bool(cloud.get("enabled")),
 			"remote": str(cloud.get("remote") or "gdrive")[:32],
@@ -648,7 +681,8 @@ def _sanitize_cloud_status(data: Any) -> dict[str, Any] | None:
 				else "none",
 				"auth_url": auth_url,
 				"message": str(connect.get("message") or "")[:300],
-				"started_at": str(connect.get("started_at") or "")[:32],
+				"started_at": connect_started,
+				"started_at_cairo": _cairo_display(connect_started),
 			},
 			"quota": quota,
 		},
@@ -704,11 +738,22 @@ def request_backup_cloud_action(action: str, payload: str | dict[str, Any] = "{}
 	else:
 		parsed = payload
 	cleaned = _validate_cloud_payload(action, parsed)
-	timeout = 35 if action == "cloud_connect_start" else 10 if action == "cloud_connect_paste" else 25
+	timeout = (
+		35
+		if action == "cloud_connect_start"
+		else 10
+		if action == "cloud_connect_paste"
+		else 25
+	)
 	result = _control_request(action, cleaned, timeout=timeout)
 	if action in _MUTATING_ACTIONS:
 		_audit_backup_action(action)
-	if result.get("ok") and action in ("cloud_save_settings", "cloud_disconnect", "cloud_connect_poll"):
+	if result.get("ok") and action in (
+		"cloud_save_settings",
+		"cloud_disconnect",
+		"cloud_connect_poll",
+		"cloud_connect_token",
+	):
 		status = get_backup_cloud_status()
 		cloud = status.get("cloud") if status.get("agent_available") else None
 		if isinstance(cloud, dict):
@@ -763,6 +808,7 @@ def get_backup_center_data() -> dict[str, Any]:
 	last_success = _row_dict(last_success_row, ["backup_id", "created_utc"])
 	if last_success is not None:
 		last_success["created_utc"] = str(last_success["created_utc"])
+		last_success["created_cairo"] = _cairo_display(last_success["created_utc"])
 	last_restore_row = frappe.db.get_value(
 		RESTORE_TEST_DOCTYPE,
 		{},
@@ -772,6 +818,9 @@ def get_backup_center_data() -> dict[str, Any]:
 	last_restore_test = _row_dict(last_restore_row, ["test_id", "backup_id", "test_date", "overall_result"])
 	if last_restore_test is not None:
 		last_restore_test["test_date"] = str(last_restore_test["test_date"])
+	for run in runs:
+		if isinstance(run, dict):
+			run["created_cairo"] = _cairo_display(run.get("created_utc")) or str(run.get("created_local") or "")
 	recent_failures = frappe.get_all(
 		RUN_DOCTYPE,
 		filters=[["local_status", "!=", "ok"], ["local_status", "!=", ""]],
@@ -779,6 +828,9 @@ def get_backup_center_data() -> dict[str, Any]:
 		order_by="created_utc desc",
 		limit=10,
 	)
+	for failure in recent_failures:
+		if isinstance(failure, dict):
+			failure["created_cairo"] = _cairo_display(failure.get("created_utc"))
 	enabled_value = settings.enabled
 	return {
 		"enabled": True if enabled_value is None else bool(int(enabled_value or 0)),

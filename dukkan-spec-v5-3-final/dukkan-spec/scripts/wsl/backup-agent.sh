@@ -9,9 +9,10 @@
 # and is the ONLY component that executes backup/cloud commands.
 #
 # Allowlist only: cloud_connect_start, cloud_connect_poll,
-# cloud_connect_paste, cloud_disconnect, cloud_save_settings, cloud_test,
-# cloud_sync_now, backup_now, restore_test_run, restore_production_run,
-# cloud_job_poll, get_status. Request fields
+# cloud_connect_paste, cloud_connect_token, cloud_list_folders,
+# cloud_disconnect, cloud_save_settings, cloud_test, cloud_sync_now,
+# backup_now, restore_test_run, restore_production_run, cloud_job_poll,
+# get_status. Request fields
 # are validated with jq + regexes; no request value is ever passed to a
 # shell unsanitised, and no token or pasted code is ever written to a
 # response, status file, or log. OAuth tokens stay in rclone's config
@@ -59,7 +60,7 @@ if [ -z "$RCLONE_BIN" ]; then
 fi
 
 log() {
-	printf '[%s] backup-agent: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >>"$STATE_DIR/backup-agent.log" 2>/dev/null || true
+	printf '[%s] backup-agent: %s\n' "$(TZ="${DUKKAN_BACKUP_TZ:-Africa/Cairo}" date '+%Y-%m-%dT%H:%M:%S%:z')" "$*" >>"$STATE_DIR/backup-agent.log" 2>/dev/null || true
 }
 
 cfg_get() {
@@ -103,11 +104,11 @@ google_client_id() { cfg_get DUKKAN_GOOGLE_CLIENT_ID "$(cfg_get DUKKAN_RCLONE_CL
 google_client_secret() { cfg_get DUKKAN_GOOGLE_CLIENT_SECRET "$(cfg_get DUKKAN_RCLONE_CLIENT_SECRET "")"; }
 
 rclone_cmd() {
-	if [ -f "$RCLONE_CONFIG_FILE" ]; then
-		"$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" "$@"
-	else
-		"$RCLONE_BIN" "$@"
-	fi
+	# Always point rclone at the configured file: `config create` must write
+	# the token to DUKKAN_RCLONE_CONFIG even on a first run when the file does
+	# not exist yet (otherwise it lands in the default path and remote_exists
+	# never sees it).
+	"$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" "$@"
 }
 export -f rclone_cmd
 export RCLONE_BIN RCLONE_CONFIG_FILE
@@ -402,7 +403,7 @@ handle_request() {
 					tok_csecret="$(google_client_secret)"
 					[ -n "$tok_cid" ] && tok_client_args+=("client_id=$tok_cid")
 					[ -n "$tok_csecret" ] && tok_client_args+=("client_secret=$tok_csecret")
-					rclone_cmd config create "$remote" drive "token=$token_json" "scope=$scope" "${tok_client_args[@]}" >/dev/null 2>&1 || true
+					timeout 25 "$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" config create "$remote" drive "token=$token_json" "scope=$scope" "${tok_client_args[@]}" >/dev/null 2>&1 || true
 					: >"$STATE_DIR/connect.out"
 					kill_connect_session
 				fi
@@ -454,6 +455,86 @@ handle_request() {
 			( printf '%s\n' "$code" >"$fifo" ) >/dev/null 2>&1 &
 			unset pasted code
 			respond "$id" "$action" '{"ok":true,"state":"pending","message":"Code received. Polling for completion."}'
+			;;
+		cloud_connect_token)
+			local scope remote token_json err_out
+			scope="$(printf '%s' "$payload" | jq -r '.scope // "drive.file"')"
+			remote="$(printf '%s' "$payload" | jq -r '.remote // empty')"
+			[ -n "$remote" ] || remote="$(cloud_remote)"
+			case "$scope" in drive.file | drive) ;; *) scope="drive.file" ;; esac
+			valid_remote "$remote" || {
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Invalid remote name."}'
+				return 0
+			}
+			if remote_exists "$remote"; then
+				respond "$id" "$action" '{"ok":false,"state":"already_connected","message":"This remote is already connected. Disconnect first to reconnect."}'
+				return 0
+			fi
+			if ! command -v "$RCLONE_BIN" >/dev/null 2>&1 && [ ! -x "$RCLONE_BIN" ]; then
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"rclone binary not found on this host. Install the Dukkan payload rclone first."}'
+				return 0
+			fi
+			# Token JSON is validated and canonicalised with jq; it is never
+			# logged or returned and only lands in the host rclone config.
+			token_json="$(printf '%s' "$payload" | jq -c '
+				.token // ""
+				| if type == "string" then (try fromjson catch empty) else empty end
+				| select(type == "object")
+				| select((.access_token // "") | type == "string" and length > 0)
+				| select(((.refresh_token // "") | type == "string" and length > 0)
+					or ((.expiry // "") | type == "string" and length > 0))
+			' 2>/dev/null)"
+			if [ -z "$token_json" ] || [ "${#token_json}" -gt 8192 ]; then
+				respond "$id" "$action" '{"ok":false,"state":"error","message":"Invalid Google OAuth token JSON. Paste the token object with access_token and refresh_token."}'
+				return 0
+			fi
+			local -a token_client_args=()
+			local token_cid token_csecret
+			token_cid="$(google_client_id)"
+			token_csecret="$(google_client_secret)"
+			[ -n "$token_cid" ] && token_client_args+=("client_id=$token_cid")
+			[ -n "$token_csecret" ] && token_client_args+=("client_secret=$token_csecret")
+			# timeout(1) cannot exec a shell function; call the binary directly
+			# so a hung rclone can never block the single-threaded agent.
+			err_out="$(timeout 25 "$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" config create "$remote" drive "token=$token_json" "scope=$scope" "${token_client_args[@]}" 2>&1)"
+			unset token_json
+			if ! remote_exists "$remote"; then
+				respond "$id" "$action" "$(jq -n --arg message "$(sanitize "$err_out")" \
+					'{ok:false,state:"error",message:(if $message == "" then "Could not save the Google token." else $message end)}')"
+				return 0
+			fi
+			err_out="$(timeout 30 "$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" lsd "${remote}:" 2>&1)"
+			if [ $? -ne 0 ]; then
+				rclone_cmd config delete "$remote" >/dev/null 2>&1 || true
+				respond "$id" "$action" "$(jq -n --arg message "$(sanitize "$err_out")" \
+					'{ok:false,state:"error",message:(if $message == "" then "The token was rejected by Google Drive." else $message end)}')"
+				return 0
+			fi
+			printf 'none' >"$STATE_DIR/connect.state"
+			kill_connect_session
+			QUOTA_AT=0
+			publish_status
+			respond "$id" "$action" "$(jq -n \
+				--arg remote "$remote" \
+				'{ok:true,state:"connected",remote:$remote,message:"Google Drive connected with the OAuth token."}')"
+			;;
+		cloud_list_folders)
+			local remote folders_json
+			remote="$(cloud_remote)"
+			if ! remote_exists "$remote"; then
+				respond "$id" "$action" '{"ok":false,state:"error",message":"Remote is not connected yet.","folders":[]}'
+				return 0
+			fi
+			folders_json="$(timeout 20 "$RCLONE_BIN" --config "$RCLONE_CONFIG_FILE" lsf --dirs-only --max-depth 1 "${remote}:" 2>/dev/null \
+				| tr -d '\r' | sed 's:/*$::' \
+				| grep -E '^[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}$' | head -200 \
+				| jq -R . | jq -s . 2>/dev/null || true)"
+			[ -n "$folders_json" ] || folders_json='[]'
+			if ! printf '%s' "$folders_json" | jq -e 'type == "array"' >/dev/null 2>&1; then
+				folders_json='[]'
+			fi
+			respond "$id" "$action" "$(jq -n --argjson folders "$folders_json" \
+				'{ok:true,state:"ok",folders:$folders}')"
 			;;
 		cloud_disconnect)
 			local remote

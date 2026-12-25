@@ -55,6 +55,28 @@ def get_context(context: dict) -> None:
 
 		config_status = get_config_status()
 
+	from rules_engine.options import EGYPT_CITIES
+
+	try:
+		countries = (
+			frappe.get_all(
+				"Country",
+				pluck="name",
+				order_by="name asc",
+				limit_page_length=0,
+			)
+			or ["Egypt"]
+		)
+	except Exception:
+		countries = ["Egypt"]
+	if "Egypt" not in countries:
+		countries.insert(0, "Egypt")
+	cities = list(EGYPT_CITIES)
+	if "Cairo" not in cities:
+		cities.insert(0, "Cairo")
+	context.countries = countries
+	context.cities = cities
+
 	context.lang_code = lang
 	context.is_rtl = lang in RTL_LANGS
 	context.is_manager = is_manager

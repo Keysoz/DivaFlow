@@ -333,15 +333,29 @@ def _attach_logo(company: str, content: bytes, extension: str) -> str:
 
 
 def _save_billing_address(company: frappe.Document, payload: dict) -> None:
+	from rules_engine.options import EGYPT_CITIES
+
 	address_name = _billing_address_name(company.name)
 	address = frappe.get_doc("Address", address_name) if address_name else frappe.new_doc("Address")
 	if not address_name:
 		address.address_type = "Billing"
 		address.is_primary_address = 1
 		address.append("links", {"link_doctype": "Company", "link_name": company.name})
-	for field in ("address_line1", "address_line2", "city", "country"):
+	for field in ("address_line1", "address_line2"):
 		if field in payload:
-			setattr(address, field, payload[field])
+			setattr(address, field, str(payload.get(field) or "").strip())
+	if "city" in payload:
+		city = str(payload.get("city") or "").strip()
+		# Keep an existing saved value editable; new values come from the
+		# governed Egyptian city select list.
+		if city and city != address.city and city not in EGYPT_CITIES:
+			frappe.throw(_("Select a valid city."), frappe.ValidationError)
+		address.city = city
+	if "country" in payload:
+		country = str(payload.get("country") or "").strip() or "Egypt"
+		if not frappe.db.exists("Country", country):
+			frappe.throw(_("Select a valid country."), frappe.ValidationError)
+		address.country = country
 	address.save()
 
 

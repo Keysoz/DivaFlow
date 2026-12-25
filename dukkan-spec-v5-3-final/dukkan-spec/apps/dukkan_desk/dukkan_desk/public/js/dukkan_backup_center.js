@@ -32,7 +32,9 @@ window.dukkan_backup_center = {
 			".dukkan-bc .bc-msg{margin:8px 0;min-height:18px}" +
 			".dukkan-bc select{padding:4px 8px}" +
 			".dukkan-bc .bc-prod{border-color:#b42318}" +
-			".dukkan-bc .bc-danger-note{color:#b42318;font-weight:600}";
+			".dukkan-bc .bc-danger-note{color:#b42318;font-weight:600}" +
+			".dukkan-bc textarea{padding:4px 8px;font-family:monospace;font-size:12px;width:100%;max-width:520px}" +
+			".dukkan-bc .bc-token-box{margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-color,#dfe3ea)}";
 		container.prepend(style);
 		const $page = $(`
 			<div class="dukkan-bc">
@@ -70,13 +72,23 @@ window.dukkan_backup_center = {
 				<div class="bc-cloud">
 					<p class="bc-cloud-state">—</p>
 					<div class="bc-auth" hidden>
-						<p><a class="bc-auth-link" href="#" target="_blank" rel="noopener noreferrer">${__("Sign in with Google")}</a></p>
-						<p class="hint">${__("Open the link, sign in with the store Google account, then wait here.")}</p>
+						<p><a class="bc-auth-link" href="#" target="_blank" rel="noopener noreferrer">${__("Sign in with Google")}</a>
+							<button type="button" class="btn btn-default btn-xs bc-copy-link">${__("Copy link")}</button></p>
+						<p class="hint">${__("Open the link, sign in with the store Google account, approve access, then copy the code Google shows and paste it below. Keep this page open; it checks automatically.")}</p>
 						<div class="bc-row">
 							<label>${__("Paste the code from the Google redirect page")}
 								<input type="text" class="bc-code" autocomplete="off" size="40">
 							</label>
 							<button class="btn btn-default btn-sm bc-paste">${__("Use this code")}</button>
+						</div>
+					</div>
+					<div class="bc-token-box">
+						<p class="hint">${__("Or paste a Google OAuth token JSON (access_token + refresh_token) created for this account. The token is stored only on the store host.")}</p>
+						<div class="bc-row">
+							<label>${__("OAuth token JSON")}
+								<textarea class="bc-token" rows="2" autocomplete="off" spellcheck="false" placeholder='{"access_token":"...","refresh_token":"..."}'></textarea>
+							</label>
+							<button class="btn btn-default btn-sm bc-token-connect">${__("Connect with token")}</button>
 						</div>
 					</div>
 					<div class="bc-actions">
@@ -89,8 +101,8 @@ window.dukkan_backup_center = {
 					</div>
 					<div class="bc-row">
 						<label><input type="checkbox" class="bc-enabled"> ${__("Enable cloud sync")}</label>
-						<label>${__("Remote name")}<input type="text" class="bc-remote" size="12"></label>
-						<label>${__("Drive folder")}<input type="text" class="bc-folder" size="24"></label>
+						<label>${__("Remote name")}<select class="bc-remote"><option value="gdrive">gdrive</option></select></label>
+						<label>${__("Drive folder")}<select class="bc-folder"><option value="">${__("Root folder")}</option></select></label>
 						<label>${__("Daily retention")}<input type="number" class="bc-daily" min="0" max="365" style="width:80px"></label>
 						<label>${__("Weekly retention")}<input type="number" class="bc-weekly" min="0" max="365" style="width:80px"></label>
 						<label>${__("Monthly retention")}<input type="number" class="bc-monthly" min="0" max="365" style="width:80px"></label>
@@ -110,6 +122,37 @@ window.dukkan_backup_center = {
 		const setMsg = (text, isFail) => {
 			$msg.text(text || "").toggleClass("fail", !!isFail);
 		};
+		const cairoFmt = (() => {
+			try {
+				return new Intl.DateTimeFormat(frappe.boot && frappe.boot.lang === "ar" ? "ar-EG" : "en-GB", {
+					timeZone: "Africa/Cairo",
+					year: "numeric",
+					month: "2-digit",
+					day: "2-digit",
+					hour: "2-digit",
+					minute: "2-digit",
+					hour12: false,
+				});
+			} catch (e) {
+				return null;
+			}
+		})();
+		const toCairo = (value, fallback) => {
+			if (!value) return fallback || "";
+			const text = String(value);
+			const iso = /Z$|[+-]\d\d:\d\d$/.test(text)
+				? text
+				: text.replace(" ", "T") + "Z";
+			const date = new Date(iso);
+			if (isNaN(date.getTime()) || !cairoFmt) return fallback || text;
+			return cairoFmt.format(date);
+		};
+		const cairoTime = (row, key) => {
+			if (!row) return "";
+			if (row[key + "_cairo"]) return row[key + "_cairo"];
+			const raw = row[key + "_utc"] || row[key];
+			return toCairo(raw, row.created_local || "");
+		};
 		const fmtBytes = (n) => {
 			if (n == null) return "—";
 			const units = ["B", "KB", "MB", "GB", "TB"];
@@ -124,6 +167,31 @@ window.dukkan_backup_center = {
 
 		let connectTimer = null;
 		let cloudLoaded = false;
+		let foldersLoaded = false;
+
+		function loadFolders(currentFolder) {
+			if (foldersLoaded) return;
+			foldersLoaded = true;
+			runAction("cloud_list_folders", {}, (res) => {
+				if (!res || !res.ok) {
+					foldersLoaded = false;
+					return;
+				}
+				const $folder = $page.find(".bc-folder");
+				const selected = $folder.val() || currentFolder || "";
+				$folder.empty().append($("<option>").val("").text(__("Root folder")));
+				const seen = new Set([""]);
+				for (const name of res.folders || []) {
+					if (!name || seen.has(name)) continue;
+					seen.add(name);
+					$folder.append($("<option>").val(name).text(name));
+				}
+				if (selected && !seen.has(selected)) {
+					$folder.append($("<option>").val(selected).text(selected));
+				}
+				$folder.val(selected || "");
+			});
+		}
 
 		function renderCloud(s) {
 			const $state = $page.find(".bc-cloud-state");
@@ -150,14 +218,25 @@ window.dukkan_backup_center = {
 				else if (job && job.state === "done") parts.push(`${jobName}: ${__("Done")}`);
 			}
 			$state.text(parts.join(" · "));
+			const remote = c.remote || "gdrive";
+			const $remote = $page.find(".bc-remote");
+			if (!$remote.find("option").filter(function () { return $(this).val() === remote; }).length) {
+				$remote.append($("<option>").val(remote).text(remote));
+			}
+			const folder = c.folder || "DukkanStore-Backups";
+			const $folder = $page.find(".bc-folder");
+			if (!$folder.find("option").filter(function () { return $(this).val() === folder; }).length) {
+				$folder.append($("<option>").val(folder).text(folder));
+			}
 			if (!cloudLoaded || document.activeElement === $page.find(".bc-refresh")[0]) {
 				$page.find(".bc-enabled").prop("checked", !!c.enabled);
-				$page.find(".bc-remote").val(c.remote || "gdrive");
-				$page.find(".bc-folder").val(c.folder || "DukkanStore-Backups");
+				$remote.val(remote);
+				$folder.val(folder);
 				$page.find(".bc-daily").val(c.daily);
 				$page.find(".bc-weekly").val(c.weekly);
 				$page.find(".bc-monthly").val(c.monthly);
 			}
+			if (c.connected && !foldersLoaded) loadFolders(folder);
 			cloudLoaded = true;
 			const connect = c.connect || {};
 			if (connect.state === "pending") {
@@ -203,6 +282,7 @@ window.dukkan_backup_center = {
 					if (res.state === "connected") {
 						stopConnectPoll();
 						setMsg(res.message || __("Google Drive connected."));
+						foldersLoaded = false;
 						loadCloud();
 					} else if (res.state === "failed" || res.state === "timeout" || res.state === "error") {
 						stopConnectPoll();
@@ -284,6 +364,7 @@ window.dukkan_backup_center = {
 			runAction("cloud_connect_start", { scope: "drive.file" }, (res) => {
 				if (res.state === "already_connected") {
 					setMsg(res.message, true);
+					foldersLoaded = false;
 					loadCloud();
 					return;
 				}
@@ -304,11 +385,38 @@ window.dukkan_backup_center = {
 				startConnectPoll();
 			});
 		});
+		$page.find(".bc-copy-link").on("click", () => {
+			const url = $page.find(".bc-auth-link").attr("href") || "";
+			if (!url || url === "#") return;
+			const done = () => setMsg(__("Sign-in link copied."));
+			if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(url).then(done).catch(() => setMsg(url));
+			} else {
+				setMsg(url);
+			}
+		});
+		$page.find(".bc-token-connect").on("click", () => {
+			const token = $page.find(".bc-token").val().trim();
+			if (!token) {
+				setMsg(__("Paste the Google OAuth token JSON."), true);
+				return;
+			}
+			runAction("cloud_connect_token", { token, scope: "drive.file" }, (res) => {
+				$page.find(".bc-token").val("");
+				setMsg(res.message || "", !res.ok);
+				if (res.ok) {
+					stopConnectPoll();
+					foldersLoaded = false;
+				}
+				loadCloud();
+			});
+		});
 		$page.find(".bc-disconnect").on("click", () => {
 			frappe.confirm(__("Disconnect Google Drive on this store? Cloud sync will be disabled."), () => {
 				runAction("cloud_disconnect", {}, (res) => {
 					setMsg(res.message || "", !res.ok);
 					stopConnectPoll();
+					foldersLoaded = false;
 					loadCloud();
 				});
 			});
@@ -417,7 +525,7 @@ window.dukkan_backup_center = {
 				);
 				$page.find(".cloud-hint").text(d.cloud_configured_hint || "");
 				const ls = d.last_success
-					? `${esc(d.last_success.backup_id)} (${esc(d.last_success.created_utc)})`
+					? `${esc(d.last_success.backup_id)} (${esc(cairoTime(d.last_success, "created"))})`
 					: __("No backups recorded yet");
 				cards.append(card(__("Last successful backup"), ls));
 				const rt = d.last_restore_test
@@ -434,7 +542,7 @@ window.dukkan_backup_center = {
 					const rows = failures
 						.map(
 							(f) =>
-								`<tr><td>${esc(f.backup_id)}</td><td>${esc(f.created_utc)}</td>` +
+								`<tr><td>${esc(f.backup_id)}</td><td>${esc(cairoTime(f, "created"))}</td>` +
 								`<td class="fail">${esc(f.local_status)}</td><td>${esc(f.error)}</td></tr>`
 						)
 						.join("");
@@ -455,7 +563,7 @@ window.dukkan_backup_center = {
 					$sel.append(
 						$("<option>")
 							.val(r.backup_id)
-							.text(`${r.backup_id} — ${esc(r.created_utc || r.created_local || "")} — ${esc(r.local_status || "")}`)
+							.text(`${r.backup_id} — ${cairoTime(r, "created") || r.created_local || ""} — ${r.local_status || ""}`)
 					);
 				}
 				if (prevSel && $sel.find(`option[value="${prevSel}"]`).length) $sel.val(prevSel);
@@ -465,7 +573,7 @@ window.dukkan_backup_center = {
 					const rows = runs
 						.map(
 							(r) =>
-								`<tr><td>${esc(r.backup_id)}</td><td>${esc(r.created_utc || r.created_local)}</td>` +
+								`<tr><td>${esc(r.backup_id)}</td><td>${esc(cairoTime(r, "created") || r.created_local)}</td>` +
 								`<td>${esc(r.local_status)}</td><td>${esc(r.cloud_status)}</td><td>${esc(r.windows_status)}</td>` +
 								`<td>${esc(r.size_bytes)}</td>` +
 								`<td><button class="btn btn-xs btn-default bc-row-restore" data-backup-id="${esc(r.backup_id)}">${__("Restore test")}</button></td></tr>`

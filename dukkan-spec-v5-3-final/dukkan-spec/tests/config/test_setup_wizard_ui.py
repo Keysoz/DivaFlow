@@ -147,8 +147,11 @@ def test_wizard_collapses_optional_details_and_prefills_egypt() -> None:
     text = page_text()
     assert '<details class="more" id="more-details">' in text
     assert "More details (optional)" in text
-    assert 'value="Cairo"' in text
-    assert 'value="Egypt"' in text
+    # DEC-185: city and country are governed select lists, default Cairo/Egypt.
+    assert 'id="city"' in text and "<select" in text
+    assert 'id="country"' in text
+    assert '{% if city == "Cairo" %} selected{% endif %}' in text
+    assert '{% if country == "Egypt" %} selected{% endif %}' in text
     # Phone stays visible: it feeds the counter customer contact.
     assert text.index('id="phone"') < text.index('id="more-details"')
 

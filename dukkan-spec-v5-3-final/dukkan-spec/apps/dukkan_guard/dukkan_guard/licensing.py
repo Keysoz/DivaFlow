@@ -26,6 +26,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_datetime, now_datetime, today
 from rules_engine import licensing as rules
+from rules_engine.clock import cairo_date
 
 # The vendor public key is safe to ship; the matching private key is never in
 # the repository (see docs/30-licensing.md). Rotating the pair means issuing new
@@ -145,7 +146,7 @@ def _clock_tamper(single) -> bool:
 		seen = get_datetime(last_seen).date()
 	except (TypeError, ValueError):
 		return False
-	return date.today() < seen - timedelta(days=1)
+	return cairo_date() < seen - timedelta(days=1)
 
 
 def _status_message(state: dict) -> str:

@@ -4,6 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+Environment=TZ=Africa/Cairo
 Type=simple
 ExecStart=/opt/dukkan/backup-agent.sh
 Restart=on-failure

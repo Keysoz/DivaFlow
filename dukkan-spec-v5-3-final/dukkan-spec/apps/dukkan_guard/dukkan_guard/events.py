@@ -1076,3 +1076,21 @@ def prepare_purchase_invoice(doc, method: str | None = None) -> None:
 	if str(doc.get("is_opening")) != "No":
 		return
 	doc.set_expense_account(for_validate=False)
+
+
+def force_cairo_user_timezone(doc, method: str | None = None) -> None:
+	"""Keep every user on the store business timezone (DEC-185).
+
+	``System Settings.time_zone`` is Africa/Cairo and stored instants stay UTC;
+	a per-user override (for example ERPNext's seeded Asia/Kolkata) silently
+	shifts invoice/stock display and any client date helper. Enforce the
+	policy on save instead of only cleaning stale rows at startup.
+	"""
+	if getattr(doc, "time_zone", None) != "Africa/Cairo":
+		doc.time_zone = "Africa/Cairo"
+
+
+def force_cairo_default_timezone(doc, method: str | None = None) -> None:
+	"""Keep saved user defaults for time_zone on Africa/Cairo (DEC-185)."""
+	if getattr(doc, "defkey", None) == "time_zone" and getattr(doc, "defvalue", None) != "Africa/Cairo":
+		doc.defvalue = "Africa/Cairo"

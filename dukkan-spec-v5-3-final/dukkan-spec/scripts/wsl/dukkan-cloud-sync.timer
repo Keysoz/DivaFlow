@@ -1,5 +1,5 @@
 [Unit]
-Description=Daily Dukkan cloud sync (02:30 host local time)
+Description=Daily Dukkan cloud sync (02:30 Africa/Cairo, host timezone enforced)
 
 [Timer]
 OnCalendar=*-*-* 02:30:00

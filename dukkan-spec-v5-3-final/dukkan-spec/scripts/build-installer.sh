@@ -92,6 +92,7 @@ docker save -o "$PAYLOAD/images.tar" \
     redis:6.2-alpine
 
 echo "==> Assembling the payload"
+printf '%s\n' "$VERSION" > "$PAYLOAD/VERSION"
 cp "$ROOT/scripts/install.ps1" "$PAYLOAD/install.ps1"
 cp "$ROOT/scripts/setup.cmd" "$PAYLOAD/setup.cmd"
 cp "$ROOT/scripts/README-installer.txt" "$PAYLOAD/README.txt"
@@ -132,7 +133,7 @@ chmod 755 "$PAYLOAD/age"
 grep -oE 'age1[0-9a-z]{58}' "$ROOT/infra/images/wsl/Dockerfile" | head -1 > "$PAYLOAD/age-recipient"
 
 EXPECTED_PAYLOAD=(
-    install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
+    VERSION install.ps1 setup.cmd README.txt store.prod.yml env.prod.example
     build-assets.sh dukkan-setup.html start.sh rootfs.tar images.tar
     backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service restore-production.sh restore.sh dukkan-backup.service dukkan-backup.timer dukkan-cloud-sync.service dukkan-cloud-sync.timer install-linux-backup.sh
 )
@@ -159,7 +160,7 @@ done
     cd "$PAYLOAD"
     sha256sum install.ps1 setup.cmd README.txt store.prod.yml env.prod.example \
         build-assets.sh dukkan-setup.html start.sh rootfs.tar images.tar \
-        backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service restore-production.sh restore.sh dukkan-backup.service dukkan-backup.timer dukkan-cloud-sync.service dukkan-cloud-sync.timer install-linux-backup.sh > SHA256SUMS
+        backup-lib.sh backup.sh backup-job.sh restore-test.sh cloud-sync.sh age rclone age-recipient backup-sync.ps1 backup-agent.sh dukkan-backup-agent.service restore-production.sh restore.sh dukkan-backup.service dukkan-backup.timer dukkan-cloud-sync.service dukkan-cloud-sync.timer install-linux-backup.sh VERSION > SHA256SUMS
     sha256sum -c SHA256SUMS >/dev/null
 )
 

@@ -14,7 +14,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
-BUSINESS_TIMEZONE = "Africa/Cairo"
+from rules_engine.clock import BUSINESS_TIMEZONE
 
 
 class DailySummaryError(ValueError):

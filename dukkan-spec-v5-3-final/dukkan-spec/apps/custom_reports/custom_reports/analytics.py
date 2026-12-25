@@ -24,6 +24,7 @@ from frappe import _
 from frappe.utils import get_system_timezone, getdate, now_datetime
 
 from custom_reports.low_stock_data import SELLABLE_PREFIXES, load_rows, sellable_warehouses
+from rules_engine.clock import cairo_now
 from rules_engine.daily_summary import business_date
 from rules_engine.dashboard import DateRange, chart_interval, delta_percent, resolve_range
 
@@ -298,7 +299,7 @@ def get_overview(
     }
 
     return {
-        "generated_at": now_datetime().isoformat(),
+        "generated_at": cairo_now().isoformat(),
         "currency": _currency(chosen),
         "company": {"name": chosen, "label": chosen},
         "companies": companies,

@@ -317,9 +317,11 @@ def cleanup_stale_user_timezones() -> dict:
 	posting times drift by hours. Idempotent: rows already on the system zone
 	are left untouched, and a second run reports zero changes.
 	"""
-	target = str(frappe.db.get_single_value("System Settings", "time_zone") or "Africa/Cairo")
-	if not target:
-		target = "Africa/Cairo"
+	# The store policy is a single business timezone; never follow a drifted
+	# System Settings value or a per-user override (DEC-185).
+	target = "Africa/Cairo"
+	if frappe.db.get_single_value("System Settings", "time_zone") != target:
+		frappe.db.set_single_value("System Settings", "time_zone", target)
 	users = frappe.db.get_all(
 		"User",
 		filters={"time_zone": ["not in", [target, ""]]},

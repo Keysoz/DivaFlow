@@ -24,8 +24,13 @@ def get_context(context: dict) -> None:
 		return
 
 	context.bootstrap_ok = True
-	from frappe.auth import LoginManager
+	# Use the request's login manager (not a detached instance) so the session,
+	# cookies and audit hooks all see the Administrator login.
+	login_manager = getattr(frappe.local, "login_manager", None)
+	if login_manager is None:
+		from frappe.auth import LoginManager
 
-	LoginManager().login_as("Administrator")
+		login_manager = LoginManager()
+	login_manager.login_as("Administrator")
 	frappe.local.flags.redirect_location = "/dukkan-setup"
 	raise frappe.Redirect

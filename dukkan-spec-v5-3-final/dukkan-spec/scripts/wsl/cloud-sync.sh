@@ -84,8 +84,9 @@ write_status() {
 	local tmp="$STATUS_DIR/.tmp-${backup_id}.cloud.json"
 	if jq -n --arg backup_id "$backup_id" \
 		--arg checked_at_utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+		--arg checked_at_local "$(TZ="$BACKUP_TZ" date +%Y-%m-%dT%H:%M:%S%:z)" \
 		--argjson fields "$fields" \
-		'{backup_id: $backup_id, checked_at_utc: $checked_at_utc} + $fields' \
+		'{backup_id: $backup_id, checked_at_utc: $checked_at_utc, checked_at_local: $checked_at_local} + $fields' \
 		>"$tmp" 2>/dev/null; then
 		mv -f "$tmp" "$target"
 	else

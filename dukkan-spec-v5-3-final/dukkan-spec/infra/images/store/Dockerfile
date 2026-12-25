@@ -12,6 +12,14 @@ LABEL org.opencontainers.image.description="Dukkan: ERPNext 16 with dukkan_guard
 
 WORKDIR /home/frappe/frappe-bench
 
+# DEC-185: app containers run on the store business timezone. Instants are
+# still stored in UTC (Frappe/MariaDB), but OS-local date calls and logs are
+# Africa/Cairo instead of the base image's UTC.
+ENV TZ=Africa/Cairo
+USER root
+RUN ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime \
+    && echo "Africa/Cairo" > /etc/timezone
+
 # PROD-01: this clone needs network access. Vendoring the POS Next source into
 # the payload is required before the installer can run fully offline.
 # DEC-135: Chromium runtime libraries for Frappe's chrome PDF generator

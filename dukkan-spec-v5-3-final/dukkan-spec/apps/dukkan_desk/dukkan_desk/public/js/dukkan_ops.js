@@ -21,9 +21,20 @@
 	function options_html(values, selected) {
 		return (values || [])
 			.map(function (value) {
-				const text = typeof value === "string" ? value : value.name || value.label || "";
-				const sel = text === selected ? " selected" : "";
-				return '<option value="' + esc(text) + '"' + sel + ">" + esc(text) + "</option>";
+				let item_value;
+				let text;
+				if (typeof value === "string") {
+					item_value = value;
+					text = value;
+				} else if (value && Object.prototype.hasOwnProperty.call(value, "value")) {
+					item_value = value.value;
+					text = value.label == null ? value.value : value.label;
+				} else {
+					item_value = (value && (value.name || value.label)) || "";
+					text = item_value;
+				}
+				const sel = item_value === selected ? " selected" : "";
+				return '<option value="' + esc(item_value) + '"' + sel + ">" + esc(text) + "</option>";
 			})
 			.join("");
 	}
@@ -527,7 +538,7 @@ const $labels = section(__("Labels"), "labels");
 			const $ct_lines = $count_form.filter(".dukkan-ops-lines");
 			const $count_extra = $(
 				'<div class="dukkan-ops-row">' +
-					field(__("Reason"), text_input("dukkan-ops-ct-reason")) +
+					field(__("Reason"), '<select class="form-control dukkan-ops-ct-reason"><option value=""></option></select>') +
 					'<label class="dukkan-ops-field"><span>' + esc(__("Save as draft")) + '</span><input type="checkbox" class="dukkan-ops-ct-draft"></label>' +
 					'<button type="button" class="btn btn-default btn-sm dukkan-ops-ct-preview">' + esc(__("Preview count")) + "</button></div>" +
 					'<div class="dukkan-ops-ct-preview-result"></div>'
@@ -589,7 +600,7 @@ const $labels = section(__("Labels"), "labels");
 							esc(__("Supplier")) +
 							"</option></select>"
 					) +
-					field(__("Party"), text_input("dukkan-ops-co-party")) +
+					field(__("Party"), '<select class="form-control dukkan-ops-co-party"></select>') +
 					'<button type="button" class="btn btn-default btn-sm dukkan-ops-co-load">' +
 					esc(__("Load balance")) +
 					"</button></div>" +
@@ -609,6 +620,27 @@ const $labels = section(__("Labels"), "labels");
 			const $co_summary = $collect_form.filter(".dukkan-ops-co-summary");
 			const $co_preview = $collect_form.filter(".dukkan-ops-co-preview-result");
 			let collect_company = "";
+
+			function fill_collect_parties(selected) {
+				const party_type = $collect_form.find(".dukkan-ops-co-type").val();
+				const source = !options
+					? []
+					: party_type === "Supplier"
+					? options.suppliers || []
+					: options.customers || [];
+				const rows = source.map(function (party) {
+					return {
+						value: party.name,
+						label: party.supplier_name || party.customer_name || party.name,
+					};
+				});
+				$collect_form.find(".dukkan-ops-co-party").html(
+					'<option value=""></option>' + options_html(rows, selected || "")
+				);
+			}
+			$collect_form.find(".dukkan-ops-co-type").on("change", function () {
+				fill_collect_parties("");
+			});
 
 			function co_args() {
 				return {
@@ -722,7 +754,7 @@ const $labels = section(__("Labels"), "labels");
 					field(__("Date"), '<input type="date" class="form-control dukkan-ops-ex-date">') +
 					"</div>" +
 					'<div class="dukkan-ops-row">' +
-					field(__("Category"), text_input("dukkan-ops-ex-category")) +
+					field(__("Category"), '<select class="form-control dukkan-ops-ex-category"></select>') +
 					field(__("Remark"), text_input("dukkan-ops-ex-remark")) +
 					field(__("Receipt"), '<input type="file" class="dukkan-ops-ex-receipt">') +
 					'<button type="button" class="btn btn-primary btn-sm dukkan-ops-ex-submit">' +
@@ -830,14 +862,30 @@ const $labels = section(__("Labels"), "labels");
 					$count_form.find(".dukkan-ops-ct-warehouse").html(
 						options_html(data.warehouses, data.default_warehouse)
 					);
+					$count_form.find(".dukkan-ops-ct-reason").html(
+						'<option value=""></option>' +
+							options_html(
+								(data.count_reasons || []).map(function (reason) {
+									return { value: reason, label: __(reason) };
+								})
+							)
+					);
 					$collect_form.find(".dukkan-ops-co-mode").html(
 						options_html(data.payment_modes)
 					);
+					fill_collect_parties("");
 					$expense_form.find(".dukkan-ops-ex-account").html(
 						options_html(data.expense_accounts)
 					);
 					$expense_form.find(".dukkan-ops-ex-from").html(
 						options_html(data.cash_bank_accounts)
+					);
+					$expense_form.find(".dukkan-ops-ex-category").html(
+						options_html(
+							(data.expense_categories || []).map(function (category) {
+								return { value: category, label: __(category) };
+							})
+						)
 					);
 					load_expenses();
 					const caps = data.capabilities || {};

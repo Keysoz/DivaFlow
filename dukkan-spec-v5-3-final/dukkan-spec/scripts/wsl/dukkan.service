@@ -9,6 +9,7 @@ Wants=network-online.target
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/opt/dukkan
+Environment=TZ=Africa/Cairo
 ExecStart=/opt/dukkan/boot.sh
 ExecStop=/usr/bin/docker compose --env-file /opt/dukkan/.env -f /opt/dukkan/store.prod.yml down
 TimeoutStartSec=0

@@ -5,7 +5,10 @@
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    TZ=Africa/Cairo
+RUN ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime \
+    && echo "Africa/Cairo" > /etc/timezone
 
 WORKDIR /app
 

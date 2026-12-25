@@ -426,6 +426,24 @@ function Migrate-LegacyInstall {
     Write-Ok "Upgraded Dukkan Store to Dukkan; database, volumes and backups preserved."
 }
 
+function Set-StoreTimezone {
+    # DEC-185: the app, systemd backup timers and logs use Africa/Cairo.
+    # The WSL rootfs is built with Cairo, but an upgraded distro may predate
+    # that; enforce it on every install. Windows Scheduled Tasks run in the
+    # Windows host timezone, so warn when it is not Egypt Standard Time.
+    Invoke-Wsl "if command -v timedatectl >/dev/null 2>&1; then timedatectl set-timezone Africa/Cairo >/dev/null 2>&1 || true; fi; ln -sf /usr/share/zoneinfo/Africa/Cairo /etc/localtime 2>/dev/null || true; echo Africa/Cairo > /etc/timezone 2>/dev/null || true" -Quiet | Out-Null
+    try {
+        $tz = Get-TimeZone
+        if ($tz.Id -ne "Egypt Standard Time") {
+            Write-Step "Warning: Windows time zone is '$($tz.DisplayName)' ($($tz.Id)). Scheduled backups are set for 02:00 / 02:30 / 03:00 local time; set Windows to Egypt Standard Time (Cairo) so they fire at the intended Africa/Cairo time. The web app itself displays and schedules in Africa/Cairo."
+        } else {
+            Write-Ok "Store timezone is Africa/Cairo (Windows timezone: Egypt Standard Time)."
+        }
+    } catch {
+        Write-Step "Could not read the Windows timezone; ensure it is Egypt Standard Time (Cairo)."
+    }
+}
+
 function Start-Distro {
     Write-Step "Booting the WSL2 distro and Docker Engine..."
     # start.sh uses systemd when it is PID 1 (Windows 11 / Store WSL) and
@@ -453,16 +471,25 @@ function Copy-Payload {
         Write-Step "Payload already in place."
         return
     }
-    $files = @("rootfs.tar", "images.tar", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "dukkan-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "cloud-sync.sh", "age", "rclone", "age-recipient", "backup-sync.ps1", "backup-agent.sh", "dukkan-backup-agent.service", "restore-production.sh", "restore.sh", "dukkan-backup.service", "dukkan-backup.timer", "dukkan-cloud-sync.service", "dukkan-cloud-sync.timer", "install-linux-backup.sh", "SHA256SUMS")
+    $files = @("rootfs.tar", "images.tar", "VERSION", "install.ps1", "setup.cmd", "store.prod.yml", "env.prod.example", "README.txt", "build-assets.sh", "dukkan-setup.html", "start.sh", "backup-lib.sh", "backup.sh", "backup-job.sh", "restore-test.sh", "cloud-sync.sh", "age", "rclone", "age-recipient", "backup-sync.ps1", "backup-agent.sh", "dukkan-backup-agent.service", "restore-production.sh", "restore.sh", "dukkan-backup.service", "dukkan-backup.timer", "dukkan-cloud-sync.service", "dukkan-cloud-sync.timer", "install-linux-backup.sh", "SHA256SUMS")
     foreach ($name in $files) {
         $source = Join-Path $PayloadDir $name
         if (-not (Test-Path $source)) {
-            if ($name -eq "SHA256SUMS") { continue }
+            if (($name -eq "SHA256SUMS") -or ($name -eq "VERSION")) { continue }
             Fail "Payload file missing: $source"
         }
         $destination = Join-Path $script:Payload $name
-        if ((Test-Path $destination) -and ((Get-Item $destination).Length -eq (Get-Item $source).Length)) {
-            continue
+        if (Test-Path $destination) {
+            $srcItem = Get-Item $source
+            $dstItem = Get-Item $destination
+            $same = ($dstItem.Length -eq $srcItem.Length)
+            if ($same -and ($srcItem.Length -lt 52428800)) {
+                # Same length is not enough for scripts/templates: an upgraded
+                # installer can ship a same-sized fix that would otherwise be
+                # left stale in C:\Dukkan\payload.
+                $same = ((Get-FileHash -Algorithm SHA256 -Path $source).Hash -eq (Get-FileHash -Algorithm SHA256 -Path $destination).Hash)
+            }
+            if ($same) { continue }
         }
         Write-Step "Copying $name to $script:Payload ..."
         Copy-Item -Path $source -Destination $destination -Force
@@ -802,14 +829,25 @@ function Load-Images {
     if (-not (Test-Path $images)) {
         Fail "images.tar is missing from $script:Payload."
     }
-    if ((Invoke-Wsl "docker image inspect dukkan:latest mariadb:11.8 redis:6.2-alpine" -Quiet) -eq 0) {
-        Write-Step "Container images are already loaded."
+    $payloadVersion = ""
+    $versionFile = Join-Path $script:Payload "VERSION"
+    if (Test-Path $versionFile) {
+        $payloadVersion = (Get-Content -Path $versionFile -Raw).Trim()
+    }
+    $loadedVersion = (Invoke-NativeCapture -FilePath "wsl.exe" -Arguments @("-d", $script:Distro, "-u", "root", "--", "cat", "/opt/dukkan/.images-version")).Output.Trim()
+    $imagesPresent = ((Invoke-Wsl "docker image inspect dukkan:latest mariadb:11.8 redis:6.2-alpine" -Quiet) -eq 0)
+    if ($imagesPresent -and $payloadVersion -and ($loadedVersion -eq $payloadVersion)) {
+        Write-Step "Container images are already loaded ($payloadVersion)."
         return
     }
     $wslImages = ConvertTo-WslPath $images
     Write-Step "Loading offline container images (this can take several minutes)..."
     Invoke-WslChecked "docker load -i '$wslImages'"
-    Write-Ok "Images loaded."
+    if ($payloadVersion) {
+        Invoke-Wsl "printf '%s' '$payloadVersion' > /opt/dukkan/.images-version" -Quiet | Out-Null
+    }
+    $loadedSuffix = if ($payloadVersion) { " ($payloadVersion)" } else { "" }
+    Write-Ok "Images loaded$loadedSuffix."
 }
 
 function Build-Assets {
@@ -935,11 +973,14 @@ function Get-BootstrapLoginUrl {
     if ($result.ExitCode -ne 0) {
         return $null
     }
-    $match = [regex]::Match($result.Output, "[A-Za-z0-9_-]{40,}")
+    # token_urlsafe(32) is exactly 43 URL-safe characters; match a whole line
+    # so log text or paths can never be mistaken for the token.
+    $match = [regex]::Match($result.Output, "(?m)^[A-Za-z0-9_-]{43}\s*$")
     if (-not $match.Success) {
+        Write-Step "Bootstrap login token could not be read; falling back to the login page."
         return $null
     }
-    return "$script:SiteUrl/dukkan-bootstrap?token=$($match.Value)"
+    return "$script:SiteUrl/dukkan-bootstrap?token=$($match.Value.Trim())"
 }
 
 function Create-DesktopShortcuts {
@@ -964,7 +1005,7 @@ function Create-DesktopShortcuts {
     @(
         "@echo off",
         "echo Repairing Dukkan. Keep this window open...",
-        "wsl -d $script:Distro -u root -- docker compose -f /opt/dukkan/store.prod.yml exec -T backend bench --site dukkan.local execute dukkan_guard.setup.repair",
+        ('wsl -d ' + $script:Distro + ' -u root -- bash -lc "cd /opt/dukkan && docker compose --env-file .env -f store.prod.yml exec -T backend bench --site dukkan.local execute dukkan_guard.setup.repair"'),
         "echo.",
         "pause"
     ) | Set-Content -Path $repair -Encoding ASCII
@@ -997,6 +1038,7 @@ function Install-Dukkan {
     Copy-ComposeIntoDistro
     Enable-PersistentStartup
     Start-Distro
+    Set-StoreTimezone
     Load-Images
     Build-Assets
     Start-Stack
@@ -1009,6 +1051,7 @@ function Install-Dukkan {
 
 function Start-Dukkan {
     Ensure-DistroDocker
+    Set-StoreTimezone
     Start-Stack
     Wait-ForSite
     Write-Ok "Dukkan is running at $script:SiteUrl"

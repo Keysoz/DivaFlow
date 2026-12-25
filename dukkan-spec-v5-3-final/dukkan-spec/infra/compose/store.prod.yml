@@ -19,6 +19,8 @@ x-entrypoint: &entrypoint
 x-app: &app
   image: dukkan:latest
   restart: unless-stopped
+  environment:
+    TZ: Africa/Cairo
   entrypoint: *entrypoint
   # DEC-135: wkhtmltopdf (server-side PDF) fetches assets from the site URL
   # from inside the app containers. The site name must therefore resolve
@@ -84,6 +86,7 @@ services:
     entrypoint: *entrypoint
     command: ["/opt/dukkan/configure.sh"]
     environment:
+      TZ: Africa/Cairo
       REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
       REDIS_QUEUE_PASSWORD: ${REDIS_QUEUE_PASSWORD}
       # DEC-135: reachable from inside the app containers (extra_hosts in
@@ -107,6 +110,7 @@ services:
     entrypoint: *entrypoint
     command: ["/opt/dukkan/create-site.sh"]
     environment:
+      TZ: Africa/Cairo
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
     volumes:
@@ -165,6 +169,7 @@ services:
     entrypoint: *entrypoint
     command: ["nginx-entrypoint.sh"]
     environment:
+      TZ: Africa/Cairo
       BACKEND: backend:8000
       SOCKETIO: websocket:9000
       FRAPPE_SITE_NAME_HEADER: dukkan.local

@@ -69,6 +69,7 @@
 		.field input[type="email"],
 		.field input[type="tel"],
 		.field input[type="url"],
+		.field select,
 		.field textarea {
 			width: 100%;
 			padding: 9px 11px;
@@ -78,6 +79,7 @@
 			background: #fff;
 		}
 		.field input:focus,
+		.field select:focus,
 		.field textarea:focus { outline: 2px solid var(--brand); border-color: var(--brand); }
 		.field input:disabled { background: var(--gray-100, #f3f3f3); color: var(--muted); cursor: not-allowed; }
 		.field small { display: block; margin-block-start: 4px; color: var(--muted); font-size: .8rem; }
@@ -204,11 +206,19 @@
 					<div class="grid">
 						<div class="field">
 							<label for="city">{{ _("City") }}</label>
-							<input type="text" id="city" name="city" autocomplete="address-level2" value="Cairo">
+							<select id="city" name="city" autocomplete="address-level2">
+								{% for city in cities %}
+								<option value="{{ city }}"{% if city == "Cairo" %} selected{% endif %}>{{ city }}</option>
+								{% endfor %}
+							</select>
 						</div>
 						<div class="field">
 							<label for="country">{{ _("Country") }}</label>
-							<input type="text" id="country" name="country" autocomplete="country-name" value="Egypt">
+							<select id="country" name="country" autocomplete="country-name">
+								{% for country in countries %}
+								<option value="{{ country }}"{% if country == "Egypt" %} selected{% endif %}>{{ country }}</option>
+								{% endfor %}
+							</select>
 						</div>
 					</div>
 
@@ -325,18 +335,28 @@
 				errorBox.hidden = false;
 			}
 
+			function stripHtml(text) {
+				return String(text == null ? "" : text).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+			}
+
 			function serverMessage(payload) {
 				var messages = payload && payload._server_messages;
+				var parsed = messages;
 				if (typeof messages === "string") {
+					try { parsed = JSON.parse(messages); } catch (e) { parsed = null; }
+				}
+				if (Array.isArray(parsed) && parsed.length) {
 					try {
-						var parsed = JSON.parse(messages);
-						if (parsed && parsed.length) {
-							var first = JSON.parse(parsed[0]);
-							if (first && first.message) { return first.message; }
-						}
+						var first = typeof parsed[0] === "string" ? JSON.parse(parsed[0]) : parsed[0];
+						if (first && first.message) { return stripHtml(first.message); }
 					} catch (e) { /* fall through */ }
 				}
-				if (payload && payload.exception) { return payload.exception; }
+				if (payload && payload.message) { return stripHtml(payload.message); }
+				if (payload && payload.exception) { return stripHtml(payload.exception); }
+				if (payload && payload.raw) {
+					var raw = stripHtml(payload.raw);
+					if (raw) { return raw.slice(0, 300); }
+				}
 				return null;
 			}
 
@@ -355,9 +375,12 @@
 					},
 					body: body.toString()
 				}).then(function (response) {
-					return response.json().catch(function () { return {}; }).then(function (payload) {
+					return response.text().then(function (text) {
+						var payload = {};
+						try { payload = text ? JSON.parse(text) : {}; } catch (e) { payload = { raw: text }; }
 						if (!response.ok || (payload && payload.exc_type)) {
-							throw new Error(serverMessage(payload) || "{{ _('An error occurred. Please try again.') }}");
+							var message = serverMessage(payload) || ("HTTP " + response.status + ": " + stripHtml(text).slice(0, 300));
+							throw new Error(message || "{{ _('An error occurred. Please try again.') }}");
 						}
 						return payload.message;
 					});
@@ -366,7 +389,14 @@
 
 			function setValue(id, value) {
 				var el = document.getElementById(id);
-				if (el && value !== undefined && value !== null) { el.value = value; }
+				if (!el || value === undefined || value === null) { return; }
+				if (el.tagName === "SELECT" && value && !Array.prototype.some.call(el.options, function (opt) { return opt.value === value; })) {
+					var extra = document.createElement("option");
+					extra.value = value;
+					extra.textContent = value;
+					el.appendChild(extra);
+				}
+				el.value = value;
 			}
 
 			function prefill(data) {
@@ -381,8 +411,8 @@
 				if (profile.address) {
 					setValue("address_line1", profile.address.address_line1);
 					setValue("address_line2", profile.address.address_line2);
-					setValue("city", profile.address.city);
-					setValue("country", profile.address.country);
+					setValue("city", profile.address.city || "Cairo");
+					setValue("country", profile.address.country || "Egypt");
 				}
 				if (profile.logo) {
 					var preview = document.getElementById("logo-preview");

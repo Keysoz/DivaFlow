@@ -6079,9 +6079,6 @@ records:
   - doctype: Translation
     match: { language: ar, source_text: "Share of the total" }
     set: { translated_text: "النسبة من الإجمالي" }
-  - doctype: Translation
-    match: { language: ar, source_text: "Other" }
-    set: { translated_text: "أخرى" }
 
   # DEC-100: Add New Item dialog, share dropdown and the opening-stock fix.
   - doctype: Translation
@@ -7727,6 +7724,83 @@ records:
     match: { language: ar, source_text: "قطعة" }
     set: { translated_text: "قطعة" }
 
+  # DEC-185: select lists, Google OAuth token connection and Cairo display.
+  - doctype: Translation
+    match: { language: ar, source_text: "Connect with token" }
+    set: { translated_text: "الاتصال بالرمز" }
+  - doctype: Translation
+    match: { language: ar, source_text: "OAuth token JSON" }
+    set: { translated_text: "رمز OAuth بصيغة JSON" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Or paste a Google OAuth token JSON (access_token + refresh_token) created for this account. The token is stored only on the store host." }
+    set: { translated_text: "أو الصق رمز Google OAuth بصيغة JSON (access_token + refresh_token) المُنشأ لهذا الحساب. يُحفظ الرمز على مضيف المتجر فقط." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Copy link" }
+    set: { translated_text: "نسخ الرابط" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sign-in link copied." }
+    set: { translated_text: "تم نسخ رابط تسجيل الدخول." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Paste the Google OAuth token JSON." }
+    set: { translated_text: "الصق رمز Google OAuth بصيغة JSON." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Root folder" }
+    set: { translated_text: "المجلد الرئيسي" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Open the link, sign in with the store Google account, approve access, then copy the code Google shows and paste it below. Keep this page open; it checks automatically." }
+    set: { translated_text: "افتح الرابط وسجّل الدخول بحساب Google الخاص بالمتجر ووافق على الوصول، ثم انسخ الرمز الذي يعرضه Google والصقه أدناه. اترك الصفحة مفتوحة؛ سيتم التحقق تلقائيًا." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select a valid city." }
+    set: { translated_text: "اختر مدينة صالحة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Select a valid country." }
+    set: { translated_text: "اختر دولة صالحة." }
+  - doctype: Translation
+    match: { language: ar, source_text: "Rent" }
+    set: { translated_text: "إيجار" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Utilities" }
+    set: { translated_text: "مرافق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Salaries" }
+    set: { translated_text: "رواتب" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Transport" }
+    set: { translated_text: "نقل" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Maintenance" }
+    set: { translated_text: "صيانة" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Supplies" }
+    set: { translated_text: "مستلزمات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Marketing" }
+    set: { translated_text: "تسويق" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Services" }
+    set: { translated_text: "خدمات" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Other" }
+    set: { translated_text: "أخرى" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Damaged" }
+    set: { translated_text: "تالف" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Missing" }
+    set: { translated_text: "فاقد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Counting error" }
+    set: { translated_text: "خطأ جرد" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Stock adjustment" }
+    set: { translated_text: "تسوية مخزون" }
+  - doctype: Translation
+    match: { language: ar, source_text: "Sample or gift" }
+    set: { translated_text: "عينة أو هدية" }
+
+  - doctype: Translation
+    match: { language: ar, source_text: "Paste the Google OAuth token JSON" }
+    set: { translated_text: "الصق رمز Google OAuth بصيغة JSON" }
   # DEC-104: staff accounts. Access must already exist (the user is created on
   # the site, never by the pipeline — only these fields are pinned); the Dukkan
   # switcher tile (custom_reports) opens /desk/dukkan after login.
